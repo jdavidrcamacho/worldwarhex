@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 from typing import Callable
 
-from .map_canvas import LAND, draw_map
+from .map_canvas import draw_map
 from .map_model import WorldState
 from .save_file import save_world
 
@@ -66,10 +66,3 @@ def show_game(screen: tk.Frame, world: WorldState, on_exit: Callable[[], None]) 
     canvas.pack(side="left", fill="both", expand=True)
     canvas.bind("<Configure>", redraw)
     canvas.bind("<Button-1>", select_tile)
-
-    legend = tk.Frame(screen, bg="#16262e")
-    legend.pack(pady=(4, 16))
-    for label, color in [("Land", LAND), ("Sea", "#79b7d9"),
-                         *((f"{player.name[0]} · {player.name} capital", player.color)
-                           for player in players)]:
-        tk.Label(legend, text=label, bg="#16262e", fg=color, padx=8).pack(side="left")

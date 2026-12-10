@@ -6,9 +6,9 @@ from typing import Optional
 
 from .map_model import CORNERS, Player, Tile
 
-SEA = "#285978"
-LAND = "#91af72"
-GRID = "#243e43"
+SEA = "#0000FF"
+LAND = "#00FF00"
+GRID = "#000000"
 
 
 def draw_map(

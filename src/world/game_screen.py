@@ -21,7 +21,7 @@ def show_game(screen: tk.Frame, world: WorldState, on_exit: Callable[[], None]) 
     canvas = tk.Canvas(map_area, bg="#16262e", highlightthickness=0)
     panel = tk.Frame(map_area, bg="#213741", width=200)
     panel.pack_propagate(False)
-    structure_label = tk.Label(panel, bg="#213741", fg="#edf4ee", anchor="w")
+    panel_title = tk.Label(panel, bg="#213741", fg="#edf4ee", anchor="w")
 
     tiles, players = world
     selected_tile = None
@@ -36,7 +36,7 @@ def show_game(screen: tk.Frame, world: WorldState, on_exit: Callable[[], None]) 
         items = canvas.find_overlapping(event.x, event.y, event.x, event.y)
         if items:
             selected_tile = tile_items[items[-1]]
-            structure_label.configure(text=selected_tile.structure or "")
+            panel_title.configure(text=selected_tile.structure or selected_tile.terrain)
             panel.pack(side="right", fill="y", before=canvas)
             redraw()
 
@@ -59,18 +59,17 @@ def show_game(screen: tk.Frame, world: WorldState, on_exit: Callable[[], None]) 
 
     tk.Button(header, text="Exit", command=on_exit).pack(side="right")
     tk.Button(header, text="Save game", command=save_game).pack(side="right", padx=(0, 8))
-    tk.Label(panel, text="Hex details", bg="#213741", fg="#edf4ee").pack(
-        side="top", anchor="w", padx=12, pady=(12, 4)
+    panel_title.pack(side="top", anchor="w", padx=12, pady=(12, 4))
+    tk.Button(panel, text="Close", command=close_panel).pack(
+        side="bottom", anchor="w", padx=12, pady=(4, 12)
     )
-    tk.Button(panel, text="Close", command=close_panel).pack(side="top", anchor="w", padx=12)
-    structure_label.pack(fill="x", padx=12, pady=(16, 0))
     canvas.pack(side="left", fill="both", expand=True)
     canvas.bind("<Configure>", redraw)
     canvas.bind("<Button-1>", select_tile)
 
     legend = tk.Frame(screen, bg="#16262e")
     legend.pack(pady=(4, 16))
-    for label, color in [("Land", LAND), ("Sea", "#79b7d9"), ("Coast · half land / half sea", "#d5e0dc"),
+    for label, color in [("Land", LAND), ("Sea", "#79b7d9"),
                          *((f"{player.name[0]} · {player.name} capital", player.color)
                            for player in players)]:
         tk.Label(legend, text=label, bg="#16262e", fg=color, padx=8).pack(side="left")

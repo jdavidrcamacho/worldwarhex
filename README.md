@@ -1,16 +1,18 @@
 # World
 
 World is an early Python real-time strategy game prototype. Choose **New game**
-to generate a hex map with land, sea, and coastal tiles split evenly between the
-two. Choose **Load Game** to open a saved world, or **Exit** to close the app.
+to generate a map of 975 hexes, each either land or sea. Choose **Load Game** to
+open a saved world, or **Exit** to close the app.
 
 The **H** and **C** markers show the human and computer capitals. Click any hex
-to open the **Hex details** panel. A capital hex displays **Capital City**.
-Use **Close** to return to the full map.
+to open its panel, titled **Sea**, **Land**, or **Capital City**. Use **Close**
+to return to the full map.
 
 While playing, choose **Save game** and pick a location for the JSON save file.
 It stores the map, both players, and their capitals. In-game **Exit** returns to
 the start menu. Save before exiting if you want to resume that world later.
+Older saves keep their original map size. Their coastal hexes become land when
+loaded, and opening a save leaves the file on disk intact.
 
 ## Run locally
 

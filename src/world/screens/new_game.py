@@ -16,6 +16,7 @@ from ..maps.player_setup import (
     PlayerSetup,
 )
 from ..save_file import save_world
+from .theme import INK, PANEL, action_button, menu_card
 
 
 def new_save_path(folder: Path, name: str) -> Path:
@@ -39,30 +40,23 @@ def show_new_game(
     on_back: Callable[[], None],
 ) -> None:
     """Show the form and open the map only after the first save succeeds."""
-    form = tk.Frame(root, bg="#16262e")
+    form = menu_card(root, "Name your world")
     form.place(relx=0.5, rely=0.5, anchor="center")
-    tk.Label(form, text="Name your world", bg="#16262e", fg="#edf4ee").pack(
-        pady=(0, 12)
-    )
-    entry = tk.Entry(form, width=32)
+    entry = tk.Entry(form, width=32, fg=INK, insertbackground=INK)
     entry.pack(fill="x", pady=(0, 16))
 
-    players = tk.Frame(form, bg="#16262e")
+    players = tk.Frame(form, bg=PANEL)
     players.pack(fill="x", pady=(0, 16))
-    tk.Label(players, text="Name", bg="#16262e", fg="#edf4ee").grid(
-        row=0, column=1, sticky="w"
-    )
-    tk.Label(players, text="Color", bg="#16262e", fg="#edf4ee").grid(
-        row=0, column=2, sticky="w"
-    )
+    tk.Label(players, text="Name", bg=PANEL, fg=INK).grid(row=0, column=1, sticky="w")
+    tk.Label(players, text="Color", bg=PANEL, fg=INK).grid(row=0, column=2, sticky="w")
     controls = []
     for row, (label, defaults) in enumerate(
         (("You", DEFAULT_PLAYER), ("Computer", DEFAULT_COMPUTER)), start=1
     ):
-        tk.Label(players, text=label, bg="#16262e", fg="#edf4ee").grid(
+        tk.Label(players, text=label, bg=PANEL, fg=INK).grid(
             row=row, column=0, sticky="w", padx=(0, 8), pady=4
         )
-        name = tk.Entry(players, width=22)
+        name = tk.Entry(players, width=22, fg=INK, insertbackground=INK)
         name.insert(0, defaults.name)
         name.grid(row=row, column=1, padx=(0, 8))
         color = ttk.Combobox(
@@ -97,7 +91,9 @@ def show_new_game(
         form.destroy()
         on_back()
 
-    tk.Button(form, text="Start Game", command=start).pack(fill="x", pady=(0, 8))
-    tk.Button(form, text="Back", command=back).pack(fill="x")
+    action_button(form, text="Start Game", command=start, primary=True).pack(
+        fill="x", pady=(0, 8)
+    )
+    action_button(form, text="Back", command=back).pack(fill="x")
     entry.bind("<Return>", lambda _event: start())
     entry.focus_set()

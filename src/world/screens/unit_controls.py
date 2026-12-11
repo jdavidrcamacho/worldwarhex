@@ -6,6 +6,8 @@ from typing import Callable
 from ..maps.hexes import Tile
 from ..maps.model import WorldState
 from ..maps.production import UNIT_LABELS
+from .icons import make_icon
+from .theme import INK, action_button
 
 
 def build_unit_controls(
@@ -17,12 +19,23 @@ def build_unit_controls(
     for kind, title in UNIT_LABELS.items():
         row = tk.Frame(controls, bg=background)
         row.grid_columnconfigure(0, weight=1)
-        label = tk.Label(row, text=title, bg=background, fg="#edf4ee", justify="left")
+        icon = make_icon(row, kind)
+        label = tk.Label(
+            row,
+            text=f" {title}",
+            image=icon,
+            compound="left",
+            bg=background,
+            fg=INK,
+            justify="left",
+            padx=4,
+        )
+        label.image = icon
         label.grid(row=0, column=0, rowspan=2, sticky="w")
-        produce = tk.Button(
+        produce = action_button(
             row, text="Produce", width=9, command=lambda unit=kind: on_produce(unit)
         )
-        deploy = tk.Button(
+        deploy = action_button(
             row, text="Deploy", width=9, command=lambda unit=kind: on_deploy(unit)
         )
         produce.grid(row=0, column=1, sticky="ew")
@@ -43,7 +56,7 @@ def build_unit_controls(
                 pending = world.production.pending.count(kind)
                 ready = world.production.ready.count(kind)
                 title += f"\n{pending} queued · {ready} ready"
-            label.configure(text=title)
+            label.configure(text=f" {title}")
             produce.configure(
                 state=tk.NORMAL if world.can_produce(tile, kind) else tk.DISABLED
             )

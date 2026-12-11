@@ -4,6 +4,8 @@ import tkinter as tk
 from typing import Callable, Optional
 
 from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
+from .icons import make_icon
+from .theme import INK, action_button
 
 
 def build_hex_stats(
@@ -19,16 +21,26 @@ def build_hex_stats(
 
     for row, resource in enumerate(RESOURCE_FIELDS):
         gap = (8, 2) if resource == "energy" else (0, 2)
-        tk.Label(stats, text=resource.title(), bg=background, fg="#edf4ee").grid(
+        icon = make_icon(stats, resource)
+        name = tk.Label(
+            stats,
+            text=f" {resource.title()}",
+            image=icon,
+            compound="left",
+            bg=background,
+            fg=INK,
+        )
+        name.image = icon
+        name.grid(
             row=row,
             column=0,
             sticky="w",
             pady=gap,
         )
-        value = tk.Label(stats, bg=background, fg="#edf4ee")
+        value = tk.Label(stats, bg=background, fg=INK)
         value.grid(row=row, column=1, sticky="e", padx=(4, 8), pady=gap)
         values[resource] = value
-        button = tk.Button(
+        button = action_button(
             stats,
             text="Increase",
             width=9,

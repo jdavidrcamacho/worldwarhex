@@ -9,10 +9,12 @@ The `saves/` folder is created in the directory you launch from. Choose a
 different name if a save already exists. **Load Game** opens the save folder
 when it exists, and **Exit** closes the app.
 
-Each capital hex uses its owner's color. Unowned land is sandy tan and sea is
-deep teal. Select a capital to see its city and owner names. Select your own capital and choose
+Each capital hex uses its owner's color. Unowned land is pale sand and sea is
+aqua. Select a capital to see its city and owner names. Select your own capital and choose
 **Rename** to change it. Other hex panels show **Sea** or **Land**. Use **Close**
-to return to the full map.
+to return to the full map. Drag the divider to the left of the hex panel to resize it.
+Scroll over the map to zoom at the pointer, or use **−** and **+** in the footer.
+Drag with the middle or right mouse button to pan. **Fit map** restores the full view.
 
 Each capital starts with 1,000 manpower, 1,000 food, 1,000 energy, and 10
 factories. **Increase** adds one unit to the selected stat in your capital.

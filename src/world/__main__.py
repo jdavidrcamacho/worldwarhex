@@ -8,6 +8,7 @@ from .maps.model import WorldState
 from .save_file import load_world
 from .screens.game import show_game
 from .screens.new_game import show_new_game
+from .screens.theme import BACKGROUND, action_button, menu_card
 
 
 def main() -> None:
@@ -16,25 +17,18 @@ def main() -> None:
     root.title("World")
     root.geometry("1000x720")
     root.minsize(630, 540)
-    root.configure(bg="#16262e")
+    root.configure(bg=BACKGROUND)
 
     save_folder = Path.cwd() / "saves"
-    menu = tk.Frame(root, bg="#16262e")
+    menu = menu_card(root, "World")
 
     def show_menu() -> None:
         menu.place(relx=0.5, rely=0.5, anchor="center")
 
     show_menu()
-    tk.Label(
-        menu,
-        text="World",
-        bg="#16262e",
-        fg="#edf4ee",
-        font=("TkDefaultFont", 32, "bold"),
-    ).pack(pady=(0, 24))
 
     def start_game(world: WorldState, path: Path) -> None:
-        screen = tk.Frame(root, bg="#16262e")
+        screen = tk.Frame(root, bg=BACKGROUND)
 
         def exit_game() -> None:
             screen.destroy()
@@ -63,9 +57,11 @@ def main() -> None:
             else:
                 start_game(world, Path(filename))
 
-    tk.Button(menu, text="New game", command=new_game).pack(fill="x", pady=(0, 8))
-    tk.Button(menu, text="Load Game", command=load_game).pack(fill="x", pady=(0, 8))
-    tk.Button(menu, text="Exit", command=root.destroy).pack(fill="x")
+    action_button(menu, text="New game", command=new_game, primary=True).pack(
+        fill="x", pady=(0, 8)
+    )
+    action_button(menu, text="Load Game", command=load_game).pack(fill="x", pady=(0, 8))
+    action_button(menu, text="Exit", command=root.destroy).pack(fill="x")
     root.mainloop()
 
 

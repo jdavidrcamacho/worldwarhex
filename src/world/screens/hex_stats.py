@@ -8,7 +8,9 @@ from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
 
 def build_hex_stats(
     panel: tk.Frame, on_increase: Callable[[str], None]
-) -> Callable[[Optional[CapitalResources], bool, frozenset[str]], None]:
+) -> Callable[
+    [Optional[CapitalResources], bool, frozenset[str], Optional[tuple[int, int]]], None
+]:
     """Build the stat rows and return their selection refresh callback."""
     background = panel.cget("bg")
     stats = tk.Frame(panel, bg=background)
@@ -36,13 +38,23 @@ def build_hex_stats(
         buttons[resource] = button
 
     def refresh(
-        resources: Optional[CapitalResources], editable: bool, increased: frozenset[str]
+        resources: Optional[CapitalResources],
+        editable: bool,
+        increased: frozenset[str],
+        available: Optional[tuple[int, int]],
     ) -> None:
         if resources is None:
             stats.pack_forget()
             return
+        manpower, factories = available or (resources.manpower, resources.factories)
+        capacity = {"manpower": manpower, "factories": factories}
         for resource, value in values.items():
-            value.configure(text=str(getattr(resources, resource)))
+            total = getattr(resources, resource)
+            value.configure(
+                text=f"{capacity[resource]}/{total}"
+                if resource in capacity
+                else str(total)
+            )
             button = buttons[resource]
             if editable:
                 button.configure(

@@ -1,7 +1,7 @@
 """Hex tile data and staggered-grid geometry."""
 
 from dataclasses import dataclass
-from math import cos, pi, sin, sqrt
+from math import cos, isclose, pi, sin, sqrt
 from random import Random
 from typing import Optional
 
@@ -30,6 +30,15 @@ def generate_land_resources(rng: Random) -> CapitalResources:
         food=food,
         energy=energy,
         factories=rng.randint(0, energy // ENERGY_PER_FACTORY),
+    )
+
+
+def has_sea_neighbor(tile: Tile, tiles: list[Tile]) -> bool:
+    """Return whether a land hex shares an edge with a sea hex."""
+    return tile.terrain == "Land" and any(
+        other.terrain == "Sea"
+        and isclose((other.x - tile.x) ** 2 + (other.y - tile.y) ** 2, 3.0)
+        for other in tiles
     )
 
 

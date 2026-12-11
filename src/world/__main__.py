@@ -15,7 +15,7 @@ def main() -> None:
     root = tk.Tk()
     root.title("World")
     root.geometry("1000x720")
-    root.minsize(630, 400)
+    root.minsize(630, 540)
     root.configure(bg="#16262e")
 
     save_folder = Path.cwd() / "saves"

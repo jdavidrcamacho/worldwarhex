@@ -19,6 +19,7 @@ from .maps.hexes import (
     hex_centers,
 )
 from .maps.model import Player, WorldState
+from .maps.production import UNIT_LABELS, Production
 
 LEGACY_COLUMNS, LEGACY_ROWS = 23, 15
 
@@ -30,6 +31,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
         "version": 2,
         "round": world.round_number,
         "increased_resources": sorted(world.increased_resources),
+        "production": asdict(world.production),
         "tiles": [asdict(tile) for tile in tiles],
         "players": [
             {
@@ -156,6 +158,30 @@ def load_world(path: Path) -> WorldState:
         or sum(t.structure == CAPITAL_CITY for t in tiles) != 2
     ):
         raise ValueError("The save file must contain two separate capitals.")
-    return WorldState(
-        tiles, (players[0], players[1]), round_number, frozenset(increased)
+    saved_production = data.get("production", {})
+    if not isinstance(saved_production, dict):
+        raise ValueError("The save file has invalid production data.")
+    orders = {}
+    for stage in ("pending", "ready", "deployed"):
+        units = saved_production.get(stage, [])
+        if not isinstance(units, list) or any(
+            not isinstance(unit, str) or unit not in UNIT_LABELS for unit in units
+        ):
+            raise ValueError("The save file has invalid production data.")
+        orders[stage] = tuple(units)
+    production = Production(**orders)
+    world = WorldState(
+        tiles, (players[0], players[1]), round_number, frozenset(increased), production
     )
+    human = players[0]
+    if (
+        min(production.available(human.resources.manpower, human.resources.factories))
+        < 0
+    ):
+        raise ValueError("The save file has production beyond available resources.")
+    if any(
+        not world.supports_unit(human.start, unit)
+        for unit in set(production.pending + production.ready + production.deployed)
+    ):
+        raise ValueError("The save file has production unavailable at the capital.")
+    return world

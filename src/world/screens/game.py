@@ -11,6 +11,7 @@ from ..maps.canvas import draw_map
 from ..maps.model import WorldState
 from ..save_file import save_world
 from .hex_stats import build_hex_stats
+from .unit_controls import build_unit_controls
 
 
 def show_game(
@@ -54,6 +55,20 @@ def show_game(
         nonlocal tile_items
         tile_items = draw_map(canvas, world.tiles, world.players, selected_tile)
 
+    def refresh_resources_and_units() -> None:
+        if selected_tile is None:
+            return
+        owner = next((p for p in world.players if p.start is selected_tile), None)
+        resources = owner.resources if owner else selected_tile.resources
+        editable = owner is not None and owner.controller == "human"
+        available = None
+        if editable and resources is not None:
+            available = world.production.available(
+                resources.manpower, resources.factories
+            )
+        refresh_stats(resources, editable, world.increased_resources, available)
+        refresh_units(world, selected_tile)
+
     def select_tile(event: tk.Event) -> None:
         nonlocal selected_tile
         items = canvas.find_overlapping(event.x, event.y, event.x, event.y)
@@ -74,11 +89,7 @@ def show_game(
                 )
             else:
                 rename_button.pack_forget()
-            refresh_stats(
-                owner.resources if owner else selected_tile.resources,
-                owner is not None and owner.controller == "human",
-                world.increased_resources,
-            )
+            refresh_resources_and_units()
             panel.pack(side="right", fill="y", before=canvas)
             redraw()
 
@@ -111,14 +122,25 @@ def show_game(
         nonlocal world
         if selected_tile is world.players[0].start:
             world = world.increase_resource(resource)
-            refresh_stats(world.players[0].resources, True, world.increased_resources)
+            refresh_resources_and_units()
+
+    def produce_unit(unit: str) -> None:
+        nonlocal world
+        if selected_tile is not None:
+            world = world.produce(selected_tile, unit)
+            refresh_resources_and_units()
+
+    def deploy_unit(unit: str) -> None:
+        nonlocal world
+        if selected_tile is not None:
+            world = world.deploy(selected_tile, unit)
+            refresh_resources_and_units()
 
     def next_round() -> None:
         nonlocal world
         world = world.next_round()
         round_label.configure(text=f"Round {world.round_number}")
-        if selected_tile is world.players[0].start:
-            refresh_stats(world.players[0].resources, True, world.increased_resources)
+        refresh_resources_and_units()
 
     def save_game() -> None:
         filename = filedialog.asksaveasfilename(
@@ -156,6 +178,7 @@ def show_game(
         side="bottom", anchor="w", padx=12, pady=(4, 12)
     )
     refresh_stats = build_hex_stats(panel, increase_resource)
+    refresh_units = build_unit_controls(panel, produce_unit, deploy_unit)
     canvas.pack(side="left", fill="both", expand=True)
     canvas.bind("<Configure>", redraw)
     canvas.bind("<Button-1>", select_tile)

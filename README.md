@@ -27,6 +27,12 @@ Games start at **Round 1**. Choose **Next round** in the top-right to advance
 by one round. You can increase each resource once per round, provided its
 capacity requirement is met. Used increases stay disabled when you reload a save.
 
+Land provinces show **Land Division** controls. Coastal land also shows **Navy Fleet**
+controls. You can produce and deploy from your own capital. Each order reserves
+1,000 manpower and 10 factories for the current round. **Next round** restores
+that capacity and makes the order ready to deploy. Deployment records the unit
+as deployed. Units do not appear on the map yet.
+
 Use **Save game** in the bottom-right to save the map, both players, their
 capital names and resources, and the current round. **Exit** beside it returns
 to the start menu. Save before exiting if you want to resume that world later.

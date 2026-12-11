@@ -54,6 +54,16 @@ class SaveFileTests(unittest.TestCase):
             1002,
         )
 
+    def test_unit_orders_survive_loading(self):
+        home = self.world.players[0].start
+        queued = self.world.produce(home, "division")
+        ready = queued.next_round()
+        deployed = ready.deploy(home, "division")
+        for state in (queued, ready, deployed):
+            with self.subTest(production=state.production):
+                save_world(self.path, state)
+                self.assertEqual(load_world(self.path), state)
+
     def test_new_save_preserves_existing_file(self):
         save_world(self.path, self.world)
         original = self.path.read_bytes()

@@ -1,0 +1,31 @@
+"""Names and territory colors available when starting a world."""
+
+from dataclasses import dataclass
+
+PLAYER_COLORS = {
+    "Red": "#d64545",
+    "Orange": "#ed8a35",
+    "Yellow": "#edcf48",
+    "Green": "#44b66c",
+    "Blue": "#348ce0",
+    "Indigo": "#5545ac",
+    "Violet": "#b45bd6",
+}
+
+
+@dataclass(frozen=True)
+class PlayerSetup:
+    name: str
+    color: str
+
+    def __post_init__(self) -> None:
+        name = self.name.strip()
+        if not 1 <= len(name) <= 32 or not name.isprintable():
+            raise ValueError("Enter each player name using 1–32 printable characters.")
+        if self.color not in PLAYER_COLORS:
+            raise ValueError("Choose a color for each player.")
+        object.__setattr__(self, "name", name)
+
+
+DEFAULT_PLAYER = PlayerSetup("Player", "Red")
+DEFAULT_COMPUTER = PlayerSetup("Computer", "Blue")

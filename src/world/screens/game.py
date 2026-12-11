@@ -10,7 +10,7 @@ from ..capitals.names import validate_city_name
 from ..maps.canvas import draw_map
 from ..maps.model import WorldState
 from ..save_file import save_world
-from .capital_stats import build_capital_stats
+from .hex_stats import build_hex_stats
 
 
 def show_game(
@@ -34,11 +34,17 @@ def show_game(
     map_area = tk.Frame(screen, bg="#16262e")
     map_area.pack(fill="both", expand=True)
     canvas = tk.Canvas(map_area, bg="#16262e", highlightthickness=0)
-    panel = tk.Frame(map_area, bg="#213741", width=240)
+    panel = tk.Frame(map_area, bg="#213741", width=280)
     panel.pack_propagate(False)
     title_row = tk.Frame(panel, bg="#213741")
+    title_text = tk.Frame(title_row, bg="#213741")
     panel_title = tk.Label(
-        title_row, bg="#213741", fg="#edf4ee", anchor="w", justify="left"
+        title_text, bg="#213741", fg="#edf4ee", font=("TkDefaultFont", 11, "bold")
+    )
+    owner_label = tk.Label(
+        title_text,
+        bg="#213741",
+        fg="#c5d5db",
     )
 
     selected_tile = None
@@ -57,13 +63,22 @@ def show_game(
             panel_title.configure(
                 text=owner.capital_name if owner else selected_tile.terrain
             )
+            if owner:
+                owner_label.configure(text=f"({owner.name})")
+                owner_label.pack(fill="x")
+            else:
+                owner_label.pack_forget()
             if owner and owner.controller == "human":
                 rename_button.pack(
-                    side="right", before=panel_title, padx=(8, 0), anchor="n"
+                    side="right", before=title_text, padx=(12, 0), anchor="n"
                 )
             else:
                 rename_button.pack_forget()
-            refresh_stats(owner)
+            refresh_stats(
+                owner.resources if owner else selected_tile.resources,
+                owner is not None and owner.controller == "human",
+                world.increased_resources,
+            )
             panel.pack(side="right", fill="y", before=canvas)
             redraw()
 
@@ -94,16 +109,16 @@ def show_game(
 
     def increase_resource(resource: str) -> None:
         nonlocal world
-        human, computer = world.players
-        if selected_tile is human.start:
-            human = replace(human, resources=human.resources.increase(resource))
-            world = replace(world, players=(human, computer))
-            refresh_stats(human)
+        if selected_tile is world.players[0].start:
+            world = world.increase_resource(resource)
+            refresh_stats(world.players[0].resources, True, world.increased_resources)
 
     def next_round() -> None:
         nonlocal world
-        world = replace(world, round_number=world.round_number + 1)
+        world = world.next_round()
         round_label.configure(text=f"Round {world.round_number}")
+        if selected_tile is world.players[0].start:
+            refresh_stats(world.players[0].resources, True, world.increased_resources)
 
     def save_game() -> None:
         filename = filedialog.asksaveasfilename(
@@ -126,16 +141,21 @@ def show_game(
     tk.Button(footer, text="Save game", command=save_game).pack(
         side="right", padx=(0, 8)
     )
-    title_row.pack(side="top", fill="x", padx=12, pady=(12, 4))
-    panel_title.pack(side="left", fill="x", expand=True, anchor="n")
-    panel_title.bind(
-        "<Configure>", lambda event: panel_title.configure(wraplength=event.width)
-    )
-    rename_button = tk.Button(title_row, text="Rename", command=rename_capital)
+    title_row.pack(side="top", fill="x", padx=12, pady=(16, 0))
+    title_text.pack(side="left", fill="x", expand=True, anchor="n")
+    panel_title.pack(fill="x")
+
+    def wrap_title(event: tk.Event) -> None:
+        width = max(1, event.width - 4)
+        panel_title.configure(wraplength=width)
+        owner_label.configure(wraplength=width)
+
+    title_text.bind("<Configure>", wrap_title)
+    rename_button = tk.Button(title_row, text="Rename", command=rename_capital, width=9)
     tk.Button(panel, text="Close", command=close_panel).pack(
         side="bottom", anchor="w", padx=12, pady=(4, 12)
     )
-    refresh_stats = build_capital_stats(panel, increase_resource)
+    refresh_stats = build_hex_stats(panel, increase_resource)
     canvas.pack(side="left", fill="both", expand=True)
     canvas.bind("<Configure>", redraw)
     canvas.bind("<Button-1>", select_tile)

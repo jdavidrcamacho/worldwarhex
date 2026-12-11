@@ -3,12 +3,14 @@
 World is an early Python real-time strategy game prototype. Choose **New game**,
 name your world, then choose **Start Game**. This generates a map of 975 land
 and sea hexes and saves it to `saves/<world name>.json` before opening the map.
+On the same screen, you can name both sides and choose a different color for
+each. The default names are **Player** and **Computer**.
 The `saves/` folder is created in the directory you launch from. Choose a
 different name if a save already exists. **Load Game** opens the save folder
 when it exists, and **Exit** closes the app.
 
-The **H** and **C** markers show the human and computer capitals. Select a capital
-to see its randomly assigned city name. Select your own capital and choose
+Each capital hex uses its owner's color. Unowned land is sandy tan and sea is
+deep teal. Select a capital to see its city and owner names. Select your own capital and choose
 **Rename** to change it. Other hex panels show **Sea** or **Land**. Use **Close**
 to return to the full map.
 
@@ -17,9 +19,13 @@ factories. **Increase** adds one unit to the selected stat in your capital.
 Manpower requires one food per unit, and factories require 100 energy each.
 Food and energy set capacity and stay at their current totals when manpower
 or factories increase. The computer capital shows its stats without controls.
+Ordinary land hexes show randomly generated, read-only stats. Manpower and
+food range from 0 to 100, energy from 0 to 500, and factories from 0 to 5.
+The same food and energy limits apply. Older saves get land stats on load.
 
 Games start at **Round 1**. Choose **Next round** in the top-right to advance
-by one round.
+by one round. You can increase each resource once per round, provided its
+capacity requirement is met. Used increases stay disabled when you reload a save.
 
 Use **Save game** in the bottom-right to save the map, both players, their
 capital names and resources, and the current round. **Exit** beside it returns

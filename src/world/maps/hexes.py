@@ -2,7 +2,10 @@
 
 from dataclasses import dataclass
 from math import cos, pi, sin, sqrt
+from random import Random
 from typing import Optional
+
+from ..capitals.resources import ENERGY_PER_FACTORY, CapitalResources
 
 COLUMNS, ROWS = 39, 25
 CAPITAL_CITY = "Capital City"
@@ -15,6 +18,19 @@ class Tile:
     y: float
     terrain: str
     structure: Optional[str] = None
+    resources: Optional[CapitalResources] = None
+
+
+def generate_land_resources(rng: Random) -> CapitalResources:
+    """Generate ordinary land stats within the available food and energy."""
+    food = rng.randint(0, 100)
+    energy = rng.randint(0, 500)
+    return CapitalResources(
+        manpower=rng.randint(0, food),
+        food=food,
+        energy=energy,
+        factories=rng.randint(0, energy // ENERGY_PER_FACTORY),
+    )
 
 
 def hex_centers(columns: int, rows: int) -> list[tuple[float, float]]:

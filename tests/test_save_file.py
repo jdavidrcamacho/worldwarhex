@@ -36,9 +36,23 @@ class SaveFileTests(unittest.TestCase):
         save_world(self.path, self.world)
         data = json.loads(self.path.read_text(encoding="utf-8"))
         del data["round"]
+        del data["increased_resources"]
         self.path.write_text(json.dumps(data), encoding="utf-8")
 
         self.assertEqual(load_world(self.path), self.world)
+
+    def test_used_increases_survive_loading(self):
+        world = self.world.increase_resource("food")
+        save_world(self.path, world)
+
+        loaded = load_world(self.path)
+
+        self.assertEqual(loaded, world)
+        self.assertIs(loaded.increase_resource("food"), loaded)
+        self.assertEqual(
+            loaded.next_round().increase_resource("food").players[0].resources.food,
+            1002,
+        )
 
     def test_new_save_preserves_existing_file(self):
         save_world(self.path, self.world)
@@ -49,3 +63,20 @@ class SaveFileTests(unittest.TestCase):
 
         self.assertEqual(self.path.read_bytes(), original)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_older_save_gets_repeatable_land_resources(self):
+        save_world(self.path, self.world)
+        data = json.loads(self.path.read_text(encoding="utf-8"))
+        for tile in data["tiles"]:
+            del tile["resources"]
+        original = json.dumps(data)
+        self.path.write_text(original, encoding="utf-8")
+
+        loaded = load_world(self.path)
+
+        self.assertEqual(loaded, load_world(self.path))
+        self.assertEqual(loaded.players, self.world.players)
+        for tile in loaded.tiles:
+            has_resources = tile.terrain == "Land" and tile.structure is None
+            self.assertEqual(tile.resources is not None, has_resources)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), original)

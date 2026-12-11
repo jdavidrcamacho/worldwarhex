@@ -9,8 +9,15 @@ from random import Random
 from tempfile import NamedTemporaryFile
 
 from .capitals.names import CITY_NAMES, validate_city_name
-from .capitals.resources import CapitalResources
-from .maps.hexes import CAPITAL_CITY, COLUMNS, ROWS, Tile, hex_centers
+from .capitals.resources import RESOURCE_FIELDS, CapitalResources
+from .maps.hexes import (
+    CAPITAL_CITY,
+    COLUMNS,
+    ROWS,
+    Tile,
+    generate_land_resources,
+    hex_centers,
+)
 from .maps.model import Player, WorldState
 
 LEGACY_COLUMNS, LEGACY_ROWS = 23, 15
@@ -22,6 +29,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
     data = {
         "version": 2,
         "round": world.round_number,
+        "increased_resources": sorted(world.increased_resources),
         "tiles": [asdict(tile) for tile in tiles],
         "players": [
             {
@@ -63,12 +71,24 @@ def load_tiles(records: list[dict], version: int) -> list[Tile]:
         raise ValueError("The save file has an invalid map size.")
 
     tiles = []
+    legacy_resources = Random("legacy land resources")
     for record, center in zip(records, centers):
+        record = dict(record)
         if version == 1:
-            record = dict(record)
             record.pop("coast_start", None)
             if record["terrain"] == "Coast":
                 record["terrain"] = "Land"
+        resources = record.pop("resources", None)
+        if record["terrain"] == "Land" and record.get("structure") is None:
+            if resources is None:
+                resources = generate_land_resources(legacy_resources)
+            else:
+                resources = CapitalResources(**resources)
+                if resources.food > 100 or resources.energy > 500:
+                    raise ValueError("The save file has invalid land resources.")
+        elif resources is not None:
+            raise ValueError("Only ordinary land tiles can store tile resources.")
+        record["resources"] = resources
         tile = Tile(**record)
         if (
             (tile.x, tile.y) != center
@@ -90,6 +110,11 @@ def load_world(path: Path) -> WorldState:
         round_number = data.get("round", 1)
         if type(round_number) is not int or round_number < 1:
             raise ValueError("The save file has an invalid round number.")
+        increased = data.get("increased_resources", [])
+        if not isinstance(increased, list) or any(
+            name not in RESOURCE_FIELDS for name in increased
+        ):
+            raise ValueError("The save file has invalid resource increases.")
         tiles = load_tiles(data["tiles"], version)
         human, computer = data["players"]
         # Older saves get repeatable names until the player next saves.
@@ -131,4 +156,6 @@ def load_world(path: Path) -> WorldState:
         or sum(t.structure == CAPITAL_CITY for t in tiles) != 2
     ):
         raise ValueError("The save file must contain two separate capitals.")
-    return WorldState(tiles, (players[0], players[1]), round_number)
+    return WorldState(
+        tiles, (players[0], players[1]), round_number, frozenset(increased)
+    )

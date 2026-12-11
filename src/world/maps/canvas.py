@@ -7,8 +7,8 @@ from typing import Optional
 from .hexes import CORNERS, Tile
 from .model import Player
 
-SEA = "#0000FF"
-LAND = "#00FF00"
+SEA = "#17636b"
+LAND = "#d7bc91"
 GRID = "#000000"
 
 
@@ -30,11 +30,12 @@ def draw_map(
     left = (width - map_width * radius) / 2 + radius
     top = (height - map_height * radius) / 2 + sqrt(3) * radius / 2
 
+    territory_colors = {player.start: player.color for player in players}
     selected_vertices = None
     for tile in tiles:
         x, y = left + tile.x * radius, top + tile.y * radius
         vertices = [(x + dx * radius, y + dy * radius) for dx, dy in CORNERS]
-        fill = LAND if tile.terrain == "Land" else SEA
+        fill = territory_colors.get(tile, LAND if tile.terrain == "Land" else SEA)
         tile_items[canvas.create_polygon(vertices, fill=fill)] = tile
         tile_items[canvas.create_polygon(vertices, fill="", outline=GRID)] = tile
         if tile is selected_tile:
@@ -51,13 +52,13 @@ def draw_map(
         y = top + player.start.y * radius
         size = radius * 0.63
         marker = canvas.create_oval(
-            x - size, y - size, x + size, y + size, fill=player.color, outline=GRID
+            x - size, y - size, x + size, y + size, fill="#172429", outline=GRID
         )
         label = canvas.create_text(
             x,
             y,
             text=player.name[0],
-            fill="#172429",
+            fill="#ffffff",
             font=("TkDefaultFont", -max(5, round(radius * 0.9)), "bold"),
         )
         tile_items[marker] = player.start

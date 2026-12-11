@@ -5,12 +5,26 @@ from math import exp
 from random import Random
 
 from ..capitals.names import CITY_NAMES
-from .hexes import CAPITAL_CITY, COLUMNS, ROWS, Tile, hex_centers
+from .hexes import (
+    CAPITAL_CITY,
+    COLUMNS,
+    ROWS,
+    Tile,
+    generate_land_resources,
+    hex_centers,
+)
 from .model import Player, WorldState
+from .player_setup import DEFAULT_COMPUTER, DEFAULT_PLAYER, PLAYER_COLORS, PlayerSetup
 
 
-def generate_world(rng: Random) -> WorldState:
+def generate_world(
+    rng: Random,
+    human: PlayerSetup = DEFAULT_PLAYER,
+    computer: PlayerSetup = DEFAULT_COMPUTER,
+) -> WorldState:
     """Generate terrain and place two capitals on distinct land tiles."""
+    if human.color == computer.color:
+        raise ValueError("Choose different colors for the two players.")
     # Overlapping hills give adjacent hexes related elevations.
     hills = [
         (rng.uniform(0, 33), rng.uniform(0, 25), rng.uniform(2, 5)) for _ in range(9)
@@ -46,14 +60,23 @@ def generate_world(rng: Random) -> WorldState:
     for index in (human_index, computer_index):
         tiles[index] = replace(tiles[index], structure=CAPITAL_CITY)
     human_capital, computer_capital = rng.sample(CITY_NAMES, 2)
+    for index in land:
+        if tiles[index].structure is None:
+            tiles[index] = replace(tiles[index], resources=generate_land_resources(rng))
     return WorldState(
         tiles,
         (
-            Player("Human", "human", "#f7de8e", tiles[human_index], human_capital),
             Player(
-                "Computer",
+                human.name,
+                "human",
+                PLAYER_COLORS[human.color],
+                tiles[human_index],
+                human_capital,
+            ),
+            Player(
+                computer.name,
                 "computer",
-                "#ffaeaf",
+                PLAYER_COLORS[computer.color],
                 tiles[computer_index],
                 computer_capital,
             ),

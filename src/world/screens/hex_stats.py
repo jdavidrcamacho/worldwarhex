@@ -1,15 +1,14 @@
-"""Capital statistics and increase buttons for the selected hex panel."""
+"""Resource statistics and increase buttons for the selected hex panel."""
 
 import tkinter as tk
 from typing import Callable, Optional
 
-from ..capitals.resources import RESOURCE_FIELDS
-from ..maps.model import Player
+from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
 
 
-def build_capital_stats(
+def build_hex_stats(
     panel: tk.Frame, on_increase: Callable[[str], None]
-) -> Callable[[Optional[Player]], None]:
+) -> Callable[[Optional[CapitalResources], bool, frozenset[str]], None]:
     """Build the stat rows and return their selection refresh callback."""
     background = panel.cget("bg")
     stats = tk.Frame(panel, bg=background)
@@ -28,27 +27,32 @@ def build_capital_stats(
         value.grid(row=row, column=1, sticky="e", padx=(4, 8), pady=gap)
         values[resource] = value
         button = tk.Button(
-            stats, text="Increase", command=lambda name=resource: on_increase(name)
+            stats,
+            text="Increase",
+            width=9,
+            command=lambda name=resource: on_increase(name),
         )
         button.grid(row=row, column=2, sticky="ew", pady=gap)
         buttons[resource] = button
 
-    def refresh(owner: Optional[Player]) -> None:
-        if owner is None:
+    def refresh(
+        resources: Optional[CapitalResources], editable: bool, increased: frozenset[str]
+    ) -> None:
+        if resources is None:
             stats.pack_forget()
             return
         for resource, value in values.items():
-            value.configure(text=str(getattr(owner.resources, resource)))
+            value.configure(text=str(getattr(resources, resource)))
             button = buttons[resource]
-            if owner.controller == "human":
+            if editable:
                 button.configure(
                     state=tk.NORMAL
-                    if owner.resources.can_increase(resource)
+                    if resource not in increased and resources.can_increase(resource)
                     else tk.DISABLED,
                 )
                 button.grid()
             else:
                 button.grid_remove()
-        stats.pack(side="top", fill="x", padx=12, pady=(8, 0))
+        stats.pack(side="top", fill="x", padx=12, pady=(32, 0))
 
     return refresh

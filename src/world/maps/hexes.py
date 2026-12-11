@@ -8,6 +8,7 @@ from typing import Optional
 from ..capitals.resources import ENERGY_PER_FACTORY, CapitalResources
 
 COLUMNS, ROWS = 39, 25
+LAND_RESOURCE_LIMIT = 1000
 CAPITAL_CITY = "Capital City"
 CORNERS = tuple((cos(pi * i / 3), sin(pi * i / 3)) for i in range(6))
 
@@ -23,8 +24,8 @@ class Tile:
 
 def generate_land_resources(rng: Random) -> CapitalResources:
     """Generate ordinary land stats within the available food and energy."""
-    food = rng.randint(0, 100)
-    energy = rng.randint(0, 500)
+    food = rng.randint(0, LAND_RESOURCE_LIMIT)
+    energy = rng.randint(0, LAND_RESOURCE_LIMIT)
     return CapitalResources(
         manpower=rng.randint(0, food),
         food=food,

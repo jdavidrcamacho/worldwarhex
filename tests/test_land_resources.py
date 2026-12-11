@@ -1,8 +1,10 @@
 import unittest
 from random import Random
+from unittest.mock import Mock
 
 from world.capitals.resources import ENERGY_PER_FACTORY, CapitalResources
 from world.maps.generation import generate_world
+from world.maps.hexes import generate_land_resources
 
 
 class LandResourceTests(unittest.TestCase):
@@ -16,9 +18,9 @@ class LandResourceTests(unittest.TestCase):
                         continue
                     stats = tile.resources
                     self.assertIsNotNone(stats)
-                    self.assertTrue(0 <= stats.manpower <= stats.food <= 100)
-                    self.assertTrue(0 <= stats.energy <= 500)
-                    self.assertTrue(0 <= stats.factories <= 5)
+                    self.assertTrue(0 <= stats.manpower <= stats.food <= 1000)
+                    self.assertTrue(0 <= stats.energy <= 1000)
+                    self.assertTrue(0 <= stats.factories <= 10)
                     self.assertLessEqual(
                         stats.factories * ENERGY_PER_FACTORY, stats.energy
                     )
@@ -28,3 +30,13 @@ class LandResourceTests(unittest.TestCase):
                         for player in world.players
                     )
                 )
+
+    def test_generation_includes_both_range_endpoints(self):
+        highest = Mock()
+        highest.randint.side_effect = lambda low, high: high
+        self.assertEqual(
+            generate_land_resources(highest), CapitalResources(1000, 1000, 1000, 10)
+        )
+        lowest = Mock()
+        lowest.randint.side_effect = lambda low, high: low
+        self.assertEqual(generate_land_resources(lowest), CapitalResources(0, 0, 0, 0))

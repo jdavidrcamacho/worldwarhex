@@ -21,8 +21,8 @@ factories. **Increase** adds one unit to the selected stat in your capital.
 Manpower requires one food per unit, and factories require 100 energy each.
 Food and energy set capacity and stay at their current totals when manpower
 or factories increase. The computer capital shows its stats without controls.
-Ordinary land hexes show randomly generated, read-only stats. Manpower and
-food range from 0 to 100, energy from 0 to 500, and factories from 0 to 5.
+Ordinary land hexes show randomly generated stats. Manpower, food, and energy
+range from 0 to 1,000, and factories from 0 to 10.
 The same food and energy limits apply. Older saves get land stats on load.
 
 Games start at **Round 1**. Choose **Next round** in the top-right to advance

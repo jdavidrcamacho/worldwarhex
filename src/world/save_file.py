@@ -13,6 +13,7 @@ from .capitals.resources import RESOURCE_FIELDS, CapitalResources
 from .maps.hexes import (
     CAPITAL_CITY,
     COLUMNS,
+    LAND_RESOURCE_LIMIT,
     ROWS,
     Tile,
     generate_land_resources,
@@ -277,7 +278,10 @@ def load_world(path: Path) -> WorldState:
         raise ValueError("The save file has overlapping province claims.")
     if any(
         tile.resources is not None
-        and (tile.resources.food > 100 or tile.resources.energy > 500)
+        and (
+            tile.resources.food > LAND_RESOURCE_LIMIT
+            or tile.resources.energy > LAND_RESOURCE_LIMIT
+        )
         for tile in set(tiles) - set(claimed)
     ):
         raise ValueError("The save file has invalid unowned land resources.")

@@ -175,6 +175,15 @@ class WorldState:
             ),
         )
 
+    def delete_unit(self, tile: Tile) -> "WorldState":
+        """Remove a unit that has not spent its tactical action this round."""
+        unit = self.unit_at(tile)
+        if unit is None or not unit.can_move(self.round_number):
+            return self
+        return replace(
+            self, units=tuple(other for other in self.units if other is not unit)
+        )
+
     def movement_tiles(self, tile: Tile) -> set[int]:
         unit = self.unit_at(tile)
         if unit is None or not unit.can_move(self.round_number):

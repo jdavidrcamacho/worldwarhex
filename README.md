@@ -55,7 +55,8 @@ to defence. Fleets regain 10 defence automatically after a round in which they
 stay put. All stats are capped at 100.
 
 Each unit action can be used once per round. Land units choose one of **Move**,
-**Attack**, or **Conquer**. Fleets choose one of **Move**, **Attack**, or **Deploy**.
+**Delete**, **Attack**, or **Conquer**. Fleets choose one of **Move**, **Delete**,
+**Attack**, or **Deploy**. Confirming **Delete** removes the unit and frees its slot.
 **Conquer** claims the neutral land hex under the unit
 when the next round starts. Pending claims show diagonal stripes in the
 claiming side's color. A claimed province uses its owner's solid color, adds

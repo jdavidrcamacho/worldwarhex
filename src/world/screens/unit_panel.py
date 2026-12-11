@@ -11,6 +11,7 @@ def build_unit_panel(
     parent: tk.Frame,
     on_rename: Callable[[], None],
     on_move: Callable[[], None],
+    on_delete: Callable[[], None],
     on_recover: Callable[[str], None],
     on_order: Callable[[str], None],
 ) -> tuple[tk.Frame, Callable[[MapUnit, bool, bool, int, bool], None]]:
@@ -20,8 +21,6 @@ def build_unit_panel(
         panel, bg=PANEL, fg=INK, font=("TkDefaultFont", 11, "bold"), anchor="w"
     )
     title.grid(row=0, column=0, columnspan=2, sticky="ew", padx=(0, 8))
-    move = action_button(panel, text="Move", width=9, command=on_move)
-    move.grid(row=0, column=2, sticky="ew")
     name = tk.Label(panel, bg=PANEL, fg=INK, anchor="w", justify="left")
     name.grid(row=1, column=0, columnspan=2, sticky="ew", padx=(0, 8), pady=(6, 0))
     name.bind(
@@ -35,12 +34,16 @@ def build_unit_panel(
     tk.Label(
         orders, text="Actions", bg=PANEL, fg=INK, font=("TkDefaultFont", 10, "bold")
     ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+    move = action_button(orders, text="Move", width=9, command=on_move)
+    move.grid(row=1, column=0, pady=(0, 6))
+    delete = action_button(orders, text="Delete", width=9, command=on_delete)
+    delete.grid(row=1, column=1, pady=(0, 6))
     secondary = action_button(orders, width=9)
-    secondary.grid(row=1, column=0)
+    secondary.grid(row=2, column=0)
     attack = action_button(
         orders, text="Attack", width=9, command=lambda: on_order("attack")
     )
-    attack.grid(row=1, column=1)
+    attack.grid(row=2, column=1)
     status = tk.Label(
         panel, bg=PANEL, fg=MUTED, anchor="w", justify="left", wraplength=250
     )
@@ -72,6 +75,11 @@ def build_unit_panel(
         name.configure(text=unit.display_name)
         move.configure(
             state=tk.NORMAL if can_move and not choosing_destination else tk.DISABLED
+        )
+        delete.configure(
+            state=tk.NORMAL
+            if unit.can_move(round_number) and not choosing_destination
+            else tk.DISABLED
         )
         rename.configure(
             state=tk.NORMAL

@@ -108,3 +108,15 @@ class UnitMovementTests(unittest.TestCase):
                     self.assertFalse(unit.can_use_action(order, 3))
                     self.assertIs(unit.use_action(order, 3), unit)
                     self.assertTrue(unit.can_use_action(order, 4))
+
+    def test_delete_uses_the_same_eligibility_as_other_tactical_actions(self):
+        for kind, terrain in (("division", "Land"), ("fleet", "Sea")):
+            with self.subTest(kind=kind):
+                world = self.make_world(terrain, kind)
+                tile = world.tiles[0]
+                moved = world.move(tile, 1)
+                self.assertIs(moved.delete_unit(world.tiles[1]), moved)
+                for action in ("attack", world.units[0].secondary_action):
+                    spent = world.update_unit(world.units[0].use_action(action, 1))
+                    self.assertIs(spent.delete_unit(tile), spent)
+                    self.assertFalse(spent.next_round().delete_unit(tile).units)

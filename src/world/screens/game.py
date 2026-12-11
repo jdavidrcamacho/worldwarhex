@@ -282,6 +282,27 @@ def show_game(
         refresh_resources_and_units()
         redraw()
 
+    def delete_unit() -> None:
+        nonlocal world, unit_selected
+        unit = world.unit_at(selected_tile)
+        if (
+            unit is None
+            or not unit.can_move(world.round_number)
+            or unit_destination_order
+        ):
+            return
+        if not messagebox.askyesno(
+            "Delete unit",
+            f"Delete {unit.display_name} and free its unit slot?",
+            default=messagebox.NO,
+            parent=screen,
+        ):
+            return
+        world = world.delete_unit(selected_tile)
+        unit_selected = False
+        refresh_resources_and_units()
+        redraw()
+
     def queue_recovery(stat: str) -> None:
         nonlocal world
         unit = world.unit_at(selected_tile)
@@ -354,7 +375,7 @@ def show_game(
     refresh_stats = build_hex_stats(province, increase_resource)
     refresh_units = build_unit_controls(province, produce_unit, deploy_unit)
     unit_panel, refresh_unit = build_unit_panel(
-        panel, rename_unit, start_move, queue_recovery, use_unit_order
+        panel, rename_unit, start_move, delete_unit, queue_recovery, use_unit_order
     )
     canvas.pack(side="left", fill="both", expand=True)
     canvas.bind("<Configure>", redraw)

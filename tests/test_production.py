@@ -88,3 +88,17 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(deployed.player_unit_count, 2)
         self.assertTrue(deployed.can_deploy(self.home, "fleet"))
         self.assertIs(deployed.produce(self.home, "division"), deployed)
+
+    def test_deleting_a_unit_frees_its_slot_without_removing_ready_orders(self):
+        ready = self.world.produce(self.home, "division").next_round()
+        deployed = ready.deploy(self.home, "division", 3)
+        self.assertIs(deployed.delete_unit(self.land), deployed)
+
+        full = deployed.next_round().produce(self.home, "fleet").next_round()
+        self.assertEqual(full.player_unit_count, 2)
+        self.assertFalse(full.can_produce(self.home, "division"))
+        deleted = full.delete_unit(self.land)
+        self.assertIsNone(deleted.unit_at(self.land))
+        self.assertEqual(deleted.production.ready, ("fleet",))
+        self.assertEqual(deleted.player_unit_count, 1)
+        self.assertTrue(deleted.can_produce(self.home, "division"))

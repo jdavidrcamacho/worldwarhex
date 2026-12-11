@@ -1,1 +1,22 @@
+# Local game saves
 /saves/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+/.venv/
+/venv/
+
+# Build and packaging output
+/build/
+/dist/
+*.egg-info/
+
+# Test, coverage, and lint output
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+/htmlcov/

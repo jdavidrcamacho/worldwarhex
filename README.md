@@ -1,6 +1,8 @@
-# World
+# World War Hex
 
-World is a Python hex-grid strategy game for two to five players. Local human
+![World War Hex map with sandy hex continents, teal seas, unit markers, and striped pending claims](src/world/assets/world-war-hex.png)
+
+World War Hex is a Python hex-grid strategy game for two to five players. Local human
 players share one screen and take turns. Computer players currently take no
 automatic actions.
 

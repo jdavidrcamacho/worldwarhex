@@ -1,4 +1,4 @@
-"""Read and write local World save files."""
+"""Read and write local World War Hex saves."""
 
 import json
 from dataclasses import asdict

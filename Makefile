@@ -10,4 +10,4 @@ fix-format:
 	poetry run ruff format src tests
 
 play-game:
-	poetry run world
+	PYTHONPATH=src poetry run python -B -m world

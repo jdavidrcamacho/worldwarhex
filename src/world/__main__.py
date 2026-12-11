@@ -1,9 +1,11 @@
-"""Launch World and show the start menu."""
+"""Launch World War Hex and show the start menu."""
 
 import tkinter as tk
+from importlib.resources import as_file, files
 from pathlib import Path
 from tkinter import filedialog, messagebox
 
+from . import GAME_NAME
 from .maps.model import WorldState
 from .save_file import load_world
 from .screens.game import show_game
@@ -14,13 +16,16 @@ from .screens.theme import BACKGROUND, action_button, menu_card
 def main() -> None:
     """Open the start menu and run the Tk event loop."""
     root = tk.Tk()
-    root.title("World")
+    root.title(GAME_NAME)
     root.geometry("1000x720")
     root.minsize(630, 540)
     root.configure(bg=BACKGROUND)
 
     save_folder = Path.cwd() / "saves"
-    menu = menu_card(root, "World")
+    banner_resource = files("world").joinpath("assets").joinpath("world-war-hex.png")
+    with as_file(banner_resource) as banner_path:
+        artwork = tk.PhotoImage(master=root, file=str(banner_path)).subsample(3, 3)
+    menu = menu_card(root, GAME_NAME, artwork=artwork)
 
     def show_menu() -> None:
         menu.place(relx=0.5, rely=0.5, anchor="center")
@@ -46,7 +51,7 @@ def main() -> None:
         filename = filedialog.askopenfilename(
             parent=root,
             title="Load Game",
-            filetypes=[("World save", "*.json")],
+            filetypes=[(f"{GAME_NAME} save", "*.json")],
             initialdir=save_folder if save_folder.is_dir() else save_folder.parent,
         )
         if filename:

@@ -7,6 +7,7 @@ from random import random
 from tkinter import filedialog, messagebox, simpledialog
 from typing import Callable
 
+from .. import GAME_NAME
 from ..capitals.names import validate_city_name
 from ..maps.canvas import draw_map
 from ..maps.hexes import Tile
@@ -30,10 +31,10 @@ def show_game(
     header.pack(fill="x", padx=24, pady=(16, 8))
     tk.Label(
         header,
-        text="World",
+        text=GAME_NAME,
         bg=BACKGROUND,
         fg=INK,
-        font=("TkDefaultFont", 24, "bold"),
+        font=("TkDefaultFont", 20, "bold"),
     ).pack(side="left")
     round_label = tk.Label(
         header, text=f"Round {world.round_number}", bg=BACKGROUND, fg=INK
@@ -358,7 +359,7 @@ def show_game(
             initialfile=save_path.name,
             initialdir=save_path.parent,
             defaultextension=".json",
-            filetypes=[("World save", "*.json")],
+            filetypes=[(f"{GAME_NAME} save", "*.json")],
         )
         if filename:
             try:

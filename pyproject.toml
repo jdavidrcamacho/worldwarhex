@@ -1,12 +1,13 @@
 [project]
-name = "world"
+name = "world-war-hex"
 version = "0.1.0"
-description = "A Python real-time strategy game prototype"
+description = "A turn-based hex-grid strategy game"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = []
 
 [project.scripts]
+world-war-hex = "world.__main__:main"
 world = "world.__main__:main"
 
 [tool.poetry]

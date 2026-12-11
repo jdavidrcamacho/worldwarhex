@@ -33,12 +33,15 @@ def generate_land_resources(rng: Random) -> CapitalResources:
     )
 
 
+def are_adjacent(first: Tile, second: Tile) -> bool:
+    """Return whether two hexes share an edge."""
+    return isclose((first.x - second.x) ** 2 + (first.y - second.y) ** 2, 3.0)
+
+
 def has_sea_neighbor(tile: Tile, tiles: list[Tile]) -> bool:
     """Return whether a land hex shares an edge with a sea hex."""
     return tile.terrain == "Land" and any(
-        other.terrain == "Sea"
-        and isclose((other.x - tile.x) ** 2 + (other.y - tile.y) ** 2, 3.0)
-        for other in tiles
+        other.terrain == "Sea" and are_adjacent(tile, other) for other in tiles
     )
 
 

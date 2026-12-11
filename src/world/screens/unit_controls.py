@@ -15,9 +15,13 @@ def build_unit_controls(
 ) -> Callable[[WorldState, Tile], None]:
     background = panel.cget("bg")
     controls = tk.Frame(panel, bg=background)
+    controls.grid_columnconfigure(0, weight=1)
+    capacity = tk.Label(controls, bg=background, fg=INK, anchor="w")
+    capacity.grid(row=0, column=0, sticky="ew", pady=(0, 6))
     rows = {}
-    for kind, title in UNIT_LABELS.items():
+    for index, (kind, title) in enumerate(UNIT_LABELS.items(), start=1):
         row = tk.Frame(controls, bg=background)
+        row.grid(row=index, column=0, sticky="ew", pady=(0, 6))
         row.grid_columnconfigure(0, weight=1)
         icon = make_icon(row, kind)
         label = tk.Label(
@@ -46,24 +50,35 @@ def build_unit_controls(
         if tile.terrain != "Land":
             controls.pack_forget()
             return
-        owned = tile is world.players[0].start
+        owned = world.owner(tile) is world.players[0]
+        if owned:
+            text = f"Units: {world.player_unit_count}/{world.players[0].unit_limit}"
+            capacity.configure(text=text)
+            capacity.grid()
+        else:
+            capacity.grid_remove()
         for kind, (row, label, produce, deploy) in rows.items():
             if not world.supports_unit(tile, kind):
-                row.pack_forget()
+                row.grid_remove()
                 continue
             title = UNIT_LABELS[kind]
             if owned:
-                pending = world.production.pending.count(kind)
-                ready = world.production.ready.count(kind)
+                production = world.production_at(tile)
+                pending = production.pending.count(kind)
+                ready = production.ready.count(kind)
                 title += f"\n{pending} queued · {ready} ready"
             label.configure(text=f" {title}")
             produce.configure(
-                state=tk.NORMAL if world.can_produce(tile, kind) else tk.DISABLED
+                state=tk.NORMAL
+                if owned and world.can_produce(tile, kind)
+                else tk.DISABLED
             )
             deploy.configure(
-                state=tk.NORMAL if world.can_deploy(tile, kind) else tk.DISABLED
+                state=tk.NORMAL
+                if owned and world.can_deploy(tile, kind)
+                else tk.DISABLED
             )
-            row.pack(fill="x", pady=(0, 6))
+            row.grid()
         controls.pack(side="top", fill="x", padx=12, pady=(16, 0))
 
     return refresh

@@ -10,6 +10,22 @@ from world.save_file import load_world, save_world
 
 
 class SaveFileTests(unittest.TestCase):
+    def test_landed_fleet_loads_as_a_division_with_its_round_action_spent(self):
+        world = generate_world(Random(0))
+        heart = world.players[0].start
+        ready = world.produce(heart, "fleet").next_round()
+        water = next(iter(ready.deployment_tiles(heart, "fleet")))
+        fleet = ready.deploy(heart, "fleet", water).next_round()
+        coast = next(iter(fleet.landing_tiles(world.tiles[water])))
+        landed = fleet.land_fleet(world.tiles[water], coast)
+        save_world(self.path, landed)
+        restored = load_world(self.path)
+        self.assertEqual(restored, landed)
+        self.assertEqual(restored.units[0].kind, "division")
+        self.assertFalse(
+            restored.units[0].can_use_action("attack", restored.round_number)
+        )
+
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -58,11 +74,82 @@ class SaveFileTests(unittest.TestCase):
         home = self.world.players[0].start
         queued = self.world.produce(home, "division")
         ready = queued.next_round()
-        deployed = ready.deploy(home, "division")
+        destination = next(iter(ready.deployment_tiles(home, "division")))
+        deployed = ready.deploy(home, "division", destination)
         for state in (queued, ready, deployed):
             with self.subTest(production=state.production):
                 save_world(self.path, state)
                 self.assertEqual(load_world(self.path), state)
+
+    def test_movement_status_survives_loading(self):
+        home = self.world.players[0].start
+        ready = self.world.produce(home, "division").next_round()
+        position = next(iter(ready.deployment_tiles(home, "division")))
+        deployed = ready.deploy(home, "division", position)
+        save_world(self.path, deployed)
+        loaded_deployment = load_world(self.path)
+        origin = loaded_deployment.tiles[position]
+        capital_index = loaded_deployment.tiles.index(
+            loaded_deployment.players[0].start
+        )
+        self.assertFalse(loaded_deployment.movement_tiles(origin))
+        self.assertIs(loaded_deployment.move(origin, capital_index), loaded_deployment)
+        self.assertFalse(
+            loaded_deployment.units[0].can_use_action(
+                "attack", loaded_deployment.round_number
+            )
+        )
+        next_round = loaded_deployment.next_round()
+        self.assertTrue(
+            next_round.units[0].can_use_action("attack", next_round.round_number)
+        )
+        self.assertIn(capital_index, next_round.movement_tiles(origin))
+        moved = next_round.move(origin, capital_index)
+        self.assertNotEqual(next_round, moved)
+        unit = replace(moved.units[0], name="First Division").queue_recovery("defence")
+        moved = moved.update_unit(
+            unit.use_action("rename", moved.round_number)
+            .use_action("attack", moved.round_number)
+            .use_action("conquer", moved.round_number)
+        )
+        save_world(self.path, moved)
+        loaded = load_world(self.path)
+        self.assertEqual(loaded, moved)
+        self.assertFalse(loaded.movement_tiles(loaded.players[0].start))
+        self.assertFalse(loaded.units[0].can_use_action("rename", loaded.round_number))
+        self.assertFalse(loaded.units[0].can_use_action("attack", loaded.round_number))
+        self.assertFalse(loaded.units[0].can_use_action("conquer", loaded.round_number))
+        legacy = json.loads(self.path.read_text(encoding="utf-8"))
+        legacy["units"][0]["used_actions"] = ["rename", "deploy"]
+        self.path.write_text(json.dumps(legacy), encoding="utf-8")
+        self.assertEqual(
+            load_world(self.path).units[0].used_actions, ("rename", "conquer")
+        )
+        self.assertEqual(loaded.next_round().units[0].defence, 60)
+
+    def test_ownership_and_province_orders_survive_loading(self):
+        home = self.world.players[0].start
+        ready = self.world.produce(home, "division").next_round()
+        index = next(iter(ready.deployment_tiles(home, "division")))
+        tile = self.world.tiles[index]
+        queued = ready.deploy(home, "division", index).next_round().conquer(tile)
+        captured = queued.next_round().increase_resource("food", tile)
+        self.assertEqual(captured.tiles[index].resources.food, tile.resources.food + 1)
+        for state in (queued, captured):
+            with self.subTest(state=state.round_number):
+                save_world(self.path, state)
+                self.assertEqual(load_world(self.path), state)
+        previous = json.loads(self.path.read_text(encoding="utf-8"))
+        previous["version"] = 2
+        previous["province_production"] = [[index, {"pending": ["division"]}]]
+        self.path.write_text(json.dumps(previous), encoding="utf-8")
+        loaded = load_world(self.path)
+        site = loaded.tiles[index]
+        self.assertEqual(
+            loaded.available_production(site),
+            (site.resources.manpower, site.resources.factories),
+        )
+        self.assertEqual(loaded.next_round().production_at(site).ready, ("division",))
 
     def test_new_save_preserves_existing_file(self):
         save_world(self.path, self.world)

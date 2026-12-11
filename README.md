@@ -30,10 +30,42 @@ by one round. You can increase each resource once per round, provided its
 capacity requirement is met. Used increases stay disabled when you reload a save.
 
 Land provinces show **Land Division** controls. Coastal land also shows **Navy Fleet**
-controls. You can produce and deploy from your own capital. Each order reserves
+controls. You can produce and deploy from your capital and captured provinces. Each order reserves
 1,000 manpower and 10 factories for the current round. **Next round** restores
-that capacity and makes the order ready to deploy. Deployment records the unit
-as deployed. Units do not appear on the map yet.
+that capacity and makes the order ready to deploy. Choose **Deploy**, then click
+a highlighted empty neighboring hex. Divisions deploy on land, and fleets deploy
+at sea. Press **Esc** to cancel placement.
+
+Each controlled tile provides two unit slots, up to 20 per player. Divisions
+and fleets share the limit, including queued, ready, and deployed units. With
+only your capital under your control, you have two slots.
+
+Select a unit's square marker to open its details, or click the surrounding hex
+to open the province panel. Newly deployed units can move and use **Attack**,
+**Conquer**, or the Navy unit's **Deploy** starting the next round.
+Choose **Move** to highlight destinations. A division can move one
+land hex per round. A fleet can move up to three connected sea hexes in a single
+move per round. Units cannot enter or pass through an occupied hex. Positions
+and movement status are saved.
+
+Units start with 100 health, attack, and defence. Moving costs 50 defence, down
+to a minimum of zero. **Repair** and **Resupply** queue a 10-point gain to health
+or attack for the next round. Land units use **Entrench** to queue the same gain
+to defence. Fleets regain 10 defence automatically after a round in which they
+stay put. All stats are capped at 100.
+
+Each unit action can be used once per round. Land units choose one of **Move**,
+**Attack**, or **Conquer**. Fleets choose one of **Move**, **Attack**, or **Deploy**.
+**Conquer** claims the neutral land hex under the unit
+when the next round starts. Pending claims show diagonal stripes in the
+claiming side's color. A claimed province uses its owner's solid color, adds
+two unit slots up to the cap, and can produce units using only its own
+manpower and factories. Raise each province's resources using its **Increase**
+buttons. Units deploy beside the province that produced them.
+**Attack** is a placeholder. A fleet's **Deploy** highlights adjacent empty land
+hexes. Choose one to convert the fleet into a land division on that hex. Landing
+keeps the unit's name and stats and leaves ownership unchanged. **Esc** cancels
+placement without spending the action.
 
 Use **Save game** in the bottom-right to save the map, both players, their
 capital names and resources, and the current round. **Exit** beside it returns

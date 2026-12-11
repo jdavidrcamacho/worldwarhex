@@ -1,84 +1,82 @@
 """Generate terrain and place starting capitals."""
 
 from dataclasses import replace
-from math import exp
 from random import Random
+from typing import Optional
 
 from ..capitals.names import CITY_NAMES
-from .hexes import (
-    CAPITAL_CITY,
-    COLUMNS,
-    ROWS,
-    Tile,
-    generate_land_resources,
-    hex_centers,
-)
+from .hexes import CAPITAL_CITY, generate_land_resources
 from .model import Player, WorldState
-from .player_setup import DEFAULT_COMPUTER, DEFAULT_PLAYER, PLAYER_COLORS, PlayerSetup
+from .player_setup import (
+    DEFAULT_COMPUTER,
+    DEFAULT_PLAYER,
+    MAX_PLAYERS,
+    MIN_PLAYERS,
+    PLAYER_COLORS,
+    PlayerSetup,
+)
+from .terrain import generate_terrain
 
 
 def generate_world(
     rng: Random,
     human: PlayerSetup = DEFAULT_PLAYER,
     computer: PlayerSetup = DEFAULT_COMPUTER,
+    *,
+    roster: Optional[tuple[PlayerSetup, ...]] = None,
+    map_type: Optional[str] = None,
 ) -> WorldState:
-    """Generate terrain and place two capitals on distinct land tiles."""
-    if human.color == computer.color:
-        raise ValueError("Choose different colors for the two players.")
-    # Overlapping hills give adjacent hexes related elevations.
-    hills = [
-        (rng.uniform(0, 33), rng.uniform(0, 25), rng.uniform(2, 5)) for _ in range(9)
-    ]
-
-    def elevation(x: float, y: float) -> float:
-        return sum(
-            exp(-((x - hx) ** 2 + (y - hy) ** 2) / spread**2)
-            for hx, hy, spread in hills
+    """Generate terrain and place each player's capital on distinct land tiles."""
+    if roster is None:
+        roster = (
+            replace(human, controller="human"),
+            replace(computer, controller="computer"),
         )
-
-    centers = hex_centers(COLUMNS, ROWS)
-    # Sample the same elevation field more densely across the larger grid.
-    scale_x = 33 / centers[-1][0]
-    scale_y = 25 / max(y for _, y in centers)
-    heights = [elevation(x * scale_x, y * scale_y) for x, y in centers]
-    ranked = sorted(heights)
-    sea_level = ranked[len(ranked) * 55 // 100]
-    tiles = [
-        Tile(x, y, "Sea" if height < sea_level else "Land")
-        for (x, y), height in zip(centers, heights)
-    ]
+    if not MIN_PLAYERS <= len(roster) <= MAX_PLAYERS:
+        raise ValueError("Choose between two and five players.")
+    if len({setup.color for setup in roster}) != len(roster):
+        raise ValueError("Choose different colors for the players.")
+    if not any(setup.controller == "human" for setup in roster):
+        raise ValueError("Choose Human for at least one player.")
+    tiles = generate_terrain(rng, map_type)
 
     land = [index for index, tile in enumerate(tiles) if tile.terrain == "Land"]
-    human_index = rng.choice(land)
-    home = tiles[human_index]
-    computer_index = max(
-        land,
-        key=lambda index: (
-            (tiles[index].x - home.x) ** 2 + (tiles[index].y - home.y) ** 2
-        ),
-    )
-    for index in (human_index, computer_index):
+    starts = [rng.choice(land)]
+    while len(starts) < len(roster):
+        starts.append(
+            max(
+                (index for index in land if index not in starts),
+                key=lambda index: min(
+                    (tiles[index].x - tiles[start].x) ** 2
+                    + (tiles[index].y - tiles[start].y) ** 2
+                    for start in starts
+                ),
+            )
+        )
+    for index in starts:
         tiles[index] = replace(tiles[index], structure=CAPITAL_CITY)
-    human_capital, computer_capital = rng.sample(CITY_NAMES, 2)
+    capitals = rng.sample(CITY_NAMES, len(roster))
     for index in land:
         if tiles[index].structure is None:
             tiles[index] = replace(tiles[index], resources=generate_land_resources(rng))
-    return WorldState(
-        tiles,
-        (
+    players = []
+    existing = set()
+    for seat, (setup, index, capital) in enumerate(
+        zip(roster, starts, capitals), start=1
+    ):
+        player_id = f"player-{seat}" if setup.controller in existing else ""
+        players.append(
             Player(
-                human.name,
-                "human",
-                PLAYER_COLORS[human.color],
-                tiles[human_index],
-                human_capital,
-            ),
-            Player(
-                computer.name,
-                "computer",
-                PLAYER_COLORS[computer.color],
-                tiles[computer_index],
-                computer_capital,
-            ),
-        ),
+                setup.name,
+                setup.controller,
+                PLAYER_COLORS[setup.color],
+                tiles[index],
+                capital,
+                player_id=player_id,
+            )
+        )
+        existing.add(setup.controller)
+    active_seat = next(
+        index for index, player in enumerate(players) if player.controller == "human"
     )
+    return WorldState(tiles, tuple(players), active_seat=active_seat)

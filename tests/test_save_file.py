@@ -6,10 +6,61 @@ from random import Random
 from tempfile import TemporaryDirectory
 
 from world.maps.generation import generate_world
+from world.maps.player_setup import PlayerSetup
+from world.maps.units import MapUnit
 from world.save_file import load_world, save_world
 
 
 class SaveFileTests(unittest.TestCase):
+    def test_roster_active_seat_and_distinct_unit_ownership_survive_loading(self):
+        world = generate_world(
+            Random(42),
+            roster=(
+                PlayerSetup("Ada", "Red"),
+                PlayerSetup("Grace", "Blue"),
+                PlayerSetup("Lin", "Orange"),
+            ),
+        )
+        starts = [player.start for player in world.players]
+        for tile in starts:
+            world = world.produce(tile, "division")
+        world = world.next_round().next_turn()
+        for tile in starts:
+            destination = next(iter(world.deployment_tiles(tile, "division")))
+            world = world.deploy(tile, "division", destination)
+        save_world(self.path, world)
+        loaded = load_world(self.path)
+        self.assertEqual(loaded, world)
+        self.assertEqual(loaded.active_player.name, "Grace")
+        self.assertEqual(
+            [loaded.unit_count(player) for player in loaded.players], [1, 1, 1]
+        )
+        self.assertEqual(
+            {unit.controller for unit in loaded.units},
+            {player.key for player in loaded.players},
+        )
+
+    def test_combat_damage_and_spent_action_survive_loading(self):
+        home = self.world.players[0].start
+        home_index = self.world.tiles.index(home)
+        ready = self.world.produce(home, "division").next_round()
+        destination = next(iter(ready.deployment_tiles(home, "division")))
+        world = ready.deploy(home, "division", destination).next_round()
+        world = replace(
+            world,
+            units=(
+                *world.units,
+                MapUnit("division", home_index, controller="computer"),
+            ),
+        )
+        updated, exchange = world.attack(world.tiles[destination], home_index, 0)
+        self.assertIsNotNone(exchange)
+        save_world(self.path, updated)
+        loaded = load_world(self.path)
+        self.assertEqual(loaded, updated)
+        self.assertEqual([unit.health for unit in loaded.units], [90, 65])
+        self.assertFalse(loaded.attack_tiles(loaded.tiles[destination]))
+
     def test_landed_fleet_loads_as_a_division_with_its_round_action_spent(self):
         world = generate_world(Random(0))
         heart = world.players[0].start

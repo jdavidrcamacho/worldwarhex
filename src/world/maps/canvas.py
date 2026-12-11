@@ -18,7 +18,7 @@ GRID = "#688e8b"
 def draw_map(
     canvas: tk.Canvas,
     tiles: list[Tile],
-    players: tuple[Player, Player],
+    players: tuple[Player, ...],
     selected_tile: Optional[Tile],
     viewport: Optional[MapViewport] = None,
     units: tuple[MapUnit, ...] = (),
@@ -26,6 +26,7 @@ def draw_map(
     *,
     unit_selected: bool = False,
     pending_conquests: tuple[tuple[int, str], ...] = (),
+    attack_targeting: bool = False,
 ) -> dict[int, Tile]:
     """Redraw the map and return the tile associated with each canvas item."""
     canvas.delete("all")
@@ -39,7 +40,7 @@ def draw_map(
     territory_colors = {
         tile: player.color for player in players for tile in player.controlled_tiles
     }
-    unit_colors = {player.controller: player.color for player in players}
+    unit_colors = {player.key: player.color for player in players}
     conquest_colors = {
         index: unit_colors[controller] for index, controller in pending_conquests
     }
@@ -66,7 +67,12 @@ def draw_map(
             selected_vertices = vertices
 
     for tile, vertices in highlighted:
-        outline = canvas.create_polygon(vertices, fill="", outline="#007963", width=2)
+        outline = canvas.create_polygon(
+            vertices,
+            fill="",
+            outline="#b73246" if attack_targeting else "#007963",
+            width=2,
+        )
         tile_items[outline] = tile
 
     if selected_vertices is not None:

@@ -14,7 +14,7 @@ def build_unit_panel(
     on_delete: Callable[[], None],
     on_recover: Callable[[str], None],
     on_order: Callable[[str], None],
-) -> tuple[tk.Frame, Callable[[MapUnit, bool, bool, int, bool], None]]:
+) -> tuple[tk.Frame, Callable[[MapUnit, bool, bool, int, bool, bool, str], None]]:
     panel = tk.Frame(parent, bg=PANEL, padx=12, pady=16)
     panel.columnconfigure(1, weight=1)
     title = tk.Label(
@@ -70,6 +70,8 @@ def build_unit_panel(
         choosing_destination: bool,
         round_number: int,
         can_use_secondary: bool,
+        can_attack: bool,
+        combat_feedback: str,
     ) -> None:
         title.configure(text="Land Unit" if unit.kind == "division" else "Navy")
         name.configure(text=unit.display_name)
@@ -87,9 +89,7 @@ def build_unit_panel(
             else tk.DISABLED
         )
         attack.configure(
-            state=tk.NORMAL
-            if not choosing_destination and unit.can_use_action("attack", round_number)
-            else tk.DISABLED
+            state=tk.NORMAL if not choosing_destination and can_attack else tk.DISABLED
         )
         action = unit.secondary_action
         secondary.configure(
@@ -106,6 +106,8 @@ def build_unit_panel(
             message = "Move and orders available next round"
         elif "conquer" in unit.used_actions:
             message = "Conquest resolves next round"
+        elif combat_feedback:
+            message = combat_feedback
         if unit.recovery:
             queued = ", ".join(STAT_ACTIONS[stat] for stat in unit.recovery)
             message += ("\n" if message else "") + f"Next round: {queued}"

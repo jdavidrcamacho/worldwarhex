@@ -50,9 +50,9 @@ def build_unit_controls(
         if tile.terrain != "Land":
             controls.pack_forget()
             return
-        owned = world.owner(tile) is world.players[0]
+        owned = world.owner(tile) is world.active_player
         if owned:
-            text = f"Units: {world.player_unit_count}/{world.players[0].unit_limit}"
+            text = f"Units: {world.player_unit_count}/{world.active_player.unit_limit}"
             capacity.configure(text=text)
             capacity.grid()
         else:

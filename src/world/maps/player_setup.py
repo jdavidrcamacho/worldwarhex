@@ -2,6 +2,10 @@
 
 from dataclasses import dataclass
 
+MIN_PLAYERS = 2
+MAX_PLAYERS = 5
+CONTROLLERS = ("human", "computer")
+
 PLAYER_COLORS = {
     "Red": "#d64545",
     "Orange": "#ed8a35",
@@ -17,6 +21,7 @@ PLAYER_COLORS = {
 class PlayerSetup:
     name: str
     color: str
+    controller: str = "human"
 
     def __post_init__(self) -> None:
         name = self.name.strip()
@@ -24,8 +29,10 @@ class PlayerSetup:
             raise ValueError("Enter each player name using 1–32 printable characters.")
         if self.color not in PLAYER_COLORS:
             raise ValueError("Choose a color for each player.")
+        if self.controller not in CONTROLLERS:
+            raise ValueError("Choose Human or Computer for each player.")
         object.__setattr__(self, "name", name)
 
 
 DEFAULT_PLAYER = PlayerSetup("Player", "Red")
-DEFAULT_COMPUTER = PlayerSetup("Computer", "Blue")
+DEFAULT_COMPUTER = PlayerSetup("Computer", "Blue", "computer")

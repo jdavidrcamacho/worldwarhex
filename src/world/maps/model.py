@@ -4,7 +4,8 @@ from dataclasses import dataclass, replace
 from typing import Optional
 
 from ..capitals.resources import CapitalResources
-from .hexes import Tile, has_sea_neighbor
+from .combat import CombatExchange, resolve_exchange
+from .hexes import Tile, are_adjacent, has_sea_neighbor
 from .production import FACTORY_COST, MANPOWER_COST, Production, unit_capacity
 from .units import MOVE_RANGE, UNIT_TERRAIN, MapUnit, reachable_tiles
 
@@ -18,6 +19,12 @@ class Player:
     capital_name: str
     resources: CapitalResources = CapitalResources()
     claimed_tiles: tuple[Tile, ...] = ()
+    player_id: str = ""
+
+    @property
+    def key(self) -> str:
+        """Return the stable owner ID, including original two-player saves."""
+        return self.player_id or self.controller
 
     @property
     def controlled_tiles(self) -> tuple[Tile, ...]:
@@ -32,7 +39,7 @@ class Player:
 @dataclass(frozen=True)
 class WorldState:
     tiles: list[Tile]
-    players: tuple[Player, Player]
+    players: tuple[Player, ...]
     round_number: int = 1
     increased_resources: frozenset[str] = frozenset()
     production: Production = Production()
@@ -40,6 +47,35 @@ class WorldState:
     pending_conquests: tuple[tuple[int, str], ...] = ()
     province_production: tuple[tuple[int, Production], ...] = ()
     province_increases: tuple[tuple[int, str], ...] = ()
+    active_seat: int = 0
+
+    @property
+    def active_player(self) -> Player:
+        return self.players[self.active_seat]
+
+    @property
+    def human_seats(self) -> tuple[int, ...]:
+        return tuple(
+            index
+            for index, player in enumerate(self.players)
+            if player.controller == "human"
+        )
+
+    def update_player(self, updated: Player) -> "WorldState":
+        return replace(
+            self,
+            players=tuple(
+                updated if player.key == updated.key else player
+                for player in self.players
+            ),
+        )
+
+    def next_turn(self) -> "WorldState":
+        """Pass to the next local human or advance the round after the last."""
+        for seat in self.human_seats:
+            if seat > self.active_seat:
+                return replace(self, active_seat=seat)
+        return self.next_round()
 
     def owner(self, tile: Tile) -> Optional[Player]:
         return next(
@@ -90,7 +126,7 @@ class WorldState:
 
     def available_production(self, tile: Optional[Tile] = None) -> tuple[int, int]:
         """Return the selected province's unreserved manpower and factories."""
-        tile = self.players[0].start if tile is None else tile
+        tile = self.active_player.start if tile is None else tile
         resources = self.resources_at(tile)
         if resources is None:
             return 0, 0
@@ -100,13 +136,13 @@ class WorldState:
 
     @property
     def player_unit_count(self) -> int:
-        """Count human units in production, awaiting deployment, or on the map."""
-        return self.unit_count(self.players[0])
+        """Count the active player's queued, ready, and deployed units."""
+        return self.unit_count(self.active_player)
 
     def unit_count(self, player: Player) -> int:
         queues = (self.production_at(tile) for tile in player.controlled_tiles)
         return sum(len(queue.pending) + len(queue.ready) for queue in queues) + sum(
-            unit.controller == player.controller for unit in self.units
+            unit.controller == player.key for unit in self.units
         )
 
     def supports_unit(self, tile: Tile, unit: str) -> bool:
@@ -156,7 +192,7 @@ class WorldState:
                     unit,
                     destination,
                     deployed_round=self.round_number,
-                    controller=self.owner(tile).controller,
+                    controller=self.owner(tile).key,
                 ),
             ),
         )
@@ -210,6 +246,61 @@ class WorldState:
             self.tiles, tile, "Land", 1, {other.tile_index for other in self.units}
         )
 
+    def attack_tiles(self, tile: Tile) -> set[int]:
+        """Find reachable enemies without allowing travel through occupied hexes."""
+        attacker = self.unit_at(tile)
+        if attacker is None or not attacker.can_use_action("attack", self.round_number):
+            return set()
+        terrain = UNIT_TERRAIN[attacker.kind]
+        approaches = reachable_tiles(
+            self.tiles,
+            tile,
+            terrain,
+            MOVE_RANGE[attacker.kind] - 1,
+            {unit.tile_index for unit in self.units},
+        )
+        origins = (tile, *(self.tiles[index] for index in approaches))
+        return {
+            unit.tile_index
+            for unit in self.units
+            if unit.controller != attacker.controller
+            and self.tiles[unit.tile_index].terrain == terrain
+            and any(
+                are_adjacent(origin, self.tiles[unit.tile_index]) for origin in origins
+            )
+        }
+
+    def attack(
+        self, tile: Tile, destination: int, roll: float
+    ) -> tuple["WorldState", Optional[CombatExchange]]:
+        if destination not in self.attack_tiles(tile):
+            return self, None
+        attacker = self.unit_at(tile)
+        defender = self.unit_at(self.tiles[destination])
+        exchange = resolve_exchange(attacker, defender, roll)
+        attacker_health = attacker.health - exchange.attacker_damage
+        defender_health = defender.health - exchange.defender_damage
+        updated_attacker = replace(
+            attacker.use_action("attack", self.round_number),
+            health=attacker_health,
+            tile_index=destination if not defender_health else attacker.tile_index,
+            last_moved_round=self.round_number
+            if not defender_health
+            else attacker.last_moved_round,
+        )
+        updated_defender = replace(defender, health=defender_health)
+        units = tuple(
+            updated_attacker
+            if unit is attacker
+            else updated_defender
+            if unit is defender
+            else unit
+            for unit in self.units
+            if (unit is not attacker or attacker_health)
+            and (unit is not defender or defender_health)
+        )
+        return replace(self, units=units), exchange
+
     def land_fleet(self, tile: Tile, destination: int) -> "WorldState":
         if destination not in self.landing_tiles(tile):
             return self
@@ -258,7 +349,7 @@ class WorldState:
         self, resource: str, tile: Optional[Tile] = None
     ) -> "WorldState":
         """Increase one resource at a controlled tile once per round."""
-        tile = self.players[0].start if tile is None else tile
+        tile = self.active_player.start if tile is None else tile
         owner = self.owner(tile)
         resources = self.resources_at(tile)
         if (
@@ -269,23 +360,18 @@ class WorldState:
         ):
             return self
         index = self.tiles.index(tile)
-        human, computer = self.players
-        if tile is human.start:
+        if tile is self.players[0].start:
             return replace(
-                self,
-                players=(
-                    replace(human, resources=resources.increase(resource)),
-                    computer,
+                self.update_player(
+                    replace(owner, resources=resources.increase(resource))
                 ),
                 increased_resources=self.increased_resources | {resource},
             )
         increases = (*self.province_increases, (index, resource))
-        if tile is computer.start:
+        if tile is owner.start:
             return replace(
-                self,
-                players=(
-                    human,
-                    replace(computer, resources=resources.increase(resource)),
+                self.update_player(
+                    replace(owner, resources=resources.increase(resource))
                 ),
                 province_increases=increases,
             )
@@ -299,10 +385,9 @@ class WorldState:
                 for claimed in owner.claimed_tiles
             ),
         )
-        players = (
-            (updated_owner, computer) if owner is human else (human, updated_owner)
+        return replace(
+            self.update_player(updated_owner), tiles=tiles, province_increases=increases
         )
-        return replace(self, tiles=tiles, players=players, province_increases=increases)
 
     def next_round(self) -> "WorldState":
         """Advance the round and make new increases available."""
@@ -315,13 +400,14 @@ class WorldState:
                     + tuple(
                         self.tiles[index]
                         for index, controller in self.pending_conquests
-                        if controller == player.controller
+                        if controller == player.key
                     ),
                 )
                 for player in self.players
             ),
             pending_conquests=(),
             round_number=self.round_number + 1,
+            active_seat=self.human_seats[0],
             increased_resources=frozenset(),
             province_increases=(),
             production=self.production.advance(),

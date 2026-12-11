@@ -1,0 +1,47 @@
+import unittest
+from random import Random
+
+from world.maps.generation import generate_world
+from world.maps.player_setup import PlayerSetup
+
+ROSTER = (
+    PlayerSetup("Computer 1", "Blue", "computer"),
+    PlayerSetup("Ada", "Red"),
+    PlayerSetup("Computer 2", "Violet", "computer"),
+    PlayerSetup("Grace", "Orange"),
+    PlayerSetup("Lin", "Yellow"),
+)
+
+
+class PlayerRosterTests(unittest.TestCase):
+    def test_five_players_have_distinct_owners_and_capitals(self):
+        world = generate_world(Random(42), roster=ROSTER)
+        self.assertEqual(len(world.players), 5)
+        self.assertEqual(len({player.key for player in world.players}), 5)
+        self.assertEqual(len({player.start for player in world.players}), 5)
+        self.assertTrue(
+            all(world.owner(player.start) is player for player in world.players)
+        )
+        self.assertEqual(world.active_player.name, "Ada")
+
+    def test_hot_seat_passes_between_humans_then_advances_the_round(self):
+        world = generate_world(Random(42), roster=ROSTER).increase_resource("food")
+        self.assertEqual(world.active_player.resources.food, 1001)
+        world = world.next_turn()
+        self.assertEqual((world.active_player.name, world.round_number), ("Grace", 1))
+        world = world.increase_resource("food")
+        self.assertEqual(world.players[1].resources.food, 1001)
+        self.assertEqual(world.players[3].resources.food, 1001)
+        world = world.next_turn()
+        self.assertEqual((world.active_player.name, world.round_number), ("Lin", 1))
+        world = world.next_turn()
+        self.assertEqual((world.active_player.name, world.round_number), ("Ada", 2))
+        self.assertFalse(world.increases_at(world.active_player.start))
+
+    def test_roster_limit_unique_colors_and_required_local_player(self):
+        with self.assertRaisesRegex(ValueError, "between two and five"):
+            generate_world(Random(42), roster=(*ROSTER, PlayerSetup("Extra", "Green")))
+        with self.assertRaisesRegex(ValueError, "different colors"):
+            generate_world(Random(42), roster=(ROSTER[0], PlayerSetup("Ada", "Blue")))
+        with self.assertRaisesRegex(ValueError, "at least one"):
+            generate_world(Random(42), roster=(ROSTER[0], ROSTER[2]))

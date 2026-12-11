@@ -1,25 +1,37 @@
 """Read and write local World save files."""
 
-from dataclasses import asdict
 import json
-from pathlib import Path
 import re
+from dataclasses import asdict
+from os import link
+from pathlib import Path
+from random import Random
 from tempfile import NamedTemporaryFile
 
-from .map_model import CAPITAL_CITY, COLUMNS, ROWS, Player, Tile, WorldState, hex_centers
+from .capitals.names import CITY_NAMES, validate_city_name
+from .capitals.resources import CapitalResources
+from .maps.hexes import CAPITAL_CITY, COLUMNS, ROWS, Tile, hex_centers
+from .maps.model import Player, WorldState
 
 LEGACY_COLUMNS, LEGACY_ROWS = 23, 15
 
 
-def save_world(path: Path, world: WorldState) -> None:
-    """Write the world and replace the destination only after writing succeeds."""
-    tiles, players = world
+def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None:
+    """Publish a complete save, optionally requiring an unused destination."""
+    tiles, players = world.tiles, world.players
     data = {
         "version": 2,
+        "round": world.round_number,
         "tiles": [asdict(tile) for tile in tiles],
         "players": [
-            {"name": p.name, "controller": p.controller, "color": p.color,
-             "start": tiles.index(p.start)}
+            {
+                "name": p.name,
+                "controller": p.controller,
+                "color": p.color,
+                "start": tiles.index(p.start),
+                "capital_name": p.capital_name,
+                "resources": asdict(p.resources),
+            }
             for p in players
         ],
     }
@@ -31,7 +43,10 @@ def save_world(path: Path, world: WorldState) -> None:
         ) as temporary:
             temporary_path = Path(temporary.name)
             json.dump(data, temporary)
-        temporary_path.replace(path)
+        if overwrite:
+            temporary_path.replace(path)
+        else:
+            link(temporary_path, path)
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
@@ -72,23 +87,48 @@ def load_world(path: Path) -> WorldState:
         version = data["version"]
         if version not in (1, 2):
             raise ValueError("This save file uses an unsupported version.")
+        round_number = data.get("round", 1)
+        if type(round_number) is not int or round_number < 1:
+            raise ValueError("The save file has an invalid round number.")
         tiles = load_tiles(data["tiles"], version)
         human, computer = data["players"]
+        # Older saves get repeatable names until the player next saves.
+        defaults = Random(f"{human['start']}:{computer['start']}").sample(CITY_NAMES, 2)
         players = []
-        for record, controller in ((human, "human"), (computer, "computer")):
+        for record, controller, default_name in zip(
+            (human, computer), ("human", "computer"), defaults
+        ):
             start = record["start"]
             if (
-                type(start) is not int or not 0 <= start < len(tiles)
-                or tiles[start].terrain != "Land" or tiles[start].structure != CAPITAL_CITY
+                type(start) is not int
+                or not 0 <= start < len(tiles)
+                or tiles[start].terrain != "Land"
+                or tiles[start].structure != CAPITAL_CITY
                 or record["controller"] != controller
-                or not isinstance(record["name"], str) or not record["name"].strip()
+                or not isinstance(record["name"], str)
+                or not record["name"].strip()
                 or not re.fullmatch(r"#[a-fA-F0-9]{6}", record["color"])
             ):
                 raise ValueError("The save file has an invalid player.")
-            players.append(Player(record["name"], controller, record["color"], tiles[start]))
+            capital_name = record.get("capital_name", default_name)
+            if not isinstance(capital_name, str):
+                raise ValueError("The save file has an invalid capital name.")
+            players.append(
+                Player(
+                    record["name"],
+                    controller,
+                    record["color"],
+                    tiles[start],
+                    validate_city_name(capital_name),
+                    CapitalResources(**record.get("resources", {})),
+                )
+            )
     except (KeyError, TypeError) as error:
         raise ValueError("This file is missing required game data.") from error
 
-    if players[0].start is players[1].start or sum(t.structure == CAPITAL_CITY for t in tiles) != 2:
+    if (
+        players[0].start is players[1].start
+        or sum(t.structure == CAPITAL_CITY for t in tiles) != 2
+    ):
         raise ValueError("The save file must contain two separate capitals.")
-    return tiles, (players[0], players[1])
+    return WorldState(tiles, (players[0], players[1]), round_number)

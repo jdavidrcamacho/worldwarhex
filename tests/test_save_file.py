@@ -1,0 +1,51 @@
+import json
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from random import Random
+from tempfile import TemporaryDirectory
+
+from world.maps.generation import generate_world
+from world.save_file import load_world, save_world
+
+
+class SaveFileTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "world.json"
+        self.world = generate_world(Random(42))
+
+    def test_round_and_capital_changes_survive_loading(self):
+        human, computer = self.world.players
+        edited = replace(
+            human,
+            capital_name="North Harbor",
+            resources=human.resources.increase("food"),
+        )
+        world = replace(self.world, players=(edited, computer), round_number=4)
+
+        save_world(self.path, world)
+        loaded = load_world(self.path)
+
+        self.assertEqual(loaded, world)
+        for player in loaded.players:
+            self.assertTrue(any(tile is player.start for tile in loaded.tiles))
+
+    def test_older_save_starts_at_round_one(self):
+        save_world(self.path, self.world)
+        data = json.loads(self.path.read_text(encoding="utf-8"))
+        del data["round"]
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+
+        self.assertEqual(load_world(self.path), self.world)
+
+    def test_new_save_preserves_existing_file(self):
+        save_world(self.path, self.world)
+        original = self.path.read_bytes()
+
+        with self.assertRaises(FileExistsError):
+            save_world(self.path, replace(self.world, round_number=2), overwrite=False)
+
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])

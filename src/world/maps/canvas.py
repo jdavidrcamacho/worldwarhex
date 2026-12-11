@@ -1,10 +1,11 @@
 """Draw the hex map and associate canvas items with their tiles."""
 
-from math import sqrt
 import tkinter as tk
+from math import sqrt
 from typing import Optional
 
-from .map_model import CORNERS, Player, Tile
+from .hexes import CORNERS, Tile
+from .model import Player
 
 SEA = "#0000FF"
 LAND = "#00FF00"
@@ -40,7 +41,9 @@ def draw_map(
             selected_vertices = vertices
 
     if selected_vertices is not None:
-        outline = canvas.create_polygon(selected_vertices, fill="", outline="#f7f3d9", width=2)
+        outline = canvas.create_polygon(
+            selected_vertices, fill="", outline="#f7f3d9", width=2
+        )
         tile_items[outline] = selected_tile
 
     for player in players:
@@ -51,7 +54,10 @@ def draw_map(
             x - size, y - size, x + size, y + size, fill=player.color, outline=GRID
         )
         label = canvas.create_text(
-            x, y, text=player.name[0], fill="#172429",
+            x,
+            y,
+            text=player.name[0],
+            fill="#172429",
             font=("TkDefaultFont", -max(5, round(radius * 0.9)), "bold"),
         )
         tile_items[marker] = player.start

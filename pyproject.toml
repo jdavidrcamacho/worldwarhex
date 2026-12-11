@@ -12,6 +12,12 @@ world = "world.__main__:main"
 [tool.poetry]
 packages = [{ include = "world", from = "src" }]
 
+[tool.poetry.group.dev.dependencies]
+ruff = "0.16.3"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"

@@ -1,16 +1,30 @@
 # World
 
-World is an early Python real-time strategy game prototype. Choose **New game**
-to generate a map of 975 hexes, each either land or sea. Choose **Load Game** to
-open a saved world, or **Exit** to close the app.
+World is an early Python real-time strategy game prototype. Choose **New game**,
+name your world, then choose **Start Game**. This generates a map of 975 land
+and sea hexes and saves it to `saves/<world name>.json` before opening the map.
+The `saves/` folder is created in the directory you launch from. Choose a
+different name if a save already exists. **Load Game** opens the save folder
+when it exists, and **Exit** closes the app.
 
-The **H** and **C** markers show the human and computer capitals. Click any hex
-to open its panel, titled **Sea**, **Land**, or **Capital City**. Use **Close**
+The **H** and **C** markers show the human and computer capitals. Select a capital
+to see its randomly assigned city name. Select your own capital and choose
+**Rename** to change it. Other hex panels show **Sea** or **Land**. Use **Close**
 to return to the full map.
 
-While playing, choose **Save game** and pick a location for the JSON save file.
-It stores the map, both players, and their capitals. In-game **Exit** returns to
-the start menu. Save before exiting if you want to resume that world later.
+Each capital starts with 1,000 manpower, 1,000 food, 1,000 energy, and 10
+factories. **Increase** adds one unit to the selected stat in your capital.
+Manpower requires one food per unit, and factories require 100 energy each.
+Food and energy set capacity and stay at their current totals when manpower
+or factories increase. The computer capital shows its stats without controls.
+
+Games start at **Round 1**. Choose **Next round** in the top-right to advance
+by one round.
+
+Use **Save game** in the bottom-right to save the map, both players, their
+capital names and resources, and the current round. **Exit** beside it returns
+to the start menu. Save before exiting if you want to resume that world later.
+Saves without a round counter open at **Round 1**.
 Older saves keep their original map size. Their coastal hexes become land when
 loaded, and opening a save leaves the file on disk intact.
 
@@ -26,12 +40,29 @@ poetry run world
 The game requires Poetry 2, Python 3.9 or later with Tkinter, and a graphical
 desktop. Game code lives in `src/world/`.
 
+## Development checks
+
+Run `poetry install` to install the development tools, then use these targets
+from the repository root.
+
+| Target | What it does |
+| --- | --- |
+| `make` or `make check` | Run unit tests, lint, and check formatting |
+| `make test` | Run the standard-library unit tests without a display |
+| `make lint` | Check Python code and import order with Ruff |
+| `make format-check` | Check formatting without editing files |
+| `make format` | Apply Ruff formatting |
+| `make fix` | Apply safe lint fixes and format the Python files |
+
 ## Code layout
 
 | File | Responsibility |
 | --- | --- |
 | `src/world/__main__.py` | Application entry point and start menu |
-| `src/world/game_screen.py` | In-game layout, hex selection, and details panel |
-| `src/world/map_canvas.py` | Hex and capital rendering, including click targets |
-| `src/world/map_model.py` | Tiles, players, terrain generation, and capital placement |
+| `src/world/maps/hexes.py` | Hex tile data, grid dimensions, and geometry |
+| `src/world/maps/model.py` | Player and world state |
+| `src/world/maps/generation.py` | Terrain generation and capital placement |
+| `src/world/maps/canvas.py` | Map drawing and click targets |
+| `src/world/capitals/` | Capital names and resource rules |
+| `src/world/screens/` | New game form, game layout, and capital controls |
 | `src/world/save_file.py` | Local JSON save files and load validation |

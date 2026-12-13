@@ -25,20 +25,20 @@ class ConquestTests(unittest.TestCase):
         self.world = WorldState(
             [self.home, self.target, self.frontier, self.enemy],
             players,
-            units=(MapUnit("division", 1),),
+            units=(MapUnit("infantry", 1),),
         )
 
     def test_conquest_resolves_next_round_and_opens_local_production(self):
         queued = self.world.conquer(self.target)
         self.assertIsNone(queued.owner(self.target))
-        self.assertFalse(queued.can_produce(self.target, "division"))
+        self.assertFalse(queued.can_produce(self.target, "infantry"))
         self.assertFalse(queued.units[0].can_use_action("attack", queued.round_number))
         captured = queued.next_round()
         self.assertIs(captured.owner(self.target), captured.players[0])
         self.assertEqual(captured.players[0].unit_limit, 4)
         self.assertFalse(captured.can_conquer(self.target))
 
-        self.assertFalse(captured.can_produce(self.target, "division"))
+        self.assertFalse(captured.can_produce(self.target, "infantry"))
         self.assertIs(captured.increase_resource("factories", self.target), captured)
         self.assertIs(captured.increase_resource("manpower", self.target), captured)
         raised = captured.increase_resource("energy", self.target)
@@ -48,16 +48,16 @@ class ConquestTests(unittest.TestCase):
         target = raised.tiles[1]
         self.assertIs(raised.increase_resource("energy", target), raised)
         self.assertEqual(raised.increases_at(self.home), frozenset())
-        producing = raised.produce(target, "division")
-        self.assertEqual(producing.production_at(target).pending, ("division",))
+        producing = raised.produce(target, "infantry")
+        self.assertEqual(producing.production_at(target).pending, ("infantry",))
         self.assertEqual(producing.available_production(target), (0, 0))
         self.assertEqual(producing.available_production(self.home), (1000, 10))
-        self.assertTrue(producing.can_produce(self.home, "division"))
+        self.assertTrue(producing.can_produce(self.home, "infantry"))
         ready = producing.next_round()
         self.assertFalse(ready.increases_at(target))
-        self.assertFalse(ready.can_deploy(self.home, "division"))
-        self.assertIn(2, ready.deployment_tiles(target, "division"))
-        self.assertNotIn(3, ready.deployment_tiles(target, "division"))
+        self.assertFalse(ready.can_deploy(self.home, "infantry"))
+        self.assertIn(2, ready.deployment_tiles(target, "infantry"))
+        self.assertNotIn(3, ready.deployment_tiles(target, "infantry"))
 
     def test_attack_blocks_conquer_and_computer_units_claim_for_computer(self):
         attacked = self.world.update_unit(self.world.units[0].use_action("attack", 1))
@@ -68,7 +68,7 @@ class ConquestTests(unittest.TestCase):
         moved = self.world.move(self.target, 2)
         self.assertFalse(moved.can_conquer(self.frontier))
         self.assertFalse(moved.units[0].can_use_action("attack", moved.round_number))
-        computer = self.world.update_unit(MapUnit("division", 1, controller="computer"))
+        computer = self.world.update_unit(MapUnit("infantry", 1, controller="computer"))
         captured = computer.conquer(self.target).next_round()
         self.assertIs(captured.owner(self.target), captured.players[1])
-        self.assertFalse(captured.can_produce(self.target, "division"))
+        self.assertFalse(captured.can_produce(self.target, "infantry"))

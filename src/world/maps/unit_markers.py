@@ -1,26 +1,8 @@
-"""Small square unit markers with scalable map symbols."""
+"""Clickable square markers with white unit symbols."""
 
 import tkinter as tk
 
-SYMBOLS = {
-    "division": (
-        (
-            (-0.62, -0.16),
-            (-0.46, -0.16),
-            (-0.36, -0.56),
-            (0.32, -0.56),
-            (0.46, -0.16),
-            (0.63, -0.16),
-            (0.63, 0.04),
-            (-0.62, 0.04),
-        ),
-        ((-0.34, 0.18), (0.34, 0.18), (0.59, 0.66), (-0.59, 0.66)),
-    ),
-    "fleet": (
-        ((-0.7, 0.12), (0.72, 0.12), (0.41, 0.67), (-0.43, 0.67)),
-        ((-0.12, -0.66), (0.52, -0.02), (-0.12, -0.02)),
-    ),
-}
+from .unit_types import UNIT_TYPES
 
 
 def draw_unit_marker(
@@ -33,7 +15,8 @@ def draw_unit_marker(
     *,
     selected: bool = False,
 ) -> list[int]:
-    """Draw the marker and return all of its click targets."""
+    white = "#ffffff"
+    tags = ("map-unit",)
     items = [
         canvas.create_rectangle(
             x - size,
@@ -41,16 +24,54 @@ def draw_unit_marker(
             x + size,
             y + size,
             fill=color,
-            outline="#ffffff" if selected else "#172429",
+            outline=white if selected else "#172429",
             width=2 if selected else 1,
-            tags=("map-unit",),
+            tags=tags,
         )
     ]
-    for symbol in SYMBOLS[kind]:
-        points = [(x + dx * size, y + dy * size) for dx, dy in symbol]
+    symbol = UNIT_TYPES[kind].symbol
+    width = max(1, size * 0.13)
+    if symbol == "X":
+        d = size * 0.65
+        for direction in (-1, 1):
+            items.append(
+                canvas.create_line(
+                    x - d,
+                    y - direction * d,
+                    x + d,
+                    y + direction * d,
+                    fill=white,
+                    width=width,
+                    tags=tags,
+                )
+            )
+    elif symbol in ("●", "⬭"):
+        dx, dy = (0.32, 0.32) if symbol == "●" else (0.70, 0.39)
         items.append(
-            canvas.create_polygon(
-                points, fill="#ffffff", outline="", tags=("map-unit",)
+            canvas.create_oval(
+                x - dx * size,
+                y - dy * size,
+                x + dx * size,
+                y + dy * size,
+                fill=white if symbol == "●" else "",
+                outline=white,
+                width=width,
+                tags=tags,
+            )
+        )
+    else:
+        items.append(
+            canvas.create_text(
+                x,
+                y,
+                text=symbol,
+                fill=white,
+                font=(
+                    "TkDefaultFont",
+                    -max(4, round(size * (0.95 if symbol == "DD" else 1.4))),
+                    "bold",
+                ),
+                tags=tags,
             )
         )
     return items

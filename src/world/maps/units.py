@@ -1,12 +1,13 @@
 """Map unit positions and terrain-limited paths."""
 
 from dataclasses import dataclass, replace
+from typing import Optional
 
 from .hexes import Tile, are_adjacent
+from .unit_types import UNIT_TYPES, UnitType
 
-UNIT_TERRAIN = {"division": "Land", "fleet": "Sea"}
-MOVE_RANGE = {"division": 1, "fleet": 3}
-MAX_STAT = 100
+UNIT_TERRAIN = {kind: spec.terrain for kind, spec in UNIT_TYPES.items()}
+MOVE_RANGE = {kind: spec.move_range for kind, spec in UNIT_TYPES.items()}
 STAT_ACTIONS = {"health": "Repair", "attack": "Resupply", "defence": "Entrench"}
 ROUND_ACTIONS = ("rename", "attack", "deploy", "conquer")
 TACTICAL_ACTIONS = ("attack", "deploy", "conquer")
@@ -25,28 +26,38 @@ class MapUnit:
     tile_index: int
     last_moved_round: int = 0
     name: str = ""
-    health: int = MAX_STAT
-    attack: int = MAX_STAT
-    defence: int = MAX_STAT
+    health: int = -1
+    attack: int = -1
+    defence: int = -1
     recovery: tuple[str, ...] = ()
     used_actions: tuple[str, ...] = ()
     deployed_round: int = 0
     controller: str = "human"
 
+    def __post_init__(self) -> None:
+        for stat in STAT_ACTIONS:
+            if getattr(self, stat) == -1:
+                object.__setattr__(self, stat, self.stat_limit(stat))
+
+    @property
+    def spec(self) -> UnitType:
+        return UNIT_TYPES[self.kind]
+
+    def stat_limit(self, stat: str) -> int:
+        return getattr(self.spec, f"max_{stat}")
+
     @property
     def display_name(self) -> str:
-        return self.name or (
-            "Land Division" if self.kind == "division" else "Navy Fleet"
-        )
+        return self.name or self.spec.name
 
     def has_recovery_action(self, stat: str) -> bool:
-        return stat in STAT_ACTIONS and (stat != "defence" or self.kind == "division")
+        return stat in STAT_ACTIONS and (stat != "defence" or self.spec.can_entrench)
 
     def can_recover(self, stat: str) -> bool:
         return (
             self.has_recovery_action(stat)
             and stat not in self.recovery
-            and getattr(self, stat) < MAX_STAT
+            and getattr(self, stat) < self.stat_limit(stat)
         )
 
     def queue_recovery(self, stat: str) -> "MapUnit":
@@ -55,8 +66,10 @@ class MapUnit:
         return replace(self, recovery=(*self.recovery, stat))
 
     @property
-    def secondary_action(self) -> str:
-        return "conquer" if self.kind == "division" else "deploy"
+    def secondary_action(self) -> Optional[str]:
+        if self.spec.can_conquer:
+            return "conquer"
+        return "deploy" if self.spec.can_deploy else None
 
     def can_move(self, round_number: int) -> bool:
         """Check the shared round limit for movement and tactical orders."""
@@ -78,12 +91,12 @@ class MapUnit:
 
     def recover(self, round_number: int) -> "MapUnit":
         updated = {
-            stat: min(MAX_STAT, getattr(self, stat) + 10)
+            stat: min(self.stat_limit(stat), getattr(self, stat) + 10)
             for stat in self.recovery
             if self.has_recovery_action(stat)
         }
-        if self.kind == "fleet" and self.last_moved_round != round_number:
-            updated["defence"] = min(MAX_STAT, self.defence + 10)
+        if self.spec.terrain == "Sea" and self.last_moved_round != round_number:
+            updated["defence"] = min(self.spec.max_defence, self.defence + 10)
         return replace(self, recovery=(), used_actions=(), **updated)
 
 

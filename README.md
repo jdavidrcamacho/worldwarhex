@@ -24,9 +24,14 @@ make play-game
   the last one. With one human, use **Next round**.
 - Use **Save game** to keep your progress and **Load Game** to resume it.
 
+Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
+Coastal provinces can also build **Transports** and **Destroyers**. Each type
+has its own costs, stat limits, movement range, and map symbol. Transports
+can land as Infantry. Embarkation is reserved for a future version.
+
 ## Develop
 
-`make run-tests` runs the unit tests. `make fix-format` applies Ruff lint fixes
+`make run-tests` runs the unit tests, which mirror the source tree under `tests/world/`. `make fix-format` applies Ruff lint fixes
 and formatting.
 
 Game rules and map rendering are in `src/world/maps/`, Tkinter screens are in

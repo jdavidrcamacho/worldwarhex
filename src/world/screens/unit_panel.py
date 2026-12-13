@@ -3,7 +3,7 @@
 import tkinter as tk
 from typing import Callable
 
-from ..maps.units import MAX_STAT, STAT_ACTIONS, MapUnit
+from ..maps.units import STAT_ACTIONS, MapUnit
 from .theme import INK, MUTED, PANEL, action_button
 
 
@@ -73,7 +73,7 @@ def build_unit_panel(
         can_attack: bool,
         combat_feedback: str,
     ) -> None:
-        title.configure(text="Land Unit" if unit.kind == "division" else "Navy")
+        title.configure(text=unit.spec.name)
         name.configure(text=unit.display_name)
         move.configure(
             state=tk.NORMAL if can_move and not choosing_destination else tk.DISABLED
@@ -92,13 +92,17 @@ def build_unit_panel(
             state=tk.NORMAL if not choosing_destination and can_attack else tk.DISABLED
         )
         action = unit.secondary_action
-        secondary.configure(
-            text=action.title(),
-            command=lambda: on_order(action),
-            state=tk.NORMAL
-            if can_use_secondary and not choosing_destination
-            else tk.DISABLED,
-        )
+        if action is None:
+            secondary.grid_remove()
+        else:
+            secondary.grid()
+            secondary.configure(
+                text=action.title(),
+                command=lambda: on_order(action),
+                state=tk.NORMAL
+                if can_use_secondary and not choosing_destination
+                else tk.DISABLED,
+            )
         message = (
             "Choose a highlighted hex · Esc cancels" if choosing_destination else ""
         )
@@ -113,7 +117,7 @@ def build_unit_panel(
             message += ("\n" if message else "") + f"Next round: {queued}"
         status.configure(text=message)
         for stat, (value, button) in fields.items():
-            value.configure(text=f"{getattr(unit, stat)}/{MAX_STAT}")
+            value.configure(text=f"{getattr(unit, stat)}/{unit.stat_limit(stat)}")
             if unit.has_recovery_action(stat):
                 button.configure(
                     state=tk.NORMAL if unit.can_recover(stat) else tk.DISABLED

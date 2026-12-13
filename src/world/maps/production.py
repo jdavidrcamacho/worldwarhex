@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass, replace
 
-UNIT_LABELS = {"division": "Land Division", "fleet": "Navy Fleet"}
-MANPOWER_COST = 1000
-FACTORY_COST = 10
+from .unit_types import UNIT_TYPES
+
+UNIT_LABELS = {kind: spec.name for kind, spec in UNIT_TYPES.items()}
 UNITS_PER_CONTROLLED_TILE = 2
 MAX_UNITS_PER_PLAYER = 20
 
@@ -23,8 +23,11 @@ class Production:
 
     def available(self, manpower: int, factories: int) -> tuple[int, int]:
         """Return the manpower and factories still available this round."""
-        count = len(self.pending) - self.prepaid
-        return manpower - count * MANPOWER_COST, factories - count * FACTORY_COST
+        unpaid = [UNIT_TYPES[kind] for kind in self.pending[self.prepaid :]]
+        return (
+            manpower - sum(spec.manpower_cost for spec in unpaid),
+            factories - sum(spec.factory_cost for spec in unpaid),
+        )
 
     def queue(self, unit: str) -> "Production":
         return replace(self, pending=(*self.pending, unit))

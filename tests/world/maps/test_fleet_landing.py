@@ -18,7 +18,7 @@ class FleetLandingTests(unittest.TestCase):
             Player("Computer", "computer", "#348ce0", Tile(3, 0, "Land"), "Enemy"),
         )
         self.fleet = MapUnit(
-            "fleet", 0, name="Expedition", health=80, attack=75, defence=60
+            "transport", 0, name="Expedition", health=80, attack=5, defence=20
         )
         self.world = WorldState(
             [self.sea, self.coast, self.water, self.inland],
@@ -36,7 +36,16 @@ class FleetLandingTests(unittest.TestCase):
         self.assertEqual(landed.player_unit_count, 1)
         self.assertEqual(
             landed.units,
-            (replace(self.fleet, kind="division", tile_index=1, last_moved_round=1),),
+            (
+                replace(
+                    self.fleet,
+                    kind="infantry",
+                    tile_index=1,
+                    last_moved_round=1,
+                    attack=45,
+                    defence=90,
+                ),
+            ),
         )
         self.assertFalse(landed.movement_tiles(self.coast))
         self.assertFalse(landed.can_conquer(self.coast))
@@ -44,7 +53,7 @@ class FleetLandingTests(unittest.TestCase):
         self.assertTrue(landed.next_round().can_conquer(self.coast))
 
     def test_landing_is_blocked_by_occupancy_or_an_order_already_used(self):
-        occupied = replace(self.world, units=(self.fleet, MapUnit("division", 1)))
+        occupied = replace(self.world, units=(self.fleet, MapUnit("infantry", 1)))
         self.assertFalse(occupied.landing_tiles(self.sea))
         attacked = self.world.update_unit(self.fleet.use_action("attack", 1))
         self.assertFalse(attacked.landing_tiles(self.sea))

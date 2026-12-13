@@ -5,6 +5,7 @@ from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
 
+from world.capitals.resources import CapitalResources
 from world.maps.generation import generate_world
 from world.maps.player_setup import PlayerSetup
 from world.maps.units import MapUnit
@@ -23,11 +24,11 @@ class SaveFileTests(unittest.TestCase):
         )
         starts = [player.start for player in world.players]
         for tile in starts:
-            world = world.produce(tile, "division")
+            world = world.produce(tile, "infantry")
         world = world.next_round().next_turn()
         for tile in starts:
-            destination = next(iter(world.deployment_tiles(tile, "division")))
-            world = world.deploy(tile, "division", destination)
+            destination = next(iter(world.deployment_tiles(tile, "infantry")))
+            world = world.deploy(tile, "infantry", destination)
         save_world(self.path, world)
         loaded = load_world(self.path)
         self.assertEqual(loaded, world)
@@ -43,14 +44,14 @@ class SaveFileTests(unittest.TestCase):
     def test_combat_damage_and_spent_action_survive_loading(self):
         home = self.world.players[0].start
         home_index = self.world.tiles.index(home)
-        ready = self.world.produce(home, "division").next_round()
-        destination = next(iter(ready.deployment_tiles(home, "division")))
-        world = ready.deploy(home, "division", destination).next_round()
+        ready = self.world.produce(home, "infantry").next_round()
+        destination = next(iter(ready.deployment_tiles(home, "infantry")))
+        world = ready.deploy(home, "infantry", destination).next_round()
         world = replace(
             world,
             units=(
                 *world.units,
-                MapUnit("division", home_index, controller="computer"),
+                MapUnit("infantry", home_index, controller="computer"),
             ),
         )
         updated, exchange = world.attack(world.tiles[destination], home_index, 0)
@@ -63,16 +64,21 @@ class SaveFileTests(unittest.TestCase):
 
     def test_landed_fleet_loads_as_a_division_with_its_round_action_spent(self):
         world = generate_world(Random(0))
+        world = world.update_player(
+            replace(
+                world.active_player, resources=CapitalResources(1000, 1000, 2000, 20)
+            )
+        )
         heart = world.players[0].start
-        ready = world.produce(heart, "fleet").next_round()
-        water = next(iter(ready.deployment_tiles(heart, "fleet")))
-        fleet = ready.deploy(heart, "fleet", water).next_round()
+        ready = world.produce(heart, "transport").next_round()
+        water = next(iter(ready.deployment_tiles(heart, "transport")))
+        fleet = ready.deploy(heart, "transport", water).next_round()
         coast = next(iter(fleet.landing_tiles(world.tiles[water])))
         landed = fleet.land_fleet(world.tiles[water], coast)
         save_world(self.path, landed)
         restored = load_world(self.path)
         self.assertEqual(restored, landed)
-        self.assertEqual(restored.units[0].kind, "division")
+        self.assertEqual(restored.units[0].kind, "infantry")
         self.assertFalse(
             restored.units[0].can_use_action("attack", restored.round_number)
         )
@@ -123,10 +129,10 @@ class SaveFileTests(unittest.TestCase):
 
     def test_unit_orders_survive_loading(self):
         home = self.world.players[0].start
-        queued = self.world.produce(home, "division")
+        queued = self.world.produce(home, "infantry")
         ready = queued.next_round()
-        destination = next(iter(ready.deployment_tiles(home, "division")))
-        deployed = ready.deploy(home, "division", destination)
+        destination = next(iter(ready.deployment_tiles(home, "infantry")))
+        deployed = ready.deploy(home, "infantry", destination)
         for state in (queued, ready, deployed):
             with self.subTest(production=state.production):
                 save_world(self.path, state)
@@ -134,9 +140,9 @@ class SaveFileTests(unittest.TestCase):
 
     def test_movement_status_survives_loading(self):
         home = self.world.players[0].start
-        ready = self.world.produce(home, "division").next_round()
-        position = next(iter(ready.deployment_tiles(home, "division")))
-        deployed = ready.deploy(home, "division", position)
+        ready = self.world.produce(home, "infantry").next_round()
+        position = next(iter(ready.deployment_tiles(home, "infantry")))
+        deployed = ready.deploy(home, "infantry", position)
         save_world(self.path, deployed)
         loaded_deployment = load_world(self.path)
         origin = loaded_deployment.tiles[position]
@@ -180,10 +186,10 @@ class SaveFileTests(unittest.TestCase):
 
     def test_ownership_and_province_orders_survive_loading(self):
         home = self.world.players[0].start
-        ready = self.world.produce(home, "division").next_round()
-        index = next(iter(ready.deployment_tiles(home, "division")))
+        ready = self.world.produce(home, "infantry").next_round()
+        index = next(iter(ready.deployment_tiles(home, "infantry")))
         tile = self.world.tiles[index]
-        queued = ready.deploy(home, "division", index).next_round().conquer(tile)
+        queued = ready.deploy(home, "infantry", index).next_round().conquer(tile)
         captured = queued.next_round().increase_resource("food", tile)
         self.assertEqual(captured.tiles[index].resources.food, tile.resources.food + 1)
         for state in (queued, captured):
@@ -192,7 +198,7 @@ class SaveFileTests(unittest.TestCase):
                 self.assertEqual(load_world(self.path), state)
         previous = json.loads(self.path.read_text(encoding="utf-8"))
         previous["version"] = 2
-        previous["province_production"] = [[index, {"pending": ["division"]}]]
+        previous["province_production"] = [[index, {"pending": ["infantry"]}]]
         self.path.write_text(json.dumps(previous), encoding="utf-8")
         loaded = load_world(self.path)
         site = loaded.tiles[index]
@@ -200,7 +206,7 @@ class SaveFileTests(unittest.TestCase):
             loaded.available_production(site),
             (site.resources.manpower, site.resources.factories),
         )
-        self.assertEqual(loaded.next_round().production_at(site).ready, ("division",))
+        self.assertEqual(loaded.next_round().production_at(site).ready, ("infantry",))
 
     def test_new_save_preserves_existing_file(self):
         save_world(self.path, self.world)

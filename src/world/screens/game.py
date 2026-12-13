@@ -108,7 +108,7 @@ def show_game(
                     unit_destination_order is not None,
                     world.round_number,
                     world.can_conquer(selected_tile)
-                    if unit.kind == "division"
+                    if unit.spec.can_conquer
                     else bool(landing_tiles),
                     bool(attack_tiles),
                     combat_feedback,

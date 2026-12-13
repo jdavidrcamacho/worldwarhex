@@ -12,8 +12,8 @@ from ..maps.hexes import (
     hex_centers,
 )
 from ..maps.production import UNIT_LABELS, Production
+from ..maps.unit_types import LEGACY_KINDS, UNIT_TYPES
 from ..maps.units import (
-    MAX_STAT,
     ROUND_ACTIONS,
     STAT_ACTIONS,
     UNIT_TERRAIN,
@@ -71,6 +71,24 @@ def load_units(
     occupied = set()
     for record in records:
         record = dict(record)
+        original = record.get("kind")
+        if not isinstance(original, str):
+            raise ValueError("The save file has an invalid unit type.")
+        kind = LEGACY_KINDS.get(original, original)
+        if kind not in UNIT_TYPES:
+            raise ValueError("The save file has an invalid unit type.")
+        spec = UNIT_TYPES[kind]
+        record["kind"] = kind
+        for stat in STAT_ACTIONS:
+            value = record.get(
+                stat, 100 if original in LEGACY_KINDS else getattr(spec, f"max_{stat}")
+            )
+            limit = getattr(spec, f"max_{stat}")
+            if type(value) is not int or not 0 <= value <= (
+                100 if original in LEGACY_KINDS else limit
+            ):
+                raise ValueError("The save file has invalid unit statistics.")
+            record[stat] = min(value, limit)
         recovery = record.pop("recovery", [])
         if (
             not isinstance(recovery, list)
@@ -82,20 +100,18 @@ def load_units(
         ):
             raise ValueError("The save file has invalid unit recovery.")
         record["recovery"] = tuple(
-            stat
-            for stat in recovery
-            if record.get("kind") != "fleet" or stat != "defence"
+            stat for stat in recovery if spec.can_entrench or stat != "defence"
         )
         used_actions = record.pop("used_actions", [])
         if (
             not isinstance(used_actions, list)
             or any(action not in ROUND_ACTIONS for action in used_actions)
             or len(set(used_actions)) != len(used_actions)
-            or (record.get("kind") == "fleet" and "conquer" in used_actions)
+            or (not spec.can_conquer and "conquer" in used_actions)
         ):
             raise ValueError("The save file has invalid unit actions.")
         # A previous build mislabeled the land unit's Conquer action as Deploy.
-        if record.get("kind") == "division":
+        if kind == "infantry":
             used_actions = list(
                 dict.fromkeys(
                     "conquer" if action == "deploy" else action
@@ -117,11 +133,6 @@ def load_units(
             or not 0 <= unit.last_moved_round <= round_number
             or type(unit.deployed_round) is not int
             or not 0 <= unit.deployed_round <= round_number
-            or any(
-                type(getattr(unit, stat)) is not int
-                or not 0 <= getattr(unit, stat) <= MAX_STAT
-                for stat in STAT_ACTIONS
-            )
             or not isinstance(unit.name, str)
         ):
             raise ValueError("The save file has invalid unit placement or movement.")
@@ -139,13 +150,17 @@ def load_production(data: dict) -> Production:
     for stage in ("pending", "ready", "deployed"):
         units = data.get(stage, [])
         if not isinstance(units, list) or any(
-            not isinstance(unit, str) or unit not in UNIT_LABELS for unit in units
+            not isinstance(unit, str) or LEGACY_KINDS.get(unit, unit) not in UNIT_LABELS
+            for unit in units
         ):
             raise ValueError("The save file has invalid production data.")
-        orders[stage] = tuple(units)
+        orders[stage] = tuple(LEGACY_KINDS.get(unit, unit) for unit in units)
     prepaid = data.get("prepaid", 0)
     if type(prepaid) is not int or not 0 <= prepaid <= len(orders["pending"]):
         raise ValueError("The save file has invalid prepaid orders.")
+    # Previously queued fleets were purchased at the old price.
+    if "fleet" in data.get("pending", []):
+        prepaid = len(orders["pending"])
     return Production(**orders, prepaid=prepaid)
 
 

@@ -6,7 +6,8 @@ from typing import Optional
 from ..capitals.resources import CapitalResources
 from .combat import CombatExchange, resolve_exchange
 from .hexes import Tile, are_adjacent, has_sea_neighbor
-from .production import FACTORY_COST, MANPOWER_COST, Production, unit_capacity
+from .production import Production, unit_capacity
+from .unit_types import UNIT_TYPES
 from .units import MOVE_RANGE, UNIT_TERRAIN, MapUnit, reachable_tiles
 
 
@@ -146,9 +147,11 @@ class WorldState:
         )
 
     def supports_unit(self, tile: Tile, unit: str) -> bool:
-        return tile.terrain == "Land" and (
-            unit == "division"
-            or (unit == "fleet" and has_sea_neighbor(tile, self.tiles))
+        spec = UNIT_TYPES.get(unit)
+        return (
+            spec is not None
+            and tile.terrain == "Land"
+            and (spec.terrain == "Land" or has_sea_neighbor(tile, self.tiles))
         )
 
     def can_produce(self, tile: Tile, unit: str) -> bool:
@@ -160,7 +163,8 @@ class WorldState:
         ):
             return False
         manpower, factories = self.available_production(tile)
-        return manpower >= MANPOWER_COST and factories >= FACTORY_COST
+        spec = UNIT_TYPES[unit]
+        return manpower >= spec.manpower_cost and factories >= spec.factory_cost
 
     def can_deploy(self, tile: Tile, unit: str) -> bool:
         return bool(self.deployment_tiles(tile, unit))
@@ -237,7 +241,7 @@ class WorldState:
         unit = self.unit_at(tile)
         if (
             unit is None
-            or unit.kind != "fleet"
+            or not unit.spec.can_deploy
             or tile.terrain != "Sea"
             or not unit.can_use_action("deploy", self.round_number)
         ):
@@ -309,7 +313,22 @@ class WorldState:
             units=tuple(
                 replace(
                     unit,
-                    kind="division",
+                    kind="infantry",
+                    health=max(
+                        1,
+                        UNIT_TYPES["infantry"].max_health
+                        - (unit.spec.max_health - unit.health),
+                    ),
+                    attack=max(
+                        0,
+                        UNIT_TYPES["infantry"].max_attack
+                        - (unit.spec.max_attack - unit.attack),
+                    ),
+                    defence=max(
+                        0,
+                        UNIT_TYPES["infantry"].max_defence
+                        - (unit.spec.max_defence - unit.defence),
+                    ),
                     tile_index=destination,
                     last_moved_round=self.round_number,
                 )

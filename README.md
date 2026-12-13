@@ -3,8 +3,7 @@
 ![World War Hex map with sandy hex continents, teal seas, unit markers, and striped pending claims](src/world/assets/world-war-hex.png)
 
 World War Hex is a Python hex-grid strategy game for two to five players. Local human
-players share one screen and take turns. Computer players currently take no
-automatic actions.
+players share one screen and take turns. Computer players develop provinces, build units, expand, and fight on their turns.
 
 ## Play
 
@@ -16,12 +15,13 @@ make play-game
 ```
 
 - **New game** lets you name the world, choose a map type, and set each player's
-  name, color, and controller. The first save goes in `saves/`.
+  name, color, and controller. **Goes first** defaults to **Random**. The first
+  save goes in `saves/`.
 - Click a hex to inspect the province, or click a unit marker to give it orders.
   Scroll to zoom, drag with the middle or right mouse button to pan, and press
   **Esc** to cancel targeting.
-- **Next turn** passes control to the next human and advances the round after
-  the last one. With one human, use **Next round**.
+- **Next turn** passes control to the next human and runs any intervening computer turns.
+  A new round starts when the turn order wraps. With one human, use **Next round**.
 - Use **Save game** to keep your progress and **Load Game** to resume it.
 
 Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.

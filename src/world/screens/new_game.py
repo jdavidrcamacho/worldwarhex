@@ -54,8 +54,15 @@ def show_new_game(
     def start() -> None:
         try:
             path = new_save_path(folder, entry.get())
+            roster, first_seat = read_roster()
+            rng = Random()
             world = generate_world(
-                Random(), roster=read_roster(), map_type=map_type.get()
+                rng,
+                roster=roster,
+                map_type=map_type.get(),
+                first_seat=rng.randrange(len(roster))
+                if first_seat is None
+                else first_seat,
             )
             folder.mkdir(parents=True, exist_ok=True)
             save_world(path, world, overwrite=False)

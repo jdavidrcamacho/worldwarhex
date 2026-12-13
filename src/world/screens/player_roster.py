@@ -2,7 +2,7 @@
 
 import tkinter as tk
 from tkinter import ttk
-from typing import Callable
+from typing import Callable, Optional
 
 from ..maps.player_setup import (
     CONTROLLERS,
@@ -16,10 +16,12 @@ from ..maps.player_setup import (
 from .theme import INK, PANEL, action_button
 
 
-def build_player_roster(parent: tk.Frame) -> Callable[[], tuple[PlayerSetup, ...]]:
+def build_player_roster(
+    parent: tk.Frame,
+) -> Callable[[], tuple[tuple[PlayerSetup, ...], Optional[int]]]:
     table = tk.Frame(parent, bg=PANEL)
     table.pack(fill="x")
-    for column, title in enumerate(("Name", "Color", "Controller")):
+    for column, title in enumerate(("#", "Name", "Color", "Controller")):
         tk.Label(table, text=title, bg=PANEL, fg=INK).grid(
             row=0, column=column, sticky="w"
         )
@@ -32,6 +34,12 @@ def build_player_roster(parent: tk.Frame) -> Callable[[], tuple[PlayerSetup, ...
         remove_button.configure(
             state=tk.NORMAL if len(rows) > MIN_PLAYERS else tk.DISABLED
         )
+
+        selected = first.current()
+        first.configure(
+            values=("Random", *(f"Player {i}" for i in range(1, len(rows) + 1)))
+        )
+        first.current(selected if 0 <= selected <= len(rows) else 0)
 
     def add_row(defaults: PlayerSetup) -> None:
         row = len(rows) + 1
@@ -48,7 +56,12 @@ def build_player_roster(parent: tk.Frame) -> Callable[[], tuple[PlayerSetup, ...
             width=10,
         )
         controller.set(defaults.controller.title())
-        fields = name, color, controller
+        fields = (
+            tk.Label(table, text=str(row), bg=PANEL, fg=INK),
+            name,
+            color,
+            controller,
+        )
         for column, field in enumerate(fields):
             field.grid(row=row, column=column, sticky="w", padx=(0, 8), pady=3)
         rows.append(fields)
@@ -56,7 +69,7 @@ def build_player_roster(parent: tk.Frame) -> Callable[[], tuple[PlayerSetup, ...
 
     def add_player() -> None:
         if len(rows) < MAX_PLAYERS:
-            used = {color.get() for _, color, _ in rows}
+            used = {color.get() for _, _, color, _ in rows}
             color = next(choice for choice in PLAYER_COLORS if choice not in used)
             add_row(PlayerSetup(f"Player {len(rows) + 1}", color))
 
@@ -72,13 +85,21 @@ def build_player_roster(parent: tk.Frame) -> Callable[[], tuple[PlayerSetup, ...
     add_button.pack(side="left", padx=(0, 6))
     remove_button = action_button(actions, text="Remove last", command=remove_player)
     remove_button.pack(side="left")
+    tk.Label(actions, text="Goes first", bg=PANEL, fg=INK).pack(
+        side="left", padx=(14, 6)
+    )
+    first = ttk.Combobox(actions, state="readonly", width=10)
+    first.pack(side="left")
     for defaults in (DEFAULT_PLAYER, DEFAULT_COMPUTER):
         add_row(defaults)
 
-    def read_roster() -> tuple[PlayerSetup, ...]:
-        return tuple(
+    def read_roster() -> tuple[tuple[PlayerSetup, ...], Optional[int]]:
+        roster = tuple(
             PlayerSetup(name.get(), color.get(), controller.get().lower())
-            for name, color, controller in rows
+            for _, name, color, controller in rows
         )
+
+        selected = first.current()
+        return roster, selected - 1 if selected > 0 else None
 
     return read_roster

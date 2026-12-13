@@ -339,9 +339,23 @@ def show_game(
             redraw()
 
     def next_turn() -> None:
-        nonlocal world, combat_feedback
+        nonlocal \
+            world, \
+            combat_feedback, \
+            selected_tile, \
+            unit_selected, \
+            unit_destination_order
         combat_feedback = ""
+        index = world.tiles.index(selected_tile) if selected_tile is not None else None
         world = world.next_turn()
+        if index is not None:
+            selected_tile = world.tiles[index]
+            unit = world.unit_at(selected_tile)
+            if unit_selected and (
+                unit is None or unit.controller != world.active_player.key
+            ):
+                unit_selected = False
+                unit_destination_order = None
         round_label.configure(text=f"Round {world.round_number}")
         if local_multiplayer:
             active_label.configure(

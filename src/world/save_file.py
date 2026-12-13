@@ -17,6 +17,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
         "version": 4,
         "round": world.round_number,
         "active_seat": world.active_seat,
+        "first_seat": world.first_seat,
         "increased_resources": sorted(world.increased_resources),
         "province_increases": world.province_increases,
         "production": asdict(world.production),

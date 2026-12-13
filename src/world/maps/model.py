@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from typing import Optional
 
+from ..ai.controller import play_computer_turn, play_computer_turns
 from ..capitals.resources import CapitalResources
 from .combat import CombatExchange, resolve_exchange
 from .hexes import Tile, are_adjacent, has_sea_neighbor
@@ -49,6 +50,7 @@ class WorldState:
     province_production: tuple[tuple[int, Production], ...] = ()
     province_increases: tuple[tuple[int, str], ...] = ()
     active_seat: int = 0
+    first_seat: Optional[int] = None
 
     @property
     def active_player(self) -> Player:
@@ -73,10 +75,28 @@ class WorldState:
 
     def next_turn(self) -> "WorldState":
         """Pass to the next local human or advance the round after the last."""
+        if self.first_seat is not None:
+            order = self.turn_order()
+            remaining = order[order.index(self.active_seat) + 1 :]
+            return self.play_until_human(remaining)
         for seat in self.human_seats:
             if seat > self.active_seat:
                 return replace(self, active_seat=seat)
-        return self.next_round()
+        return play_computer_turns(self).next_round()
+
+    def turn_order(self) -> tuple[int, ...]:
+        first = self.first_seat if self.first_seat is not None else 0
+        return tuple(range(first, len(self.players))) + tuple(range(first))
+
+    def play_until_human(self, seats: tuple[int, ...]) -> "WorldState":
+        world = self
+        for seat in seats:
+            player = world.players[seat]
+            if player.controller == "human":
+                return replace(world, active_seat=seat)
+            world = play_computer_turn(world, player.key)
+        next_round = world.next_round()
+        return next_round.play_until_human(next_round.turn_order())
 
     def owner(self, tile: Tile) -> Optional[Player]:
         return next(

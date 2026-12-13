@@ -25,6 +25,7 @@ def generate_world(
     *,
     roster: Optional[tuple[PlayerSetup, ...]] = None,
     map_type: Optional[str] = None,
+    first_seat: Optional[int] = None,
 ) -> WorldState:
     """Generate terrain and place each player's capital on distinct land tiles."""
     if roster is None:
@@ -34,6 +35,8 @@ def generate_world(
         )
     if not MIN_PLAYERS <= len(roster) <= MAX_PLAYERS:
         raise ValueError("Choose between two and five players.")
+    if first_seat is not None and not 0 <= first_seat < len(roster):
+        raise ValueError("Choose a valid starting player.")
     if len({setup.color for setup in roster}) != len(roster):
         raise ValueError("Choose different colors for the players.")
     if not any(setup.controller == "human" for setup in roster):
@@ -79,4 +82,7 @@ def generate_world(
     active_seat = next(
         index for index, player in enumerate(players) if player.controller == "human"
     )
-    return WorldState(tiles, tuple(players), active_seat=active_seat)
+    world = WorldState(
+        tiles, tuple(players), active_seat=active_seat, first_seat=first_seat
+    )
+    return world if first_seat is None else world.play_until_human(world.turn_order())

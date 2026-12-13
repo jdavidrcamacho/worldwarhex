@@ -88,6 +88,11 @@ def decode_world(data: dict) -> WorldState:
     ):
         raise ValueError("The save file has invalid player seats or capitals.")
     active_seat = data.get("active_seat", human_seats[0])
+    first_seat = data.get("first_seat")
+    if first_seat is not None and (
+        type(first_seat) is not int or not 0 <= first_seat < len(players)
+    ):
+        raise ValueError("The save file has an invalid starting player.")
     if type(active_seat) is not int or active_seat not in human_seats:
         raise ValueError("The save file has an invalid active player.")
     try:
@@ -166,6 +171,7 @@ def decode_world(data: dict) -> WorldState:
         tuple(provinces.items()),
         tuple(province_increases),
         active_seat=active_seat,
+        first_seat=first_seat,
     )
     for tile, queue in (
         (players[0].start, production),

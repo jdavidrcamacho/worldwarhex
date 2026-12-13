@@ -41,6 +41,20 @@ class SaveFileTests(unittest.TestCase):
             {player.key for player in loaded.players},
         )
 
+    def test_selected_first_seat_survives_loading(self):
+        world = generate_world(
+            Random(42),
+            roster=(PlayerSetup("Ada", "Red"), PlayerSetup("Grace", "Blue")),
+            first_seat=1,
+        ).next_turn()
+        save_world(self.path, world)
+        loaded = load_world(self.path)
+        self.assertEqual(loaded, world)
+        following = loaded.next_turn()
+        self.assertEqual(
+            (following.active_player.name, following.round_number), ("Grace", 2)
+        )
+
     def test_combat_damage_and_spent_action_survive_loading(self):
         home = self.world.players[0].start
         home_index = self.world.tiles.index(home)

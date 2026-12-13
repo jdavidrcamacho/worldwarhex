@@ -2,17 +2,22 @@
 
 ![World War Hex map with sandy hex continents, teal seas, unit markers, and striped pending claims](src/world/assets/world-war-hex.png)
 
-World War Hex is a Python hex-grid strategy game for two to five players. Local human
-players share one screen and take turns. Computer players develop provinces, build units, expand, and fight on their turns.
+World War Hex is a Python hex-grid strategy game for two to five players.
 
 ## Play
 
-Requires Python 3.9 or later with Tkinter, Poetry 2, and a graphical desktop.
+Requires Python 3.9 or later with Tkinter and a graphical desktop.
+From the repository root, create a virtual environment and install the game:
 
 ```sh
-poetry install
-make play-game
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+world-war-hex
 ```
+
+The editable install picks up source changes the next time you launch the game.
+Launch the game with `world-war-hex`.
 
 - **New game** lets you name the world, choose a map type, and set each player's
   name, color, and controller. **Goes first** defaults to **Random**. The first
@@ -31,8 +36,10 @@ can land as Infantry. Embarkation is reserved for a future version.
 
 ## Develop
 
-`make run-tests` runs the unit tests, which mirror the source tree under `tests/world/`. `make fix-format` applies Ruff lint fixes
-and formatting.
+Run `poetry install` with Poetry 2 to install the development tools.
+
+`make run-tests` runs the unit tests, which mirror the source tree
+under `tests/world/`. `make fix-format` applies Ruff lint fixes and formatting.
 
 Game rules and map rendering are in `src/world/maps/`, Tkinter screens are in
 `src/world/screens/`, and save decoding is in `src/world/saves/`.

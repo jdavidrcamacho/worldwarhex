@@ -1,0 +1,40 @@
+"""Shared production, statistics, and capabilities for each unit type."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class UnitType:
+    name: str
+    terrain: str
+    symbol: str
+    manpower_cost: int
+    factory_cost: int
+    max_health: int
+    max_attack: int
+    max_defence: int
+    move_range: int
+
+    can_conquer: bool = False
+    can_entrench: bool = False
+    can_embark: bool = False
+    can_deploy: bool = False
+
+
+UNIT_TYPES = {
+    "infantry": UnitType(
+        "Infantry Division", "Land", "X", 1000, 10, 100, 50, 100, 1, True, True, True
+    ),
+    "artillery": UnitType(
+        "Artillery Division", "Land", "●", 300, 20, 60, 90, 20, 1, True, True, True
+    ),
+    "tank": UnitType(
+        "Tank Division", "Land", "⬭", 500, 40, 120, 100, 60, 2, True, True, True
+    ),
+    "transport": UnitType(
+        "Transport", "Sea", "T", 500, 20, 100, 10, 30, 3, can_deploy=True
+    ),
+    "destroyer": UnitType("Destroyer", "Sea", "DD", 300, 40, 120, 100, 80, 3),
+}
+
+LEGACY_KINDS = {"division": "infantry", "fleet": "transport"}

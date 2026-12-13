@@ -1,0 +1,76 @@
+"""Unit selection, production and deployment for a land province."""
+
+import tkinter as tk
+from tkinter import ttk
+from typing import Callable
+
+from ..maps.hexes import Tile
+from ..maps.model import WorldState
+from ..maps.unit_types import UNIT_TYPES
+from .theme import INK, action_button
+
+
+def build_unit_controls(
+    panel: tk.Frame, on_produce: Callable[[str], None], on_deploy: Callable[[str], None]
+) -> Callable[[WorldState, Tile], None]:
+    background = panel.cget("bg")
+    controls = tk.Frame(panel, bg=background)
+    label = tk.Label(controls, bg=background, fg=INK, justify="left", anchor="w")
+    label.pack(fill="x")
+    selector = ttk.Combobox(controls, state="readonly")
+    selector.pack(fill="x", pady=6)
+    buttons = tk.Frame(controls, bg=background)
+    buttons.pack(fill="x")
+    kinds = {
+        f"[{spec.terrain.lower()}] {spec.name}": kind
+        for kind, spec in UNIT_TYPES.items()
+    }
+    produce = action_button(
+        buttons, text="Produce", command=lambda: on_produce(kinds[selector.get()])
+    )
+    deploy = action_button(
+        buttons, text="Deploy", command=lambda: on_deploy(kinds[selector.get()])
+    )
+    produce.pack(side="left", padx=(0, 6))
+    deploy.pack(side="left")
+    selection = None
+
+    def update(_event=None) -> None:
+        if selection is None:
+            return
+        world, tile = selection
+        kind = kinds[selector.get()]
+        spec = UNIT_TYPES[kind]
+        queue = world.production_at(tile)
+        label.configure(
+            text=(
+                f"Units: {world.player_unit_count}/{world.active_player.unit_limit}\n"
+                f"{spec.manpower_cost:,} manpower · {spec.factory_cost} factories\n"
+                f"{queue.pending.count(kind)} queued · {queue.ready.count(kind)} ready"
+            )
+        )
+        produce.configure(
+            state=tk.NORMAL if world.can_produce(tile, kind) else tk.DISABLED
+        )
+        deploy.configure(
+            state=tk.NORMAL if world.can_deploy(tile, kind) else tk.DISABLED
+        )
+
+    def refresh(world: WorldState, tile: Tile) -> None:
+        nonlocal selection
+        if tile.terrain != "Land" or world.owner(tile) is not world.active_player:
+            selection = None
+            controls.pack_forget()
+            return
+        selection = world, tile
+        choices = [
+            name for name, kind in kinds.items() if world.supports_unit(tile, kind)
+        ]
+        selector.configure(values=choices)
+        if selector.get() not in choices:
+            selector.set(choices[0])
+        update()
+        controls.pack(side="top", fill="x", padx=12, pady=(16, 0))
+
+    selector.bind("<<ComboboxSelected>>", update)
+    return refresh

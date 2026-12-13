@@ -1,0 +1,122 @@
+import unittest
+from math import sqrt
+
+from world.maps.hexes import Tile
+from world.maps.model import Player, WorldState
+from world.maps.units import MapUnit
+
+
+class UnitMovementTests(unittest.TestCase):
+    def make_world(self, terrain, kind, *other_units, barrier=None):
+        tiles = [
+            Tile(0, index * sqrt(3), "Land" if index == barrier else terrain)
+            for index in range(5)
+        ]
+        human = Player("Player", "human", "#d64545", Tile(-3, 0, "Land"), "Home")
+        computer = Player(
+            "Computer", "computer", "#348ce0", Tile(3, 0, "Land"), "Enemy"
+        )
+        return WorldState(
+            tiles, (human, computer), units=(MapUnit(kind, 0), *other_units)
+        )
+
+    def test_land_moves_one_hex_once_per_round(self):
+        world = self.make_world("Land", "infantry")
+        self.assertEqual(world.movement_tiles(world.tiles[0]), {1})
+        self.assertIs(world.move(world.tiles[0], 2), world)
+        moved = world.move(world.tiles[0], 1)
+        self.assertEqual(moved.units[0], MapUnit("infantry", 1, 1, defence=50))
+        self.assertIs(moved.move(world.tiles[1], 2), moved)
+        self.assertIn(2, moved.next_round().movement_tiles(world.tiles[1]))
+
+    def test_fleet_moves_up_to_three_sea_hexes_and_cannot_pass_obstacles(self):
+        world = self.make_world("Sea", "transport")
+        self.assertEqual(world.movement_tiles(world.tiles[0]), {1, 2, 3})
+        moved = world.move(world.tiles[0], 3)
+        self.assertEqual(moved.units[0], MapUnit("transport", 3, 1, defence=0))
+        self.assertIs(moved.move(world.tiles[3], 4), moved)
+        blocked = self.make_world("Sea", "transport", MapUnit("transport", 2))
+        self.assertEqual(blocked.movement_tiles(blocked.tiles[0]), {1})
+        land_barrier = self.make_world("Sea", "transport", barrier=2)
+        self.assertEqual(land_barrier.movement_tiles(land_barrier.tiles[0]), {1})
+
+    def test_move_defence_loss_and_delayed_entrenchment(self):
+        world = self.make_world("Land", "infantry")
+        moved = world.move(world.tiles[0], 1)
+        unit = moved.units[0].queue_recovery("defence")
+        self.assertEqual(unit.defence, 50)
+        self.assertIs(unit.queue_recovery("defence"), unit)
+        advanced = moved.update_unit(unit).next_round()
+        self.assertEqual(advanced.units[0].defence, 60)
+        self.assertEqual(advanced.units[0].recovery, ())
+        moved_again = advanced.move(world.tiles[1], 2).next_round()
+        self.assertEqual(moved_again.move(world.tiles[2], 3).units[0].defence, 0)
+
+    def test_repair_resupply_and_entrenchment_stop_at_full(self):
+        unit = MapUnit("infantry", 0, health=95, attack=46, defence=99)
+        queued = (
+            unit.queue_recovery("health")
+            .queue_recovery("attack")
+            .queue_recovery("defence")
+        )
+        self.assertEqual((queued.health, queued.attack, queued.defence), (95, 46, 99))
+        recovered = queued.recover(1)
+        self.assertEqual(
+            (recovered.health, recovered.attack, recovered.defence), (100, 50, 100)
+        )
+        self.assertFalse(recovered.can_recover("health"))
+
+    def test_fleet_recovers_defence_only_after_a_round_without_movement(self):
+        world = self.make_world("Sea", "transport")
+        moved = world.move(world.tiles[0], 1)
+        fleet = moved.units[0]
+        self.assertIs(fleet.queue_recovery("defence"), fleet)
+        after_movement_round = moved.next_round()
+        self.assertEqual(after_movement_round.units[0].defence, 0)
+        self.assertEqual(after_movement_round.next_round().units[0].defence, 10)
+        near_full = MapUnit("transport", 0, defence=25)
+        self.assertEqual(near_full.recover(1).defence, 30)
+
+    def test_attack_and_conquer_share_a_round_action(self):
+        land = MapUnit("infantry", 0)
+        used = (
+            land.use_action("attack", 1)
+            .use_action("conquer", 1)
+            .use_action("rename", 1)
+        )
+        for action in ("attack", "conquer", "rename"):
+            self.assertIs(used.use_action(action, 1), used)
+            self.assertTrue(used.recover(1).can_use_action(action, 1))
+        self.assertEqual(used.used_actions, ("attack", "rename"))
+        self.assertFalse(land.use_action("conquer", 1).can_use_action("attack", 1))
+        self.assertEqual(
+            (used.health, used.attack, used.defence, used.tile_index),
+            (100, 50, 100, 0),
+        )
+        fleet = MapUnit("transport", 0)
+        self.assertIs(land.use_action("deploy", 1), land)
+        self.assertIs(fleet.use_action("conquer", 1), fleet)
+        self.assertFalse(fleet.use_action("deploy", 1).can_use_action("deploy", 1))
+        self.assertFalse(fleet.use_action("attack", 1).can_use_action("attack", 1))
+
+    def test_orders_are_unavailable_during_deployment_round(self):
+        for kind, secondary in (("infantry", "conquer"), ("transport", "deploy")):
+            with self.subTest(kind=kind):
+                unit = MapUnit(kind, 0, deployed_round=3)
+                self.assertTrue(unit.can_use_action("rename", 3))
+                for order in ("attack", secondary):
+                    self.assertFalse(unit.can_use_action(order, 3))
+                    self.assertIs(unit.use_action(order, 3), unit)
+                    self.assertTrue(unit.can_use_action(order, 4))
+
+    def test_delete_uses_the_same_eligibility_as_other_tactical_actions(self):
+        for kind, terrain in (("infantry", "Land"), ("transport", "Sea")):
+            with self.subTest(kind=kind):
+                world = self.make_world(terrain, kind)
+                tile = world.tiles[0]
+                moved = world.move(tile, 1)
+                self.assertIs(moved.delete_unit(world.tiles[1]), moved)
+                for action in ("attack", world.units[0].secondary_action):
+                    spent = world.update_unit(world.units[0].use_action(action, 1))
+                    self.assertIs(spent.delete_unit(tile), spent)
+                    self.assertFalse(spent.next_round().delete_unit(tile).units)

@@ -1,0 +1,129 @@
+"""Right-side details and actions for a selected unit."""
+
+import tkinter as tk
+from typing import Callable
+
+from ..maps.units import STAT_ACTIONS, MapUnit
+from .theme import INK, MUTED, PANEL, action_button
+
+
+def build_unit_panel(
+    parent: tk.Frame,
+    on_rename: Callable[[], None],
+    on_move: Callable[[], None],
+    on_delete: Callable[[], None],
+    on_recover: Callable[[str], None],
+    on_order: Callable[[str], None],
+) -> tuple[tk.Frame, Callable[[MapUnit, bool, bool, int, bool, bool, str], None]]:
+    panel = tk.Frame(parent, bg=PANEL, padx=12, pady=16)
+    panel.columnconfigure(1, weight=1)
+    title = tk.Label(
+        panel, bg=PANEL, fg=INK, font=("TkDefaultFont", 11, "bold"), anchor="w"
+    )
+    title.grid(row=0, column=0, columnspan=2, sticky="ew", padx=(0, 8))
+    name = tk.Label(panel, bg=PANEL, fg=INK, anchor="w", justify="left")
+    name.grid(row=1, column=0, columnspan=2, sticky="ew", padx=(0, 8), pady=(6, 0))
+    name.bind(
+        "<Configure>", lambda event: name.configure(wraplength=max(1, event.width - 4))
+    )
+    rename = action_button(panel, text="Rename", width=9, command=on_rename)
+    rename.grid(row=1, column=2, sticky="ew", pady=(6, 0))
+    orders = tk.Frame(panel, bg=PANEL)
+    orders.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(16, 0))
+    orders.columnconfigure((0, 1), weight=1)
+    tk.Label(
+        orders, text="Actions", bg=PANEL, fg=INK, font=("TkDefaultFont", 10, "bold")
+    ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+    move = action_button(orders, text="Move", width=9, command=on_move)
+    move.grid(row=1, column=0, pady=(0, 6))
+    delete = action_button(orders, text="Delete", width=9, command=on_delete)
+    delete.grid(row=1, column=1, pady=(0, 6))
+    secondary = action_button(orders, width=9)
+    secondary.grid(row=2, column=0)
+    attack = action_button(
+        orders, text="Attack", width=9, command=lambda: on_order("attack")
+    )
+    attack.grid(row=2, column=1)
+    status = tk.Label(
+        panel, bg=PANEL, fg=MUTED, anchor="w", justify="left", wraplength=250
+    )
+    status.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+    tk.Label(
+        panel, text="Statistics", bg=PANEL, fg=INK, font=("TkDefaultFont", 10, "bold")
+    ).grid(row=4, column=0, columnspan=2, sticky="w", pady=(24, 8))
+    fields = {}
+    for row, (stat, action) in enumerate(STAT_ACTIONS.items(), start=5):
+        tk.Label(panel, text=stat.title(), bg=PANEL, fg=INK).grid(
+            row=row, column=0, sticky="w"
+        )
+        value = tk.Label(panel, bg=PANEL, fg=INK)
+        value.grid(row=row, column=1, sticky="e", padx=8)
+        button = action_button(
+            panel, text=action, width=9, command=lambda key=stat: on_recover(key)
+        )
+        button.grid(row=row, column=2, sticky="ew", pady=3)
+        fields[stat] = (value, button)
+
+    def refresh(
+        unit: MapUnit,
+        can_move: bool,
+        choosing_destination: bool,
+        round_number: int,
+        can_use_secondary: bool,
+        can_attack: bool,
+        combat_feedback: str,
+    ) -> None:
+        title.configure(text=unit.spec.name)
+        name.configure(text=unit.display_name)
+        move.configure(
+            state=tk.NORMAL if can_move and not choosing_destination else tk.DISABLED
+        )
+        delete.configure(
+            state=tk.NORMAL
+            if unit.can_move(round_number) and not choosing_destination
+            else tk.DISABLED
+        )
+        rename.configure(
+            state=tk.NORMAL
+            if unit.can_use_action("rename", round_number)
+            else tk.DISABLED
+        )
+        attack.configure(
+            state=tk.NORMAL if not choosing_destination and can_attack else tk.DISABLED
+        )
+        action = unit.secondary_action
+        if action is None:
+            secondary.grid_remove()
+        else:
+            secondary.grid()
+            secondary.configure(
+                text=action.title(),
+                command=lambda: on_order(action),
+                state=tk.NORMAL
+                if can_use_secondary and not choosing_destination
+                else tk.DISABLED,
+            )
+        message = (
+            "Choose a highlighted hex · Esc cancels" if choosing_destination else ""
+        )
+        if unit.deployed_round == round_number:
+            message = "Move and orders available next round"
+        elif "conquer" in unit.used_actions:
+            message = "Conquest resolves next round"
+        elif combat_feedback:
+            message = combat_feedback
+        if unit.recovery:
+            queued = ", ".join(STAT_ACTIONS[stat] for stat in unit.recovery)
+            message += ("\n" if message else "") + f"Next round: {queued}"
+        status.configure(text=message)
+        for stat, (value, button) in fields.items():
+            value.configure(text=f"{getattr(unit, stat)}/{unit.stat_limit(stat)}")
+            if unit.has_recovery_action(stat):
+                button.configure(
+                    state=tk.NORMAL if unit.can_recover(stat) else tk.DISABLED
+                )
+                button.grid()
+            else:
+                button.grid_remove()
+
+    return panel, refresh

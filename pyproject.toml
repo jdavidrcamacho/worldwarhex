@@ -8,7 +8,6 @@ dependencies = []
 
 [project.scripts]
 world-war-hex = "world.__main__:main"
-world = "world.__main__:main"
 
 [tool.poetry]
 packages = [{ include = "world", from = "src" }]

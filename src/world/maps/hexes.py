@@ -19,7 +19,6 @@ class Tile:
     y: float
     terrain: str
     structure: Optional[str] = None
-    resources: Optional[CapitalResources] = None
 
 
 def generate_land_resources(rng: Random) -> CapitalResources:

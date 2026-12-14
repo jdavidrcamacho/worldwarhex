@@ -1,0 +1,58 @@
+"""Issue and resolve territorial claims at round boundaries."""
+
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+from ..maps.hexes import Tile
+from ..maps.production import Production
+
+if TYPE_CHECKING:
+    from ..maps.model import WorldState
+
+
+def can_conquer(world: "WorldState", tile: Tile) -> bool:
+    unit = world.unit_at(tile)
+    province = world.province_at(tile)
+    return (
+        world.result is None
+        and unit is not None
+        and province is not None
+        and province.owner_id != unit.controller
+        and unit.can_use_action("conquer", world.round_number)
+        and all(index != unit.tile_index for index, _ in world.pending_conquests)
+    )
+
+
+def conquer(world: "WorldState", tile: Tile) -> "WorldState":
+    if not can_conquer(world, tile):
+        return world
+    unit = world.unit_at(tile)
+    return replace(
+        world.update_unit(unit.use_action("conquer", world.round_number)),
+        pending_conquests=(
+            *world.pending_conquests,
+            (unit.tile_index, unit.controller),
+        ),
+    )
+
+
+def surviving_claims(world: "WorldState") -> tuple[tuple[int, str], ...]:
+    """Only the occupying unit that spent a conquest action can finish it."""
+    return tuple(
+        (index, controller)
+        for index, controller in world.pending_conquests
+        if (unit := world.unit_at(world.tiles[index])) is not None
+        and unit.controller == controller
+        and "conquer" in unit.used_actions
+    )
+
+
+def resolve_conquests(world: "WorldState") -> tuple["WorldState", set[str]]:
+    provinces = list(world.provinces)
+    defeated = set()
+    for index, owner_id in surviving_claims(world):
+        province = provinces[index]
+        if province.capital_of == province.owner_id and province.capital_of is not None:
+            defeated.add(province.capital_of)
+        provinces[index] = replace(province, owner_id=owner_id, production=Production())
+    return replace(world, provinces=tuple(provinces), pending_conquests=()), defeated

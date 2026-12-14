@@ -12,8 +12,15 @@ class CombatTests(unittest.TestCase):
         terrain = "Land" if attacker.kind == "infantry" else "Sea"
         tiles = [Tile(0, i * sqrt(3), terrain) for i in range(5)]
         players = (
-            Player("Player", "human", "#d64545", Tile(-3, 0, "Land"), "Home"),
-            Player("Computer", "computer", "#348ce0", Tile(3, 0, "Land"), "Enemy"),
+            Player("Player", "human", "#d64545", Tile(-3, 0, "Land"), "Home", "human"),
+            Player(
+                "Computer",
+                "computer",
+                "#348ce0",
+                Tile(3, 0, "Land"),
+                "Enemy",
+                "computer",
+            ),
         )
         return WorldState(tiles, players, units=(attacker, defender, *additional))
 

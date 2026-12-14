@@ -3,7 +3,7 @@ from dataclasses import replace
 from math import sqrt
 from random import Random
 
-from world.ai.controller import play_computer_turns
+from world.ai.controller import play_computer_turn
 from world.maps.generation import generate_world
 from world.maps.hexes import Tile
 from world.maps.model import Player, WorldState
@@ -13,7 +13,7 @@ from world.maps.units import MapUnit
 
 
 class ComputerTurnTests(unittest.TestCase):
-    def test_computers_produce_deploy_and_expand_after_local_turns(self):
+    def test_computers_produce_deploy_and_expand_in_turn_order(self):
         roster = (
             PlayerSetup("Ada", "Red"),
             PlayerSetup("Computer", "Blue", "computer"),
@@ -23,16 +23,16 @@ class ComputerTurnTests(unittest.TestCase):
         home = world.players[1].start
         second_human = world.next_turn()
         self.assertEqual(second_human.active_player.name, "Grace")
-        self.assertFalse(second_human.production_at(home).ready)
+        self.assertEqual(second_human.production_at(home).pending, ("infantry",))
         ready = second_human.next_turn()
         self.assertEqual(ready.production_at(home).ready, ("infantry",))
-        self.assertEqual(ready.players[1].resources.food, 1001)
-        self.assertEqual(ready.players[0].resources.food, 1000)
+        self.assertEqual(ready.resources_at(ready.players[1].start).food, 1001)
+        self.assertEqual(ready.resources_at(ready.players[0].start).food, 1000)
         deployed = ready.next_turn().next_turn()
         self.assertEqual(len(deployed.units), 1)
-        self.assertEqual(deployed.units[0].controller, "computer")
+        self.assertEqual(deployed.units[0].controller, world.players[1].player_id)
         expanded = deployed.next_turn().next_turn()
-        self.assertGreater(len(expanded.players[1].controlled_tiles), 1)
+        self.assertGreater(len(expanded.controlled_tiles(expanded.players[1])), 1)
 
     def test_computer_attacks_only_when_odds_and_health_allow_it(self):
         human_home = Tile(-6, 0, "Land")
@@ -40,16 +40,14 @@ class ComputerTurnTests(unittest.TestCase):
         source = Tile(0, 0, "Land")
         target = Tile(0, sqrt(3), "Land")
         players = (
-            Player(
-                "Human", "human", "#d64545", human_home, "Home", claimed_tiles=(target,)
-            ),
+            Player("Human", "human", "#d64545", human_home, "Home", "human"),
             Player(
                 "Computer",
                 "computer",
                 "#348ce0",
                 computer_home,
                 "Enemy",
-                claimed_tiles=(source,),
+                "computer",
             ),
         )
         attacker = MapUnit("tank", 2, controller="computer")
@@ -59,12 +57,37 @@ class ComputerTurnTests(unittest.TestCase):
             players,
             units=(attacker, defender),
         )
-        fought = play_computer_turns(world, roll=lambda: 0.0)
+        for tile, player in ((target, players[0]), (source, players[1])):
+            world = world.with_province(
+                tile, replace(world.province_at(tile), owner_id=player.player_id)
+            )
+        fought = play_computer_turn(world, "computer", roll=lambda: 0.0)
         self.assertEqual(fought.unit_at(target).health, 10)
         self.assertIn("attack", fought.unit_at(source).used_actions)
         fragile = world.update_unit(replace(attacker, health=10))
-        rested = play_computer_turns(
-            fragile, roll=lambda: self.fail("Fragile unit attacked")
+        rested = play_computer_turn(
+            fragile, "computer", roll=lambda: self.fail("Fragile unit attacked")
         )
         self.assertEqual(rested.unit_at(target).health, 45)
         self.assertIn("health", rested.unit_at(source).recovery)
+
+    def test_computer_moves_towards_and_conquers_enemy_capital(self):
+        tiles = [Tile(0, i * sqrt(3), "Land") for i in range(4)]
+        players = (
+            Player("Human", "human", "#d64545", tiles[3], "Home", "human"),
+            Player("Computer", "computer", "#348ce0", tiles[0], "Enemy", "computer"),
+        )
+        world = WorldState(
+            tiles, players, units=(MapUnit("infantry", 1, controller="computer"),)
+        )
+        for tile in tiles[1:3]:
+            world = world.with_province(
+                tile, replace(world.province_at(tile), owner_id="computer")
+            )
+        world = world.next_turn()
+        self.assertEqual(world.units[0].tile_index, 2)
+        world = world.next_turn()
+        self.assertEqual(world.units[0].tile_index, 3)
+        self.assertEqual(world.owner(tiles[3]).player_id, "human")
+        world = world.next_turn()
+        self.assertEqual(world.result.winner_id, "computer")

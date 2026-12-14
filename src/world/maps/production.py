@@ -19,21 +19,20 @@ class Production:
     pending: tuple[str, ...] = ()
     ready: tuple[str, ...] = ()
     deployed: tuple[str, ...] = ()
-    prepaid: int = 0
 
     def available(self, manpower: int, factories: int) -> tuple[int, int]:
         """Return the manpower and factories still available this round."""
-        unpaid = [UNIT_TYPES[kind] for kind in self.pending[self.prepaid :]]
+        orders = [UNIT_TYPES[kind] for kind in self.pending]
         return (
-            manpower - sum(spec.manpower_cost for spec in unpaid),
-            factories - sum(spec.factory_cost for spec in unpaid),
+            manpower - sum(spec.manpower_cost for spec in orders),
+            factories - sum(spec.factory_cost for spec in orders),
         )
 
     def queue(self, unit: str) -> "Production":
         return replace(self, pending=(*self.pending, unit))
 
     def advance(self) -> "Production":
-        return replace(self, pending=(), ready=self.ready + self.pending, prepaid=0)
+        return replace(self, pending=(), ready=self.ready + self.pending)
 
     def deploy(self, unit: str) -> "Production":
         index = self.ready.index(unit)

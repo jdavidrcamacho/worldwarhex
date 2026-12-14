@@ -1,0 +1,92 @@
+"""World-level production rules."""
+
+from dataclasses import replace
+from typing import TYPE_CHECKING, Optional
+
+from ..maps.hexes import Tile, has_sea_neighbor
+from ..maps.unit_types import UNIT_TYPES
+from ..maps.units import UNIT_TERRAIN, MapUnit, reachable_tiles
+
+if TYPE_CHECKING:
+    from ..maps.model import Player, WorldState
+
+
+def available_production(
+    world: "WorldState", tile: Optional[Tile] = None
+) -> tuple[int, int]:
+    """Return the selected province's unreserved manpower and factories."""
+    tile = world.active_player.start if tile is None else tile
+    resources = world.resources_at(tile)
+    if resources is None:
+        return 0, 0
+    return world.production_at(tile).available(resources.manpower, resources.factories)
+
+
+def unit_count(world: "WorldState", player: "Player") -> int:
+    queues = (
+        province.production
+        for province in world.provinces
+        if province is not None and province.owner_id == player.player_id
+    )
+    return sum(len(queue.pending) + len(queue.ready) for queue in queues) + sum(
+        unit.controller == player.player_id for unit in world.units
+    )
+
+
+def supports_unit(world: "WorldState", tile: Tile, unit: str) -> bool:
+    spec = UNIT_TYPES.get(unit)
+    return (
+        spec is not None
+        and tile.terrain == "Land"
+        and (spec.terrain == "Land" or has_sea_neighbor(tile, world.tiles))
+    )
+
+
+def can_produce(world: "WorldState", tile: Tile, unit: str) -> bool:
+    owner = world.owner(tile)
+    if (
+        not world.can_manage(tile)
+        or world.unit_count(owner) >= world.unit_limit(owner)
+        or not world.supports_unit(tile, unit)
+    ):
+        return False
+    manpower, factories = world.available_production(tile)
+    spec = UNIT_TYPES[unit]
+    return manpower >= spec.manpower_cost and factories >= spec.factory_cost
+
+
+def deployment_tiles(world: "WorldState", tile: Tile, kind: str) -> set[int]:
+    if not world.can_manage(tile) or kind not in world.production_at(tile).ready:
+        return set()
+    return reachable_tiles(
+        world.tiles,
+        tile,
+        UNIT_TERRAIN[kind],
+        1,
+        {unit.tile_index for unit in world.units},
+    )
+
+
+def produce(world: "WorldState", tile: Tile, unit: str) -> "WorldState":
+    if not world.can_produce(tile, unit):
+        return world
+    return world.with_production(tile, world.production_at(tile).queue(unit))
+
+
+def deploy(
+    world: "WorldState", tile: Tile, unit: str, destination: int
+) -> "WorldState":
+    if destination not in world.deployment_tiles(tile, unit):
+        return world
+    return replace(
+        world.with_production(tile, world.production_at(tile).deploy(unit)),
+        units=(
+            *world.units,
+            MapUnit(
+                unit,
+                destination,
+                deployed_round=world.round_number,
+                controller=world.owner(tile).player_id,
+            ),
+        ),
+    )

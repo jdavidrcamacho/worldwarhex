@@ -36,5 +36,3 @@ UNIT_TYPES = {
     ),
     "destroyer": UnitType("Destroyer", "Sea", "DD", 300, 40, 120, 100, 80, 3),
 }
-
-LEGACY_KINDS = {"division": "infantry", "fleet": "transport"}

@@ -17,7 +17,6 @@ world-war-hex
 ```
 
 The editable install picks up source changes the next time you launch the game.
-Launch the game with `world-war-hex`.
 
 - **New game** lets you name the world, choose a map type, and set each player's
   name, color, and controller. **Goes first** defaults to **Random**. The first
@@ -27,7 +26,14 @@ Launch the game with `world-war-hex`.
   **Esc** to cancel targeting.
 - **Next turn** passes control to the next human and runs any intervening computer turns.
   A new round starts when the turn order wraps. With one human, use **Next round**.
+- Move a land unit onto a neutral or enemy province, then use **Conquer** when
+  its tactical action is available. The province changes hands at the end of
+  the round if the unit survives. Captures keep resources and clear production.
+- Losing your capital eliminates you. The last surviving player wins, and
+  simultaneous elimination can end in a draw. If only computer players remain,
+  use **Next round** to watch them continue.
 - Use **Save game** to keep your progress and **Load Game** to resume it.
+  Before 1.0, saves are supported only in builds that use the same save format.
 
 Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
 Coastal provinces can also build **Transports** and **Destroyers**. Each type
@@ -41,5 +47,6 @@ Run `poetry install` with Poetry 2 to install the development tools.
 `make run-tests` runs the unit tests, which mirror the source tree
 under `tests/world/`. `make fix-format` applies Ruff lint fixes and formatting.
 
-Game rules and map rendering are in `src/world/maps/`, Tkinter screens are in
-`src/world/screens/`, and save decoding is in `src/world/saves/`.
+World-level rules are in `src/world/rules/`. Map data and rendering are in
+`src/world/maps/`, Tkinter screens are in `src/world/screens/`, and save
+decoding is in `src/world/saves/`.

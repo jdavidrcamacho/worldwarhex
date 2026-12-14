@@ -40,9 +40,13 @@ def build_province_panel(
 
     def refresh(world: WorldState, tile: Tile, message: str) -> None:
         owner = world.owner(tile)
-        capital = owner is not None and tile is owner.start
-        editable = owner is world.active_player
-        title.configure(text=owner.capital_name if capital else tile.terrain)
+        capital = world.capital_player(tile)
+        editable = (
+            world.can_issue_orders
+            and owner is world.active_player
+            and world.can_manage(tile)
+        )
+        title.configure(text=capital.capital_name if capital else tile.terrain)
         if owner:
             owner_label.configure(text=f"({owner.name})")
             owner_label.pack(fill="x")
@@ -61,6 +65,8 @@ def build_province_panel(
         )
         refresh_stats(resources, editable, world.increases_at(tile), available)
         refresh_units(world, tile)
+        if not message and owner and not world.result and not world.can_manage(tile):
+            message = "Occupied by an enemy unit"
         if message:
             status.configure(text=message)
             status.pack(fill="x", padx=12, pady=(12, 0), after=title_row)

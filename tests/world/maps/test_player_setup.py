@@ -25,7 +25,7 @@ class PlayerSetupTests(unittest.TestCase):
         canvas.winfo_width.return_value = 1000
         canvas.winfo_height.return_value = 600
         canvas.create_polygon.side_effect = range(2 * len(world.tiles))
-        items = draw_map(canvas, world.tiles, world.players, None)
+        items = draw_map(canvas, world, None)
 
         for item, call in enumerate(canvas.create_polygon.call_args_list):
             tile = items[item]

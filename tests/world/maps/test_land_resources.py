@@ -13,10 +13,12 @@ class LandResourceTests(unittest.TestCase):
             with self.subTest(seed=seed):
                 world = generate_world(Random(seed))
                 for tile in world.tiles:
-                    if tile.terrain == "Sea" or tile.structure is not None:
-                        self.assertIsNone(tile.resources)
+                    if tile.terrain == "Sea":
+                        self.assertIsNone(world.resources_at(tile))
                         continue
-                    stats = tile.resources
+                    if tile.structure is not None:
+                        continue
+                    stats = world.resources_at(tile)
                     self.assertIsNotNone(stats)
                     self.assertTrue(0 <= stats.manpower <= stats.food <= 1000)
                     self.assertTrue(0 <= stats.energy <= 1000)
@@ -26,7 +28,7 @@ class LandResourceTests(unittest.TestCase):
                     )
                 self.assertTrue(
                     all(
-                        player.resources == CapitalResources()
+                        world.resources_at(player.start) == CapitalResources()
                         for player in world.players
                     )
                 )

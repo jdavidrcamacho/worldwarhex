@@ -9,8 +9,8 @@ if TYPE_CHECKING:
 
 
 def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
-    player = next(player for player in world.players if player.key == player_key)
-    indices = [world.tiles.index(tile) for tile in player.controlled_tiles]
+    player = next(player for player in world.players if player.player_id == player_key)
+    indices = [world.tiles.index(tile) for tile in world.controlled_tiles(player)]
     for index in indices:
         for resource in ("food", "energy", "manpower", "factories"):
             world = world.increase_resource(resource, world.tiles[index])

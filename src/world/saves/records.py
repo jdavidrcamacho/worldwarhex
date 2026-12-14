@@ -1,18 +1,8 @@
 """Validate individual tiles, units, and production records from saves."""
 
-from random import Random
-
-from ..capitals.resources import CapitalResources
-from ..maps.hexes import (
-    CAPITAL_CITY,
-    COLUMNS,
-    ROWS,
-    Tile,
-    generate_land_resources,
-    hex_centers,
-)
-from ..maps.production import UNIT_LABELS, Production
-from ..maps.unit_types import LEGACY_KINDS, UNIT_TYPES
+from ..maps.hexes import CAPITAL_CITY, COLUMNS, ROWS, Tile, hex_centers
+from ..maps.production import Production
+from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import (
     ROUND_ACTIONS,
     STAT_ACTIONS,
@@ -21,36 +11,12 @@ from ..maps.units import (
     validate_unit_name,
 )
 
-LEGACY_COLUMNS, LEGACY_ROWS = 23, 15
 
-
-def load_tiles(records: list[dict], version: int) -> list[Tile]:
-    """Read the map and convert legacy coast tiles to land in memory."""
-    legacy_tile_count = LEGACY_COLUMNS * LEGACY_ROWS
-    if len(records) == legacy_tile_count:
-        centers = hex_centers(LEGACY_COLUMNS, LEGACY_ROWS)
-    elif version >= 2 and len(records) == COLUMNS * ROWS:
-        centers = hex_centers(COLUMNS, ROWS)
-    else:
+def load_tiles(records: list[dict]) -> list[Tile]:
+    if not isinstance(records, list) or len(records) != COLUMNS * ROWS:
         raise ValueError("The save file has an invalid map size.")
-
     tiles = []
-    legacy_resources = Random("legacy land resources")
-    for record, center in zip(records, centers):
-        record = dict(record)
-        if version == 1:
-            record.pop("coast_start", None)
-            if record["terrain"] == "Coast":
-                record["terrain"] = "Land"
-        resources = record.pop("resources", None)
-        if record["terrain"] == "Land" and record.get("structure") is None:
-            if resources is None:
-                resources = generate_land_resources(legacy_resources)
-            else:
-                resources = CapitalResources(**resources)
-        elif resources is not None:
-            raise ValueError("Only ordinary land tiles can store tile resources.")
-        record["resources"] = resources
+    for record, center in zip(records, hex_centers(COLUMNS, ROWS)):
         tile = Tile(**record)
         if (
             (tile.x, tile.y) != center
@@ -70,26 +36,21 @@ def load_units(
     units = []
     occupied = set()
     for record in records:
+        if (
+            not isinstance(record, dict)
+            or record.keys() != MapUnit.__dataclass_fields__.keys()
+        ):
+            raise ValueError("The save file has an invalid unit record.")
         record = dict(record)
-        original = record.get("kind")
-        if not isinstance(original, str):
-            raise ValueError("The save file has an invalid unit type.")
-        kind = LEGACY_KINDS.get(original, original)
-        if kind not in UNIT_TYPES:
+        kind = record.get("kind")
+        if not isinstance(kind, str) or kind not in UNIT_TYPES:
             raise ValueError("The save file has an invalid unit type.")
         spec = UNIT_TYPES[kind]
-        record["kind"] = kind
         for stat in STAT_ACTIONS:
-            value = record.get(
-                stat, 100 if original in LEGACY_KINDS else getattr(spec, f"max_{stat}")
-            )
-            limit = getattr(spec, f"max_{stat}")
-            if type(value) is not int or not 0 <= value <= (
-                100 if original in LEGACY_KINDS else limit
-            ):
+            value = record.get(stat)
+            if type(value) is not int or not 0 <= value <= getattr(spec, f"max_{stat}"):
                 raise ValueError("The save file has invalid unit statistics.")
-            record[stat] = min(value, limit)
-        recovery = record.pop("recovery", [])
+        recovery = record.get("recovery")
         if (
             not isinstance(recovery, list)
             or any(
@@ -99,31 +60,22 @@ def load_units(
             or len(set(recovery)) != len(recovery)
         ):
             raise ValueError("The save file has invalid unit recovery.")
-        record["recovery"] = tuple(
-            stat for stat in recovery if spec.can_entrench or stat != "defence"
-        )
-        used_actions = record.pop("used_actions", [])
+        if "defence" in recovery and not spec.can_entrench:
+            raise ValueError("The save file has invalid unit recovery.")
+        record["recovery"] = tuple(recovery)
+        used_actions = record.get("used_actions")
         if (
             not isinstance(used_actions, list)
             or any(action not in ROUND_ACTIONS for action in used_actions)
             or len(set(used_actions)) != len(used_actions)
-            or (not spec.can_conquer and "conquer" in used_actions)
+            or ("conquer" in used_actions and not spec.can_conquer)
+            or ("deploy" in used_actions and not spec.can_deploy)
         ):
             raise ValueError("The save file has invalid unit actions.")
-        # A previous build mislabeled the land unit's Conquer action as Deploy.
-        if kind == "infantry":
-            used_actions = list(
-                dict.fromkeys(
-                    "conquer" if action == "deploy" else action
-                    for action in used_actions
-                )
-            )
         record["used_actions"] = tuple(used_actions)
         unit = MapUnit(**record)
         if (
-            not isinstance(unit.kind, str)
-            or unit.kind not in UNIT_TERRAIN
-            or not isinstance(unit.controller, str)
+            not isinstance(unit.controller, str)
             or unit.controller not in player_keys
             or type(unit.tile_index) is not int
             or not 0 <= unit.tile_index < len(tiles)
@@ -144,30 +96,15 @@ def load_units(
 
 
 def load_production(data: dict) -> Production:
-    if not isinstance(data, dict):
+    stages = ("pending", "ready", "deployed")
+    if not isinstance(data, dict) or data.keys() != set(stages):
         raise ValueError("The save file has invalid production data.")
     orders = {}
-    for stage in ("pending", "ready", "deployed"):
-        units = data.get(stage, [])
+    for stage in stages:
+        units = data[stage]
         if not isinstance(units, list) or any(
-            not isinstance(unit, str) or LEGACY_KINDS.get(unit, unit) not in UNIT_LABELS
-            for unit in units
+            not isinstance(unit, str) or unit not in UNIT_TYPES for unit in units
         ):
             raise ValueError("The save file has invalid production data.")
-        orders[stage] = tuple(LEGACY_KINDS.get(unit, unit) for unit in units)
-    prepaid = data.get("prepaid", 0)
-    if type(prepaid) is not int or not 0 <= prepaid <= len(orders["pending"]):
-        raise ValueError("The save file has invalid prepaid orders.")
-    # Previously queued fleets were purchased at the old price.
-    if "fleet" in data.get("pending", []):
-        prepaid = len(orders["pending"])
-    return Production(**orders, prepaid=prepaid)
-
-
-def load_claimable_tile(tiles: list[Tile], index: int) -> Tile:
-    if type(index) is not int or not 0 <= index < len(tiles):
-        raise ValueError("The save file has an invalid province index.")
-    tile = tiles[index]
-    if tile.terrain != "Land" or tile.structure is not None:
-        raise ValueError("The save file has an invalid province.")
-    return tile
+        orders[stage] = tuple(units)
+    return Production(**orders)

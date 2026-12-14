@@ -38,7 +38,7 @@ class SaveFileTests(unittest.TestCase):
         )
         self.assertEqual(
             {unit.controller for unit in loaded.units},
-            {player.key for player in loaded.players},
+            {player.player_id for player in loaded.players},
         )
 
     def test_selected_first_seat_survives_loading(self):
@@ -65,7 +65,7 @@ class SaveFileTests(unittest.TestCase):
             world,
             units=(
                 *world.units,
-                MapUnit("infantry", home_index, controller="computer"),
+                MapUnit("infantry", home_index, controller=ready.players[1].player_id),
             ),
         )
         updated, exchange = world.attack(world.tiles[destination], home_index, 0)
@@ -78,12 +78,14 @@ class SaveFileTests(unittest.TestCase):
 
     def test_landed_fleet_loads_as_a_division_with_its_round_action_spent(self):
         world = generate_world(Random(0))
-        world = world.update_player(
-            replace(
-                world.active_player, resources=CapitalResources(1000, 1000, 2000, 20)
-            )
-        )
         heart = world.players[0].start
+        world = world.with_province(
+            heart,
+            replace(
+                world.province_at(heart),
+                resources=CapitalResources(1000, 1000, 2000, 20),
+            ),
+        )
         ready = world.produce(heart, "transport").next_round()
         water = next(iter(ready.deployment_tiles(heart, "transport")))
         fleet = ready.deploy(heart, "transport", water).next_round()
@@ -108,9 +110,12 @@ class SaveFileTests(unittest.TestCase):
         edited = replace(
             human,
             capital_name="North Harbor",
-            resources=human.resources.increase("food"),
         )
-        world = replace(self.world, players=(edited, computer), round_number=4)
+        world = replace(
+            self.world.increase_resource("food"),
+            players=(edited, computer),
+            round_number=4,
+        )
 
         save_world(self.path, world)
         loaded = load_world(self.path)
@@ -119,14 +124,14 @@ class SaveFileTests(unittest.TestCase):
         for player in loaded.players:
             self.assertTrue(any(tile is player.start for tile in loaded.tiles))
 
-    def test_older_save_starts_at_round_one(self):
-        save_world(self.path, self.world)
-        data = json.loads(self.path.read_text(encoding="utf-8"))
-        del data["round"]
-        del data["increased_resources"]
-        self.path.write_text(json.dumps(data), encoding="utf-8")
-
-        self.assertEqual(load_world(self.path), self.world)
+    def test_pre_release_save_versions_are_rejected_without_writing(self):
+        for version in range(1, 6):
+            with self.subTest(version=version):
+                original = json.dumps({"version": version})
+                self.path.write_text(original, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "unsupported version"):
+                    load_world(self.path)
+                self.assertEqual(self.path.read_text(encoding="utf-8"), original)
 
     def test_used_increases_survive_loading(self):
         world = self.world.increase_resource("food")
@@ -137,7 +142,10 @@ class SaveFileTests(unittest.TestCase):
         self.assertEqual(loaded, world)
         self.assertIs(loaded.increase_resource("food"), loaded)
         self.assertEqual(
-            loaded.next_round().increase_resource("food").players[0].resources.food,
+            loaded.next_round()
+            .increase_resource("food")
+            .resources_at(loaded.players[0].start)
+            .food,
             1002,
         )
 
@@ -148,7 +156,7 @@ class SaveFileTests(unittest.TestCase):
         destination = next(iter(ready.deployment_tiles(home, "infantry")))
         deployed = ready.deploy(home, "infantry", destination)
         for state in (queued, ready, deployed):
-            with self.subTest(production=state.production):
+            with self.subTest(production=state.production_at(home)):
                 save_world(self.path, state)
                 self.assertEqual(load_world(self.path), state)
 
@@ -190,12 +198,6 @@ class SaveFileTests(unittest.TestCase):
         self.assertFalse(loaded.units[0].can_use_action("rename", loaded.round_number))
         self.assertFalse(loaded.units[0].can_use_action("attack", loaded.round_number))
         self.assertFalse(loaded.units[0].can_use_action("conquer", loaded.round_number))
-        legacy = json.loads(self.path.read_text(encoding="utf-8"))
-        legacy["units"][0]["used_actions"] = ["rename", "deploy"]
-        self.path.write_text(json.dumps(legacy), encoding="utf-8")
-        self.assertEqual(
-            load_world(self.path).units[0].used_actions, ("rename", "conquer")
-        )
         self.assertEqual(loaded.next_round().units[0].defence, 60)
 
     def test_ownership_and_province_orders_survive_loading(self):
@@ -205,22 +207,33 @@ class SaveFileTests(unittest.TestCase):
         tile = self.world.tiles[index]
         queued = ready.deploy(home, "infantry", index).next_round().conquer(tile)
         captured = queued.next_round().increase_resource("food", tile)
-        self.assertEqual(captured.tiles[index].resources.food, tile.resources.food + 1)
+        self.assertEqual(
+            captured.resources_at(tile).food, queued.resources_at(tile).food + 1
+        )
         for state in (queued, captured):
             with self.subTest(state=state.round_number):
                 save_world(self.path, state)
                 self.assertEqual(load_world(self.path), state)
-        previous = json.loads(self.path.read_text(encoding="utf-8"))
-        previous["version"] = 2
-        previous["province_production"] = [[index, {"pending": ["infantry"]}]]
-        self.path.write_text(json.dumps(previous), encoding="utf-8")
-        loaded = load_world(self.path)
-        site = loaded.tiles[index]
+
+    def test_capital_capture_and_terminal_result_round_trip(self):
+        capital = self.world.players[1].start
+        index = self.world.tiles.index(capital)
+        world = replace(
+            self.world,
+            units=(
+                MapUnit("infantry", index, controller=self.world.players[0].player_id),
+            ),
+        ).conquer(capital)
+        save_world(self.path, world)
+        pending = load_world(self.path)
+        self.assertEqual(pending, world)
+        finished = pending.next_round()
+        save_world(self.path, finished)
+        self.assertEqual(load_world(self.path), finished)
+        self.assertEqual(finished.result.winner_id, self.world.players[0].player_id)
         self.assertEqual(
-            loaded.available_production(site),
-            (site.resources.manpower, site.resources.factories),
+            finished.owner(capital).player_id, self.world.players[0].player_id
         )
-        self.assertEqual(loaded.next_round().production_at(site).ready, ("infantry",))
 
     def test_new_save_preserves_existing_file(self):
         save_world(self.path, self.world)
@@ -231,20 +244,3 @@ class SaveFileTests(unittest.TestCase):
 
         self.assertEqual(self.path.read_bytes(), original)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
-
-    def test_older_save_gets_repeatable_land_resources(self):
-        save_world(self.path, self.world)
-        data = json.loads(self.path.read_text(encoding="utf-8"))
-        for tile in data["tiles"]:
-            del tile["resources"]
-        original = json.dumps(data)
-        self.path.write_text(original, encoding="utf-8")
-
-        loaded = load_world(self.path)
-
-        self.assertEqual(loaded, load_world(self.path))
-        self.assertEqual(loaded.players, self.world.players)
-        for tile in loaded.tiles:
-            has_resources = tile.terrain == "Land" and tile.structure is None
-            self.assertEqual(tile.resources is not None, has_resources)
-        self.assertEqual(self.path.read_text(encoding="utf-8"), original)

@@ -32,8 +32,8 @@ class UnitTypeTests(unittest.TestCase):
             for i, terrain in enumerate(("Land", "Land", "Land", "Sea"))
         ]
         players = (
-            Player("Player", "human", "#d64545", tiles[0], "Home"),
-            Player("Computer", "computer", "#348ce0", tiles[2], "Enemy"),
+            Player("Player", "human", "#d64545", tiles[0], "Home", "human"),
+            Player("Computer", "computer", "#348ce0", tiles[2], "Enemy", "computer"),
         )
         world = WorldState(
             tiles, players, units=(MapUnit("tank", 0), MapUnit("destroyer", 3))

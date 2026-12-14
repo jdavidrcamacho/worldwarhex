@@ -7,22 +7,28 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .maps.model import WorldState
-from .saves.decode import decode_world
+from .saves.decode import SAVE_VERSION, decode_world
 
 
 def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None:
     """Publish a complete save, optionally requiring an unused destination."""
     tiles, players = world.tiles, world.players
     data = {
-        "version": 4,
+        "version": SAVE_VERSION,
         "round": world.round_number,
         "active_seat": world.active_seat,
         "first_seat": world.first_seat,
-        "increased_resources": sorted(world.increased_resources),
-        "province_increases": world.province_increases,
-        "production": asdict(world.production),
-        "province_production": [
-            [index, asdict(queue)] for index, queue in world.province_production
+        "result": asdict(world.result) if world.result else None,
+        "provinces": [
+            {
+                "owner_id": province.owner_id,
+                "resources": asdict(province.resources),
+                "production": asdict(province.production),
+                "increases": sorted(province.increases),
+            }
+            if province
+            else None
+            for province in world.provinces
         ],
         "pending_conquests": world.pending_conquests,
         "units": [asdict(unit) for unit in world.units],
@@ -35,8 +41,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
                 "color": p.color,
                 "start": tiles.index(p.start),
                 "capital_name": p.capital_name,
-                "resources": asdict(p.resources),
-                "claimed_tiles": [tiles.index(tile) for tile in p.claimed_tiles],
+                "eliminated": p.eliminated,
             }
             for p in players
         ],

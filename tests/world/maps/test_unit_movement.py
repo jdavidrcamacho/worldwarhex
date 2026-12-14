@@ -12,9 +12,11 @@ class UnitMovementTests(unittest.TestCase):
             Tile(0, index * sqrt(3), "Land" if index == barrier else terrain)
             for index in range(5)
         ]
-        human = Player("Player", "human", "#d64545", Tile(-3, 0, "Land"), "Home")
+        human = Player(
+            "Player", "human", "#d64545", Tile(-3, 0, "Land"), "Home", "human"
+        )
         computer = Player(
-            "Computer", "computer", "#348ce0", Tile(3, 0, "Land"), "Enemy"
+            "Computer", "computer", "#348ce0", Tile(3, 0, "Land"), "Enemy", "computer"
         )
         return WorldState(
             tiles, (human, computer), units=(MapUnit(kind, 0), *other_units)

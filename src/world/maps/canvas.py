@@ -5,7 +5,7 @@ from typing import Optional
 
 from .hatching import CONQUEST_BANDS
 from .hexes import CORNERS, Tile
-from .model import Player
+from .model import WorldState
 from .unit_markers import draw_unit_marker
 from .units import MapUnit
 from .viewport import MapViewport
@@ -17,8 +17,7 @@ GRID = "#688e8b"
 
 def draw_map(
     canvas: tk.Canvas,
-    tiles: list[Tile],
-    players: tuple[Player, ...],
+    world: WorldState,
     selected_tile: Optional[Tile],
     viewport: Optional[MapViewport] = None,
     units: tuple[MapUnit, ...] = (),
@@ -29,6 +28,7 @@ def draw_map(
     attack_targeting: bool = False,
 ) -> dict[int, Tile]:
     """Redraw the map and return the tile associated with each canvas item."""
+    tiles, players = world.tiles, world.players
     canvas.delete("all")
     tile_items = {}
     width, height = canvas.winfo_width(), canvas.winfo_height()
@@ -38,9 +38,11 @@ def draw_map(
     if radius <= 0:
         return tile_items
     territory_colors = {
-        tile: player.color for player in players for tile in player.controlled_tiles
+        tile: player.color
+        for player in players
+        for tile in world.controlled_tiles(player)
     }
-    unit_colors = {player.key: player.color for player in players}
+    unit_colors = {player.player_id: player.color for player in players}
     conquest_colors = {
         index: unit_colors[controller] for index, controller in pending_conquests
     }

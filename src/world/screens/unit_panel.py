@@ -14,7 +14,7 @@ def build_unit_panel(
     on_delete: Callable[[], None],
     on_recover: Callable[[str], None],
     on_order: Callable[[str], None],
-) -> tuple[tk.Frame, Callable[[MapUnit, bool, bool, int, bool, bool, str], None]]:
+) -> tuple[tk.Frame, Callable[[MapUnit, bool, bool, int, bool, bool, str, bool], None]]:
     panel = tk.Frame(parent, bg=PANEL, padx=12, pady=16)
     panel.columnconfigure(1, weight=1)
     title = tk.Label(
@@ -72,24 +72,29 @@ def build_unit_panel(
         can_use_secondary: bool,
         can_attack: bool,
         combat_feedback: str,
+        editable: bool,
     ) -> None:
         title.configure(text=unit.spec.name)
         name.configure(text=unit.display_name)
         move.configure(
-            state=tk.NORMAL if can_move and not choosing_destination else tk.DISABLED
+            state=tk.NORMAL
+            if editable and can_move and not choosing_destination
+            else tk.DISABLED
         )
         delete.configure(
             state=tk.NORMAL
-            if unit.can_move(round_number) and not choosing_destination
+            if editable and unit.can_move(round_number) and not choosing_destination
             else tk.DISABLED
         )
         rename.configure(
             state=tk.NORMAL
-            if unit.can_use_action("rename", round_number)
+            if editable and unit.can_use_action("rename", round_number)
             else tk.DISABLED
         )
         attack.configure(
-            state=tk.NORMAL if not choosing_destination and can_attack else tk.DISABLED
+            state=tk.NORMAL
+            if editable and not choosing_destination and can_attack
+            else tk.DISABLED
         )
         action = unit.secondary_action
         if action is None:
@@ -100,7 +105,7 @@ def build_unit_panel(
                 text=action.title(),
                 command=lambda: on_order(action),
                 state=tk.NORMAL
-                if can_use_secondary and not choosing_destination
+                if editable and can_use_secondary and not choosing_destination
                 else tk.DISABLED,
             )
         message = (
@@ -115,12 +120,14 @@ def build_unit_panel(
         if unit.recovery:
             queued = ", ".join(STAT_ACTIONS[stat] for stat in unit.recovery)
             message += ("\n" if message else "") + f"Next round: {queued}"
-        status.configure(text=message)
+        status.configure(text=message if editable else "")
         for stat, (value, button) in fields.items():
             value.configure(text=f"{getattr(unit, stat)}/{unit.stat_limit(stat)}")
             if unit.has_recovery_action(stat):
                 button.configure(
-                    state=tk.NORMAL if unit.can_recover(stat) else tk.DISABLED
+                    state=tk.NORMAL
+                    if editable and unit.can_recover(stat)
+                    else tk.DISABLED
                 )
                 button.grid()
             else:

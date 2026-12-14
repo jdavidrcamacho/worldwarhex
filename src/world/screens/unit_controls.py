@@ -44,7 +44,7 @@ def build_unit_controls(
         queue = world.production_at(tile)
         label.configure(
             text=(
-                f"Units: {world.player_unit_count}/{world.active_player.unit_limit}\n"
+                f"Units: {world.player_unit_count}/{world.unit_limit(world.active_player)}\n"
                 f"{spec.manpower_cost:,} manpower · {spec.factory_cost} factories\n"
                 f"{queue.pending.count(kind)} queued · {queue.ready.count(kind)} ready"
             )
@@ -58,7 +58,7 @@ def build_unit_controls(
 
     def refresh(world: WorldState, tile: Tile) -> None:
         nonlocal selection
-        if tile.terrain != "Land" or world.owner(tile) is not world.active_player:
+        if not world.can_issue_orders or world.owner(tile) is not world.active_player:
             selection = None
             controls.pack_forget()
             return

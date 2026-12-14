@@ -25,7 +25,7 @@ def generate_world(
     *,
     roster: Optional[tuple[PlayerSetup, ...]] = None,
     map_type: Optional[str] = None,
-    first_seat: Optional[int] = None,
+    first_seat: int = 0,
 ) -> WorldState:
     """Generate terrain and place each player's capital on distinct land tiles."""
     if roster is None:
@@ -35,7 +35,7 @@ def generate_world(
         )
     if not MIN_PLAYERS <= len(roster) <= MAX_PLAYERS:
         raise ValueError("Choose between two and five players.")
-    if first_seat is not None and not 0 <= first_seat < len(roster):
+    if type(first_seat) is not int or not 0 <= first_seat < len(roster):
         raise ValueError("Choose a valid starting player.")
     if len({setup.color for setup in roster}) != len(roster):
         raise ValueError("Choose different colors for the players.")
@@ -59,15 +59,13 @@ def generate_world(
     for index in starts:
         tiles[index] = replace(tiles[index], structure=CAPITAL_CITY)
     capitals = rng.sample(CITY_NAMES, len(roster))
-    for index in land:
-        if tiles[index].structure is None:
-            tiles[index] = replace(tiles[index], resources=generate_land_resources(rng))
+    resources = {
+        index: generate_land_resources(rng) for index in land if index not in starts
+    }
     players = []
-    existing = set()
     for seat, (setup, index, capital) in enumerate(
         zip(roster, starts, capitals), start=1
     ):
-        player_id = f"player-{seat}" if setup.controller in existing else ""
         players.append(
             Player(
                 setup.name,
@@ -75,14 +73,22 @@ def generate_world(
                 PLAYER_COLORS[setup.color],
                 tiles[index],
                 capital,
-                player_id=player_id,
+                player_id=f"player-{seat}",
             )
         )
-        existing.add(setup.controller)
     active_seat = next(
         index for index, player in enumerate(players) if player.controller == "human"
     )
     world = WorldState(
         tiles, tuple(players), active_seat=active_seat, first_seat=first_seat
     )
-    return world if first_seat is None else world.play_until_human(world.turn_order())
+    world = replace(
+        world,
+        provinces=tuple(
+            replace(province, resources=resources[index])
+            if index in resources
+            else province
+            for index, province in enumerate(world.provinces)
+        ),
+    )
+    return world.play_until_human(world.turn_order())

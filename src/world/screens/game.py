@@ -72,8 +72,7 @@ def show_game(
         nonlocal tile_items
         tile_items = draw_map(
             canvas,
-            world.tiles,
-            world.players,
+            world,
             selected_tile,
             viewport,
             world.units,
@@ -112,6 +111,8 @@ def show_game(
                     else bool(landing_tiles),
                     bool(attack_tiles),
                     combat_feedback,
+                    world.can_issue_orders
+                    and unit.controller == world.active_player.player_id,
                 )
                 unit_panel.pack(fill="both", expand=True)
                 return
@@ -181,7 +182,10 @@ def show_game(
                 unit_selected = (
                     "map-unit" in canvas.gettags(items[-1])
                     and unit is not None
-                    and unit.controller == world.active_player.key
+                    and (
+                        not world.can_issue_orders
+                        or unit.controller == world.active_player.player_id
+                    )
                 )
             selected_tile = target
             refresh_selection()
@@ -215,7 +219,14 @@ def show_game(
 
     def rename_capital() -> None:
         nonlocal world
-        player = world.active_player
+        if (
+            not world.can_issue_orders
+            or world.owner(selected_tile) is not world.active_player
+        ):
+            return
+        player = world.capital_player(selected_tile)
+        if player is None or not world.can_manage(selected_tile):
+            return
         name = simpledialog.askstring(
             "Rename capital",
             "City name",
@@ -338,33 +349,75 @@ def show_game(
             refresh_selection()
             redraw()
 
+    def result_text() -> str:
+        if world.result.winner_id is None:
+            return "Draw"
+        winner = next(
+            player
+            for player in world.players
+            if player.player_id == world.result.winner_id
+        )
+        return f"{winner.name} wins"
+
+    def show_result() -> None:
+        standings = "\n".join(
+            f"{player.name} · " + ("Eliminated" if player.eliminated else "Victorious")
+            for player in world.players
+        )
+        messagebox.showinfo(
+            "Game results",
+            f"{result_text()} · Round {world.result.round_number}\n\n{standings}",
+            parent=screen,
+        )
+
+    def refresh_turn() -> None:
+        round_label.configure(text=f"Round {world.round_number}")
+        if world.result:
+            active_label.configure(text=result_text(), fg=INK)
+            next_button.configure(text="Results", command=show_result)
+        elif not world.human_seats:
+            active_label.configure(text="Spectating", fg=INK)
+            next_button.configure(text="Next round")
+        else:
+            active_label.configure(
+                text=world.active_player.name, fg=world.active_player.color
+            )
+            next_button.configure(
+                text="Next turn" if len(world.human_seats) > 1 else "Next round"
+            )
+        if local_multiplayer or world.result or not world.human_seats:
+            active_label.pack(side="left", padx=(16, 8))
+
     def next_turn() -> None:
         nonlocal \
             world, \
             combat_feedback, \
-            selected_tile, \
-            unit_selected, \
-            unit_destination_order
+            pending_deploy, \
+            unit_destination_order, \
+            unit_selected
         combat_feedback = ""
-        index = world.tiles.index(selected_tile) if selected_tile is not None else None
+        previous_player = world.active_player
         world = world.next_turn()
-        if index is not None:
-            selected_tile = world.tiles[index]
-            unit = world.unit_at(selected_tile)
-            if unit_selected and (
-                unit is None or unit.controller != world.active_player.key
-            ):
-                unit_selected = False
-                unit_destination_order = None
-        round_label.configure(text=f"Round {world.round_number}")
-        if local_multiplayer:
-            active_label.configure(
-                text=world.active_player.name, fg=world.active_player.color
-            )
+        if (
+            world.result
+            or not world.human_seats
+            or world.active_player.player_id != previous_player.player_id
+        ):
             close_panel()
-            return
-        refresh_selection()
-        redraw()
+        else:
+            pending_deploy = None
+            unit_destination_order = None
+            if unit_selected:
+                unit = world.unit_at(selected_tile)
+                unit_selected = (
+                    unit is not None
+                    and unit.controller == world.active_player.player_id
+                )
+            refresh_selection()
+            redraw()
+        refresh_turn()
+        if world.result:
+            show_result()
 
     def save_game() -> None:
         filename = filedialog.asksaveasfilename(
@@ -381,12 +434,11 @@ def show_game(
             except OSError as error:
                 messagebox.showerror("Could not save game", str(error), parent=screen)
 
-    action_button(
-        header,
-        text="Next turn" if local_multiplayer else "Next round",
-        command=next_turn,
-        primary=True,
-    ).pack(side="right")
+    next_button = action_button(
+        header, text="Next round", command=next_turn, primary=True
+    )
+    next_button.pack(side="right")
+    refresh_turn()
     round_label.pack(side="right", padx=(0, 8))
     action_button(footer, text="Exit", command=on_exit).pack(side="right")
     action_button(footer, text="Save game", command=save_game).pack(

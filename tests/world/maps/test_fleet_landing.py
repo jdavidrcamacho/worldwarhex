@@ -14,8 +14,15 @@ class FleetLandingTests(unittest.TestCase):
             for row, terrain in ((0, "Sea"), (1, "Land"), (-1, "Sea"), (2, "Land"))
         ]
         players = (
-            Player("Player", "human", "#d64545", Tile(-3, 0, "Land"), "Home"),
-            Player("Computer", "computer", "#348ce0", Tile(3, 0, "Land"), "Enemy"),
+            Player("Player", "human", "#d64545", Tile(-3, 0, "Land"), "Home", "human"),
+            Player(
+                "Computer",
+                "computer",
+                "#348ce0",
+                Tile(3, 0, "Land"),
+                "Enemy",
+                "computer",
+            ),
         )
         self.fleet = MapUnit(
             "transport", 0, name="Expedition", health=80, attack=5, defence=20

@@ -1,0 +1,73 @@
+"""Local turns, bounded computer turns, and round resolution."""
+
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+from ..ai.controller import play_computer_turn
+from .territory import resolve_conquests
+from .victory import resolve_eliminations
+
+if TYPE_CHECKING:
+    from ..maps.model import WorldState
+
+
+def turn_order(world: "WorldState") -> tuple[int, ...]:
+    first = world.first_seat
+    seats = (*range(first, len(world.players)), *range(first))
+    return tuple(seat for seat in seats if not world.players[seat].eliminated)
+
+
+def next_turn(world: "WorldState") -> "WorldState":
+    if world.result:
+        return world
+    order = turn_order(world)
+    if not world.human_seats:
+        return next_round(play_computers(world, order))
+    remaining = order[order.index(world.active_seat) + 1 :]
+    return play_until_human(world, remaining)
+
+
+def play_computers(world: "WorldState", seats: tuple[int, ...]) -> "WorldState":
+    for seat in seats:
+        world = play_computer_turn(world, world.players[seat].player_id)
+    return world
+
+
+def play_until_human(world: "WorldState", seats: tuple[int, ...]) -> "WorldState":
+    for seat in seats:
+        if world.players[seat].controller == "human":
+            return replace(world, active_seat=seat)
+        world = play_computer_turn(world, world.players[seat].player_id)
+    world = next_round(world)
+    if world.result or not world.human_seats:
+        return world
+    order = turn_order(world)
+    first_human = next(seat for seat in order if seat in world.human_seats)
+    world = play_computers(world, order[: order.index(first_human)])
+    return replace(world, active_seat=first_human)
+
+
+def next_round(world: "WorldState") -> "WorldState":
+    if world.result:
+        return world
+    world, defeated = resolve_conquests(world)
+    if defeated:
+        world = resolve_eliminations(world, defeated)
+    if world.result:
+        return world
+    return replace(
+        world,
+        round_number=world.round_number + 1,
+        active_seat=next(iter(world.human_seats), world.active_seat),
+        provinces=tuple(
+            replace(
+                province,
+                production=province.production.advance(),
+                increases=frozenset(),
+            )
+            if province is not None
+            else None
+            for province in world.provinces
+        ),
+        units=tuple(unit.recover(world.round_number) for unit in world.units),
+    )

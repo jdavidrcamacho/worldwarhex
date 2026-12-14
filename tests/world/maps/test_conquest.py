@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from math import sqrt
 
 from world.capitals.resources import CapitalResources
@@ -14,18 +15,25 @@ class ConquestTests(unittest.TestCase):
             0,
             sqrt(3),
             "Land",
-            resources=CapitalResources(manpower=999, food=999, energy=999, factories=9),
         )
         self.frontier = Tile(0, 2 * sqrt(3), "Land")
         self.enemy = Tile(0, 3 * sqrt(3), "Land")
         players = (
-            Player("Player", "human", "#d64545", self.home, "Home"),
-            Player("Computer", "computer", "#348ce0", self.enemy, "Enemy"),
+            Player("Player", "human", "#d64545", self.home, "Home", "human"),
+            Player("Computer", "computer", "#348ce0", self.enemy, "Enemy", "computer"),
         )
         self.world = WorldState(
             [self.home, self.target, self.frontier, self.enemy],
             players,
             units=(MapUnit("infantry", 1),),
+        )
+
+        self.world = self.world.with_province(
+            self.target,
+            replace(
+                self.world.province_at(self.target),
+                resources=CapitalResources(999, 999, 999, 9),
+            ),
         )
 
     def test_conquest_resolves_next_round_and_opens_local_production(self):
@@ -35,7 +43,7 @@ class ConquestTests(unittest.TestCase):
         self.assertFalse(queued.units[0].can_use_action("attack", queued.round_number))
         captured = queued.next_round()
         self.assertIs(captured.owner(self.target), captured.players[0])
-        self.assertEqual(captured.players[0].unit_limit, 4)
+        self.assertEqual(captured.unit_limit(captured.players[0]), 4)
         self.assertFalse(captured.can_conquer(self.target))
 
         self.assertFalse(captured.can_produce(self.target, "infantry"))

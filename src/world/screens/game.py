@@ -5,15 +5,16 @@ from dataclasses import replace
 from pathlib import Path
 from random import random
 from tkinter import filedialog, messagebox, simpledialog
-from typing import Callable
+from typing import Callable, Optional
 
 from .. import GAME_NAME
 from ..capitals.names import validate_city_name
 from ..maps.canvas import draw_map
+from ..maps.combat_overlay import CombatFlash
 from ..maps.hexes import Tile
 from ..maps.model import WorldState
-from ..maps.production import UNIT_LABELS
-from ..maps.units import validate_unit_name
+from ..maps.unit_types import UNIT_TYPES
+from ..maps.units import MapUnit, validate_unit_name
 from ..maps.viewport import MapViewport
 from ..save_file import save_world
 from .map_navigation import bind_map_navigation
@@ -68,10 +69,18 @@ def show_game(
     destinations = frozenset()
     tile_items = {}
     viewport = MapViewport(world.tiles)
+    player_numbers = {
+        player.player_id: number for number, player in enumerate(world.players, 1)
+    }
+    combat_flash = CombatFlash(canvas, viewport)
 
     def redraw(_event=None) -> None:
         """Render the current map and rebuild the canvas hit-test lookup."""
         nonlocal tile_items
+        targeting = "deploy" if pending_deploy else unit_destination_order or "move"
+        unit = world.unit_at(selected_tile) if targeting == "attack" else None
+        if unit is not None and unit.spec.fire_range:
+            targeting = "fire"
         tile_items = draw_map(
             canvas,
             world,
@@ -81,8 +90,9 @@ def show_game(
             destinations,
             unit_selected=unit_selected,
             pending_conquests=world.pending_conquests,
-            attack_targeting=unit_destination_order == "attack",
+            targeting=targeting,
         )
+        combat_flash.draw()
 
     def refresh_selection() -> None:
         """Refresh the selected panel and highlight legal destinations for pending orders."""
@@ -92,6 +102,7 @@ def show_game(
         if unit_selected:
             unit = world.unit_at(selected_tile)
             if unit is not None:
+                number = player_numbers[unit.controller]
                 available_moves = world.movement_tiles(selected_tile)
                 landing_tiles = world.landing_tiles(selected_tile)
                 attack_tiles = world.attack_tiles(selected_tile)
@@ -106,6 +117,8 @@ def show_game(
                 province.pack_forget()
                 refresh_unit(
                     unit,
+                    world.players[number - 1],
+                    number,
                     bool(available_moves),
                     unit_destination_order is not None,
                     world.round_number,
@@ -125,7 +138,7 @@ def show_game(
             destinations = frozenset(
                 world.deployment_tiles(selected_tile, pending_deploy)
             )
-            message = f"Deploy {UNIT_LABELS[pending_deploy]}\nChoose a highlighted hex · Esc cancels"
+            message = f"Deploy {UNIT_TYPES[pending_deploy].name}\nChoose a highlighted hex · Esc cancels"
         else:
             destinations = frozenset()
             message = combat_feedback
@@ -141,6 +154,7 @@ def show_game(
         )
         if exchange is None:
             return selected_tile
+        combat_flash.show(selected_tile, target, exchange)
         outcome = "Exchange won" if exchange.attacker_won else "Exchange lost"
         combat_feedback = f"{outcome} · Dealt {exchange.defender_damage}, took {exchange.attacker_damage}"
         if exchange.defender_damage == defender.health:
@@ -161,7 +175,11 @@ def show_game(
             unit_destination_order, \
             combat_feedback
         canvas.focus_set()
-        items = canvas.find_overlapping(event.x, event.y, event.x, event.y)
+        items = [
+            item
+            for item in canvas.find_overlapping(event.x, event.y, event.x, event.y)
+            if item in tile_items
+        ]
         if items:
             combat_feedback = ""
             target = tile_items[items[-1]]
@@ -183,14 +201,9 @@ def show_game(
                     world = world.move(selected_tile, destination)
                 unit_destination_order = None
             else:
-                unit = world.unit_at(target)
                 unit_selected = (
                     "map-unit" in canvas.gettags(items[-1])
-                    and unit is not None
-                    and (
-                        not world.can_issue_orders
-                        or unit.controller == world.active_player.player_id
-                    )
+                    and world.unit_at(target) is not None
                 )
             selected_tile = target
             refresh_selection()
@@ -288,10 +301,19 @@ def show_game(
             refresh_selection()
             redraw()
 
+    def editable_unit() -> Optional[MapUnit]:
+        """Return the selected unit only when the active player can give it orders."""
+        if not world.can_issue_orders or selected_tile is None:
+            return None
+        unit = world.unit_at(selected_tile)
+        if unit is None or unit.controller != world.active_player.player_id:
+            return None
+        return unit
+
     def rename_unit() -> None:
         """Prompt for a unit name and spend its rename action if the name is valid."""
         nonlocal world
-        unit = world.unit_at(selected_tile)
+        unit = editable_unit()
         if unit is None or not unit.can_use_action("rename", world.round_number):
             return
         name = simpledialog.askstring(
@@ -312,6 +334,8 @@ def show_game(
     def start_move() -> None:
         """Enter movement targeting and highlight the selected unit's destinations."""
         nonlocal unit_destination_order
+        if editable_unit() is None:
+            return
         unit_destination_order = "move"
         canvas.focus_set()
         refresh_selection()
@@ -320,7 +344,7 @@ def show_game(
     def delete_unit() -> None:
         """Confirm removal of an eligible unit and refresh the map and panel."""
         nonlocal world, unit_selected
-        unit = world.unit_at(selected_tile)
+        unit = editable_unit()
         if (
             unit is None
             or not unit.can_move(world.round_number)
@@ -342,7 +366,9 @@ def show_game(
     def queue_recovery(stat: str) -> None:
         """Schedule recovery of the selected unit's named statistic."""
         nonlocal world
-        unit = world.unit_at(selected_tile)
+        unit = editable_unit()
+        if unit is None:
+            return
         world = world.update_unit(unit.queue_recovery(stat))
         refresh_selection()
 
@@ -351,7 +377,7 @@ def show_game(
         nonlocal world, unit_destination_order, combat_feedback
         if unit_destination_order:
             return
-        unit = world.unit_at(selected_tile)
+        unit = editable_unit()
         if unit is not None:
             if action == "conquer":
                 world = world.conquer(selected_tile)
@@ -410,18 +436,15 @@ def show_game(
             unit_selected
         combat_feedback = ""
         previous_player = world.active_player
-        world = world.next_turn()
+        combat_flash.clear()
+        world = world.next_turn(on_combat=combat_flash.show)
         if world.result or world.active_player.player_id != previous_player.player_id:
             close_panel()
         else:
             pending_deploy = None
             unit_destination_order = None
             if unit_selected:
-                unit = world.unit_at(selected_tile)
-                unit_selected = unit is not None and (
-                    not world.can_issue_orders
-                    or unit.controller == world.active_player.player_id
-                )
+                unit_selected = world.unit_at(selected_tile) is not None
             refresh_selection()
             redraw()
         refresh_turn()
@@ -444,6 +467,17 @@ def show_game(
             except OSError as error:
                 messagebox.showerror("Could not save game", str(error), parent=screen)
 
+    def show_players() -> None:
+        """Show which player name corresponds to each numbered map badge."""
+        messagebox.showinfo(
+            "Players",
+            "\n".join(
+                f"{number} · {player.name}"
+                for number, player in enumerate(world.players, 1)
+            ),
+            parent=screen,
+        )
+
     next_button = action_button(
         header, text="Next round", command=next_turn, primary=True
     )
@@ -452,6 +486,9 @@ def show_game(
     round_label.pack(side="right", padx=(0, 8))
     action_button(footer, text="Exit", command=on_exit).pack(side="right")
     action_button(footer, text="Save game", command=save_game).pack(
+        side="right", padx=(0, 8)
+    )
+    action_button(footer, text="Players", width=7, command=show_players).pack(
         side="right", padx=(0, 8)
     )
     action_button(panel, text="Close", command=close_panel).pack(

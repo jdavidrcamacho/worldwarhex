@@ -9,6 +9,8 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class PlayerStatistics:
+    """Count completed units, combat kills, unit losses, and production capacity used."""
+
     units_built: int = 0
     units_destroyed: int = 0
     units_lost: int = 0

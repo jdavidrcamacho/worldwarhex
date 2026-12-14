@@ -19,14 +19,23 @@ class UnitType:
 
     can_conquer: bool = False
     can_entrench: bool = False
-    can_embark: bool = False
     can_deploy: bool = False
     fire_range: int = 0
 
 
 UNIT_TYPES = {
     "infantry": UnitType(
-        "Infantry Division", "Land", "X", 1000, 10, 100, 50, 100, 1, True, True, True
+        "Infantry Division",
+        "Land",
+        "X",
+        1000,
+        10,
+        100,
+        50,
+        100,
+        1,
+        can_conquer=True,
+        can_entrench=True,
     ),
     "artillery": UnitType(
         "Artillery Division",
@@ -38,13 +47,22 @@ UNIT_TYPES = {
         90,
         20,
         1,
-        True,
-        True,
-        True,
+        can_conquer=True,
+        can_entrench=True,
         fire_range=2,
     ),
     "tank": UnitType(
-        "Tank Division", "Land", "⬭", 500, 40, 120, 100, 60, 2, True, True, True
+        "Tank Division",
+        "Land",
+        "⬭",
+        500,
+        40,
+        120,
+        100,
+        60,
+        2,
+        can_conquer=True,
+        can_entrench=True,
     ),
     "transport": UnitType(
         "Transport", "Sea", "T", 500, 20, 100, 10, 30, 3, can_deploy=True

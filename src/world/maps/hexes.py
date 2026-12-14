@@ -42,13 +42,6 @@ def are_adjacent(first: Tile, second: Tile) -> bool:
     return isclose((first.x - second.x) ** 2 + (first.y - second.y) ** 2, 3.0)
 
 
-def has_sea_neighbor(tile: Tile, tiles: list[Tile]) -> bool:
-    """Return whether a land hex shares an edge with a sea hex."""
-    return tile.terrain == "Land" and any(
-        other.terrain == "Sea" and are_adjacent(tile, other) for other in tiles
-    )
-
-
 def hex_centers(columns: int, rows: int) -> list[tuple[float, float]]:
     """Return the centers of the staggered hex grid in column order."""
     return [

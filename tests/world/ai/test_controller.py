@@ -108,9 +108,20 @@ class ComputerTurnTests(unittest.TestCase):
             world = world.with_province(
                 tile, replace(world.province_at(tile), owner_id=player.player_id)
             )
-        fought = play_computer_turn(world, "computer", roll=lambda: 0.0)
+        shots = []
+        fought = play_computer_turn(
+            world,
+            "computer",
+            roll=lambda: 0.0,
+            on_combat=lambda *shot: shots.append(shot),
+        )
         self.assertEqual(fought.unit_at(target).health, 10)
         self.assertIn("attack", fought.unit_at(source).used_actions)
+        self.assertEqual(len(shots), 1)
+        origin, impact, exchange = shots[0]
+        self.assertEqual(
+            (origin, impact, exchange.defender_damage), (source, target, 35)
+        )
         fragile = world.update_unit(replace(attacker, health=10))
         rested = play_computer_turn(
             fragile, "computer", roll=lambda: self.fail("Fragile unit attacked")

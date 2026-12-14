@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Optional
 from ..maps.hexes import Tile
 from ..maps.statistics import record_statistics
 from ..maps.unit_types import UNIT_TYPES
-from ..maps.units import UNIT_TERRAIN, MapUnit
+from ..maps.units import MapUnit
 
 if TYPE_CHECKING:
     from ..maps.model import Player, WorldState
@@ -72,7 +72,7 @@ def deployment_tiles(world: "WorldState", tile: Tile, kind: str) -> set[int]:
     return world.graph.reachable(
         world.graph.index(tile),
         1,
-        UNIT_TERRAIN[kind],
+        UNIT_TYPES[kind].terrain,
         {unit.tile_index for unit in world.units},
     )
 

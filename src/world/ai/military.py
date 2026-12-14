@@ -1,8 +1,8 @@
 """Local expansion, recovery and combat decisions for computer units."""
 
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Optional
 
-from ..maps.combat import attacker_win_chance
+from ..maps.combat import CombatObserver, attacker_win_chance
 from .territory import approach, targets
 
 if TYPE_CHECKING:
@@ -12,7 +12,10 @@ MIN_ATTACK_CHANCE = 0.60
 
 
 def manage_military(
-    world: "WorldState", player_key: str, roll: Callable[[], float]
+    world: "WorldState",
+    player_key: str,
+    roll: Callable[[], float],
+    on_combat: Optional[CombatObserver] = None,
 ) -> "WorldState":
     """Queue recovery and choose tactical orders for the player's units this turn."""
     positions = [
@@ -44,7 +47,9 @@ def manage_military(
                     attacks.append((bool(indirect), chance, -defender.health, -target))
         if attacks:
             _, _, _, target = max(attacks)
-            world, _ = world.attack(tile, -target, roll())
+            world, exchange = world.attack(tile, -target, roll())
+            if on_combat is not None and exchange is not None:
+                on_combat(tile, world.tiles[-target], exchange)
             continue
 
         objectives = targets(world, player_key)

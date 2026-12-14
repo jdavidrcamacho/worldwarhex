@@ -4,7 +4,6 @@ from dataclasses import dataclass, replace
 
 from .unit_types import UNIT_TYPES
 
-UNIT_LABELS = {kind: spec.name for kind, spec in UNIT_TYPES.items()}
 UNITS_PER_CONTROLLED_TILE = 2
 MAX_UNITS_PER_PLAYER = 20
 

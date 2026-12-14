@@ -52,6 +52,8 @@ class RoundIncreaseTests(unittest.TestCase):
         self.assertIs(after_food.increase_resource("food"), after_food)
 
         updated = after_food.increase_resource("energy")
+        self.assertEqual(updated.resources_at(world.active_player.start).energy, 1010)
+        self.assertEqual(updated.remaining_increases(world.active_player.player_id), 8)
         self.assertEqual(
             updated.increases_at(world.active_player.start), {"food", "energy"}
         )

@@ -15,7 +15,10 @@ SAVE_VERSION = 6
 
 
 def decode_world(data: dict) -> WorldState:
-    """Restore world state from decoded JSON and validate its relationships."""
+    """Restore a playable world and validate tile, player, and unit references.
+
+    Current-format saves without statistics start tracking at the loaded round.
+    """
     try:
         version = data["version"]
         if type(version) is not int or version != SAVE_VERSION:

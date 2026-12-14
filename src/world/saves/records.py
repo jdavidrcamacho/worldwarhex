@@ -6,7 +6,6 @@ from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import (
     ROUND_ACTIONS,
     STAT_ACTIONS,
-    UNIT_TERRAIN,
     MapUnit,
     validate_unit_name,
 )
@@ -89,7 +88,7 @@ def load_units(
             or type(unit.tile_index) is not int
             or not 0 <= unit.tile_index < len(tiles)
             or unit.tile_index in occupied
-            or tiles[unit.tile_index].terrain != UNIT_TERRAIN[unit.kind]
+            or tiles[unit.tile_index].terrain != spec.terrain
             or type(unit.last_moved_round) is not int
             or not 0 <= unit.last_moved_round <= round_number
             or type(unit.deployed_round) is not int

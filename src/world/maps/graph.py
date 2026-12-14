@@ -11,6 +11,7 @@ class TileGraph:
     """Keep immutable map geometry separate from changing units and ownership."""
 
     def __init__(self, tiles: list[Tile]) -> None:
+        """Index the map tiles and precompute their neighbors using spatial buckets."""
         self.tiles = tiles
         self.indices = {}
         buckets = defaultdict(list)

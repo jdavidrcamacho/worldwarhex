@@ -1,7 +1,9 @@
 """Resolve one weighted exchange between two opposing map units."""
 
 from dataclasses import dataclass
+from typing import Callable
 
+from .hexes import Tile
 from .units import MapUnit
 
 
@@ -12,6 +14,9 @@ class CombatExchange:
     attacker_won: bool
     attacker_damage: int
     defender_damage: int
+
+
+CombatObserver = Callable[[Tile, Tile, CombatExchange], None]
 
 
 def attacker_win_chance(attacker: MapUnit, defender: MapUnit) -> float:

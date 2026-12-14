@@ -2,7 +2,7 @@ import unittest
 from random import Random
 from unittest.mock import Mock
 
-from world.maps.canvas import LAND, SEA, draw_map
+from world.maps.canvas import LAND, LAND_SHADES, SEA, SHALLOWS, blend, draw_map
 from world.maps.generation import generate_world
 from world.maps.player_setup import PLAYER_COLORS, PlayerSetup
 
@@ -15,7 +15,7 @@ class PlayerSetupTests(unittest.TestCase):
         self.assertNotIn(LAND, PLAYER_COLORS.values())
         self.assertNotIn(SEA, PLAYER_COLORS.values())
 
-    def test_capital_fills_use_selected_colors(self):
+    def test_controlled_terrain_is_tinted_with_player_colors(self):
         world = generate_world(
             Random(42), PlayerSetup("Ada", "Violet"), PlayerSetup("Turing", "Orange")
         )
@@ -24,18 +24,24 @@ class PlayerSetupTests(unittest.TestCase):
         canvas = Mock()
         canvas.winfo_width.return_value = 1000
         canvas.winfo_height.return_value = 600
+        canvas.bbox.return_value = (10, 10, 80, 24)
         canvas.create_polygon.side_effect = range(2 * len(world.tiles))
+        canvas.create_line.side_effect = range(
+            2 * len(world.tiles), 8 * len(world.tiles)
+        )
         items = draw_map(canvas, world, None)
 
         for item, call in enumerate(canvas.create_polygon.call_args_list):
+            if call.kwargs.get("tags") != ("terrain",):
+                continue
             tile = items[item]
             fill = call.kwargs["fill"]
-            if fill:
-                owner = next((p for p in world.players if p.start is tile), None)
-                expected = (
-                    owner.color if owner else LAND if tile.terrain == "Land" else SEA
-                )
-                self.assertEqual(fill, expected)
+            owner = next((p for p in world.players if p.start is tile), None)
+            if owner:
+                palette = {blend(shade, owner.color, 0.38) for shade in LAND_SHADES}
+            else:
+                palette = LAND_SHADES if tile.terrain == "Land" else (SEA, SHALLOWS)
+            self.assertIn(fill, palette)
 
     def test_both_players_cannot_select_the_same_color(self):
         with self.assertRaisesRegex(ValueError, "different colors"):

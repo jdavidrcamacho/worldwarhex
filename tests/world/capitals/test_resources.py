@@ -23,7 +23,7 @@ class CapitalResourceTests(unittest.TestCase):
         self.assertFalse(updated.can_increase("manpower"))
 
     def test_next_factory_requires_another_hundred_energy(self):
-        resources = CapitalResources(energy=1099)
+        resources = CapitalResources(energy=1090)
         self.assertEqual(resources.increase("factories"), resources)
 
         updated = resources.increase("energy").increase("factories")

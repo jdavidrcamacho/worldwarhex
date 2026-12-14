@@ -15,13 +15,23 @@ def build_unit_controls(
 ) -> Callable[[WorldState, Tile], None]:
     """Create the production selector and return a callback to refresh it for a province."""
     background = panel.cget("bg")
-    controls = tk.Frame(panel, bg=background)
+    controls = tk.Frame(
+        panel,
+        bg=background,
+        highlightbackground="#cee0df",
+        highlightthickness=1,
+        padx=7,
+    )
+    heading = tk.Label(
+        controls, bg=background, fg=INK, anchor="w", font=("TkDefaultFont", 10, "bold")
+    )
+    heading.pack(fill="x")
     label = tk.Label(controls, bg=background, fg=INK, justify="left", anchor="w")
     label.pack(fill="x")
     selector = ttk.Combobox(controls, state="readonly")
-    selector.pack(fill="x", pady=6)
+    selector.pack(fill="x", pady=4)
     buttons = tk.Frame(controls, bg=background)
-    buttons.pack(fill="x")
+    buttons.pack(fill="x", pady=(0, 2))
     kinds = {
         f"[{spec.terrain.lower()}] {spec.name}": kind
         for kind, spec in UNIT_TYPES.items()
@@ -44,9 +54,11 @@ def build_unit_controls(
         kind = kinds[selector.get()]
         spec = UNIT_TYPES[kind]
         queue = world.production_at(tile)
+        heading.configure(
+            text=f"Production · {world.player_unit_count}/{world.unit_limit(world.active_player)} units"
+        )
         label.configure(
             text=(
-                f"Units: {world.player_unit_count}/{world.unit_limit(world.active_player)}\n"
                 f"{spec.manpower_cost:,} manpower · {spec.factory_cost} factories\n"
                 f"{queue.pending.count(kind)} queued · {queue.ready.count(kind)} ready"
             )
@@ -73,7 +85,7 @@ def build_unit_controls(
         if selector.get() not in choices:
             selector.set(choices[0])
         update()
-        controls.pack(side="top", fill="x", padx=12, pady=(16, 0))
+        controls.pack(side="top", fill="x", padx=12, pady=(7, 0))
 
     selector.bind("<<ComboboxSelected>>", update)
     return refresh

@@ -3,12 +3,8 @@
 from dataclasses import dataclass, replace
 from typing import Optional
 
-from .graph import TileGraph
-from .hexes import Tile
 from .unit_types import UNIT_TYPES, UnitType
 
-UNIT_TERRAIN = {kind: spec.terrain for kind, spec in UNIT_TYPES.items()}
-MOVE_RANGE = {kind: spec.move_range for kind, spec in UNIT_TYPES.items()}
 STAT_ACTIONS = {"health": "Repair", "attack": "Resupply", "defence": "Entrench"}
 ROUND_ACTIONS = ("rename", "attack", "deploy", "conquer")
 TACTICAL_ACTIONS = ("attack", "deploy", "conquer")
@@ -117,11 +113,3 @@ class MapUnit:
         if self.spec.terrain == "Sea" and self.last_moved_round != round_number:
             updated["defence"] = min(self.spec.max_defence, self.defence + 10)
         return replace(self, recovery=(), used_actions=(), **updated)
-
-
-def reachable_tiles(
-    tiles: list[Tile], start: Tile, terrain: str, distance: int, occupied: set[int]
-) -> set[int]:
-    """Find destinations connected by an unoccupied path of the given terrain."""
-    graph = TileGraph(tiles if start in tiles else [*tiles, start])
-    return graph.reachable(graph.index(start), distance, terrain, occupied)

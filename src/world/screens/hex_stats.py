@@ -6,7 +6,7 @@ from typing import Callable, Optional
 from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
 from ..rules.economy import ROUND_INCREASE_LIMIT
 from .icons import make_icon
-from .theme import INK, action_button
+from .theme import INK, MUTED, action_button
 
 
 def build_hex_stats(
@@ -17,12 +17,25 @@ def build_hex_stats(
 ]:
     """Build the stat rows and return their selection refresh callback."""
     background = panel.cget("bg")
-    stats = tk.Frame(panel, bg=background)
+    stats = tk.Frame(
+        panel,
+        bg=background,
+        highlightbackground="#cee0df",
+        highlightthickness=1,
+        padx=7,
+    )
     stats.grid_columnconfigure(1, weight=1)
     values, buttons = {}, {}
 
-    for row, resource in enumerate(RESOURCE_FIELDS):
-        gap = (8, 2) if resource == "energy" else (0, 2)
+    tk.Label(
+        stats,
+        text="Resources",
+        bg=background,
+        fg=INK,
+        font=("TkDefaultFont", 10, "bold"),
+    ).grid(row=0, column=0, sticky="w", pady=(1, 2))
+    for row, resource in enumerate(RESOURCE_FIELDS, start=1):
+        gap = (0, 1)
         icon = make_icon(stats, resource)
         name = tk.Label(
             stats,
@@ -59,9 +72,9 @@ def build_hex_stats(
         compact=True,
         command=lambda: on_increase(("food", "energy", "manpower", "factories")),
     )
-    increase_all.grid(row=len(RESOURCE_FIELDS), column=2, sticky="ew", pady=(4, 0))
-    budget = tk.Label(stats, bg=background, fg=INK, anchor="w")
-    budget.grid(row=len(RESOURCE_FIELDS), column=0, columnspan=2, sticky="w")
+    increase_all.grid(row=len(RESOURCE_FIELDS) + 1, column=2, sticky="ew", pady=(2, 2))
+    budget = tk.Label(stats, bg=background, fg=MUTED, anchor="e")
+    budget.grid(row=0, column=1, columnspan=2, sticky="e")
 
     def refresh(
         resources: Optional[CapitalResources],
@@ -104,6 +117,6 @@ def build_hex_stats(
         else:
             budget.grid_remove()
             increase_all.grid_remove()
-        stats.pack(side="top", fill="x", padx=12, pady=(12, 0))
+        stats.pack(side="top", fill="x", padx=12, pady=(7, 0))
 
     return refresh

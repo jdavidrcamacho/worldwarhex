@@ -1,6 +1,7 @@
 """Right-side details and controls for a selected province."""
 
 import tkinter as tk
+from tkinter import font
 from typing import Callable
 
 from ..maps.hexes import Tile
@@ -20,7 +21,7 @@ def build_province_panel(
     """Build the province panel and return its selection refresh callback."""
     province = tk.Frame(parent, bg=PANEL)
     title_row = tk.Frame(province, bg=PANEL)
-    title_row.pack(side="top", fill="x", padx=12, pady=(16, 0))
+    title_row.pack(side="top", fill="x", padx=12, pady=(10, 0))
     title_text = tk.Frame(title_row, bg=PANEL)
     title_text.pack(side="left", fill="x", expand=True, anchor="n")
     title = tk.Label(title_text, bg=PANEL, fg=INK, font=("TkDefaultFont", 11, "bold"))
@@ -30,14 +31,56 @@ def build_province_panel(
     rename = action_button(title_row, text="Rename", command=on_rename, width=9)
     refresh_stats = build_hex_stats(province, on_increase)
     refresh_units = build_unit_controls(province, on_produce, on_deploy)
+    captions = {title: "", owner_label: ""}
+    fonts = {label: font.Font(font=label.cget("font")) for label in captions}
+    tooltip = None
 
-    def wrap_title(event: tk.Event) -> None:
-        """Rewrap the title and owner labels after the panel changes width."""
-        width = max(1, event.width - 4)
-        title.configure(wraplength=width)
-        owner_label.configure(wraplength=width)
+    def fit_title(_event=None) -> None:
+        """Keep names on one line so they cannot push orders out of the panel."""
+        width = max(1, title_text.winfo_width() - 6)
+        for label, caption in captions.items():
+            face = fonts[label]
+            shortened = caption
+            while shortened and face.measure(shortened) > width:
+                shortened = shortened[:-2].rstrip() + "…" if len(shortened) > 1 else ""
+            label.configure(text=shortened)
 
-    title_text.bind("<Configure>", wrap_title)
+    def hide_full_name(_event=None) -> None:
+        """Dismiss the name tooltip when the pointer leaves or the province changes."""
+        nonlocal tooltip
+        if tooltip is not None:
+            tooltip.destroy()
+            tooltip = None
+
+    def show_full_name(event: tk.Event) -> None:
+        """Show the full caption when the panel has shortened the hovered label."""
+        nonlocal tooltip
+        label = event.widget
+        caption = captions[label]
+        if caption == label.cget("text"):
+            return
+        hide_full_name()
+        tooltip = tk.Toplevel(province)
+        tooltip.overrideredirect(True)
+        tooltip.geometry(
+            f"+{label.winfo_rootx()}+{label.winfo_rooty() + label.winfo_height()}"
+        )
+        tk.Label(
+            tooltip,
+            text=caption,
+            fg=PANEL,
+            bg=INK,
+            padx=6,
+            pady=3,
+            justify="left",
+            wraplength=250,
+        ).pack()
+
+    title_text.bind("<Configure>", fit_title)
+    for label in captions:
+        label.bind("<Enter>", show_full_name)
+        label.bind("<Leave>", hide_full_name)
+        label.bind("<Unmap>", hide_full_name)
 
     def refresh(world: WorldState, tile: Tile, message: str) -> None:
         """Show the province's current control, resources, and available actions."""
@@ -48,9 +91,10 @@ def build_province_panel(
             and owner is world.active_player
             and world.can_manage(tile)
         )
-        title.configure(text=capital.capital_name if capital else tile.terrain)
+        hide_full_name()
+        captions[title] = capital.capital_name if capital else tile.terrain
+        captions[owner_label] = f"({owner.name})" if owner else ""
         if owner:
-            owner_label.configure(text=f"({owner.name})")
             owner_label.pack(fill="x")
         else:
             owner_label.pack_forget()
@@ -58,6 +102,7 @@ def build_province_panel(
             rename.pack(side="right", before=title_text, padx=(12, 0), anchor="n")
         else:
             rename.pack_forget()
+        fit_title()
 
         resources = world.resources_at(tile)
         available = (

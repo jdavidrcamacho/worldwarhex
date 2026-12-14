@@ -3,6 +3,8 @@
 import tkinter as tk
 from typing import Callable
 
+from ..maps.model import Player
+from ..maps.unit_markers import marker_ink
 from ..maps.units import STAT_ACTIONS, MapUnit
 from .theme import INK, MUTED, PANEL, action_button
 
@@ -14,23 +16,32 @@ def build_unit_panel(
     on_delete: Callable[[], None],
     on_recover: Callable[[str], None],
     on_order: Callable[[str], None],
-) -> tuple[tk.Frame, Callable[[MapUnit, bool, bool, int, bool, bool, str, bool], None]]:
+) -> tuple[
+    tk.Frame,
+    Callable[[MapUnit, Player, int, bool, bool, int, bool, bool, str, bool], None],
+]:
     """Build the unit details panel and return a callback for rendering the selected unit."""
-    panel = tk.Frame(parent, bg=PANEL, padx=12, pady=16)
+    panel = tk.Frame(parent, bg=PANEL, padx=12, pady=10)
     panel.columnconfigure(1, weight=1)
     title = tk.Label(
         panel, bg=PANEL, fg=INK, font=("TkDefaultFont", 11, "bold"), anchor="w"
     )
     title.grid(row=0, column=0, columnspan=2, sticky="ew", padx=(0, 8))
+    owner_label = tk.Label(panel, anchor="w", justify="left", padx=5)
+    owner_label.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(3, 0))
+    owner_label.bind(
+        "<Configure>",
+        lambda event: owner_label.configure(wraplength=max(1, event.width - 12)),
+    )
     name = tk.Label(panel, bg=PANEL, fg=INK, anchor="w", justify="left")
-    name.grid(row=1, column=0, columnspan=2, sticky="ew", padx=(0, 8), pady=(6, 0))
+    name.grid(row=2, column=0, columnspan=2, sticky="ew", padx=(0, 8), pady=(3, 0))
     name.bind(
         "<Configure>", lambda event: name.configure(wraplength=max(1, event.width - 4))
     )
     rename = action_button(panel, text="Rename", width=9, command=on_rename)
-    rename.grid(row=1, column=2, sticky="ew", pady=(6, 0))
+    rename.grid(row=2, column=2, sticky="ew", pady=(3, 0))
     orders = tk.Frame(panel, bg=PANEL)
-    orders.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(16, 0))
+    orders.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(8, 0))
     orders.columnconfigure((0, 1), weight=1)
     tk.Label(
         orders, text="Actions", bg=PANEL, fg=INK, font=("TkDefaultFont", 10, "bold")
@@ -48,12 +59,12 @@ def build_unit_panel(
     status = tk.Label(
         panel, bg=PANEL, fg=MUTED, anchor="w", justify="left", wraplength=250
     )
-    status.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+    status.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(4, 0))
     tk.Label(
         panel, text="Statistics", bg=PANEL, fg=INK, font=("TkDefaultFont", 10, "bold")
-    ).grid(row=4, column=0, columnspan=2, sticky="w", pady=(24, 8))
+    ).grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 4))
     fields = {}
-    for row, (stat, action) in enumerate(STAT_ACTIONS.items(), start=5):
+    for row, (stat, action) in enumerate(STAT_ACTIONS.items(), start=6):
         tk.Label(panel, text=stat.title(), bg=PANEL, fg=INK).grid(
             row=row, column=0, sticky="w"
         )
@@ -67,6 +78,8 @@ def build_unit_panel(
 
     def refresh(
         unit: MapUnit,
+        owner: Player,
+        player_number: int,
         can_move: bool,
         choosing_destination: bool,
         round_number: int,
@@ -77,7 +90,12 @@ def build_unit_panel(
     ) -> None:
         """Render unit stats and orders, disabling controls when editing is unavailable."""
         title.configure(text=unit.spec.name)
-        name.configure(text=unit.display_name)
+        owner_label.configure(
+            text=f"{player_number} · {owner.name}",
+            bg=owner.color,
+            fg=marker_ink(owner.color),
+        )
+        name.configure(text=unit.name)
         move.configure(
             state=tk.NORMAL
             if editable and can_move and not choosing_destination

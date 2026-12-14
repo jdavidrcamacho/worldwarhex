@@ -1,8 +1,21 @@
-"""Clickable square markers with white unit symbols."""
+"""Clickable unit and capital markers with faction colors."""
 
 import tkinter as tk
 
 from .unit_types import UNIT_TYPES
+
+
+def marker_ink(color: str) -> str:
+    """Choose a light or dark symbol for the player's marker color."""
+    channels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
+    linear = [
+        channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+        for channel in channels
+    ]
+    luminance = sum(
+        value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722))
+    )
+    return "#10171a" if luminance > 0.20 else "#ffffff"
 
 
 def draw_unit_marker(
@@ -13,13 +26,15 @@ def draw_unit_marker(
     size: float,
     color: str,
     *,
+    player_number: int,
     selected: bool = False,
+    health: float = 1,
 ) -> list[int]:
     """Draw the unit at a canvas pixel position and return its tagged item IDs.
 
     Size is the marker's half-width. A selected marker gets a white outline.
     """
-    white = "#ffffff"
+    ink = marker_ink(color)
     tags = ("map-unit",)
     items = [
         canvas.create_rectangle(
@@ -28,13 +43,13 @@ def draw_unit_marker(
             x + size,
             y + size,
             fill=color,
-            outline=white if selected else "#172429",
+            outline="#fff0ba" if selected else "#172429",
             width=2 if selected else 1,
             tags=tags,
         )
     ]
     symbol = UNIT_TYPES[kind].symbol
-    width = max(1, size * 0.13)
+    width = max(1.3, size * 0.19)
     if symbol == "X":
         d = size * 0.65
         for direction in (-1, 1):
@@ -44,7 +59,7 @@ def draw_unit_marker(
                     y - direction * d,
                     x + d,
                     y + direction * d,
-                    fill=white,
+                    fill=ink,
                     width=width,
                     tags=tags,
                 )
@@ -57,8 +72,8 @@ def draw_unit_marker(
                 y - dy * size,
                 x + dx * size,
                 y + dy * size,
-                fill=white if symbol == "●" else "",
-                outline=white,
+                fill=ink if symbol == "●" else "",
+                outline=ink,
                 width=width,
                 tags=tags,
             )
@@ -69,7 +84,7 @@ def draw_unit_marker(
                 x,
                 y,
                 text=symbol,
-                fill=white,
+                fill=ink,
                 font=(
                     "TkDefaultFont",
                     -max(4, round(size * (0.95 if symbol == "DD" else 1.4))),
@@ -78,4 +93,133 @@ def draw_unit_marker(
                 tags=tags,
             )
         )
+    if size >= 6.5:
+        badge_x, badge_y = x + size * 0.82, y - size * 0.82
+        items.extend(
+            (
+                canvas.create_oval(
+                    badge_x - 5,
+                    badge_y - 5,
+                    badge_x + 5,
+                    badge_y + 5,
+                    fill="#fffdf3",
+                    outline="#172429",
+                    tags=tags,
+                ),
+                canvas.create_text(
+                    badge_x,
+                    badge_y,
+                    text=str(player_number),
+                    fill="#172429",
+                    font=("TkDefaultFont", -8, "bold"),
+                    tags=tags,
+                ),
+            )
+        )
+    if selected:
+        bar_left, bar_right = x - size, x + size
+        top = y + size + 2
+        items.append(
+            canvas.create_rectangle(
+                bar_left,
+                top,
+                bar_right,
+                top + 4,
+                fill="#352b31",
+                outline="#172429",
+                tags=tags,
+            )
+        )
+        items.append(
+            canvas.create_rectangle(
+                bar_left + 1,
+                top + 1,
+                bar_left + 1 + (bar_right - bar_left - 2) * health,
+                top + 3,
+                fill="#6cdb9f" if health >= 0.4 else "#ff986f",
+                outline="",
+                tags=tags,
+            )
+        )
+    return items
+
+
+def draw_capital_marker(
+    canvas: tk.Canvas, x: float, y: float, radius: float, name: str, color: str
+) -> list[int]:
+    """Draw a city badge, with a readable name once there is room on the map."""
+    size = max(4, min(13, radius * 0.63))
+    tags = ("map-capital",)
+    items = [
+        canvas.create_polygon(
+            x,
+            y - size,
+            x + size,
+            y,
+            x,
+            y + size,
+            x - size,
+            y,
+            fill="#23363a",
+            outline="#fff0c8",
+            width=1,
+            tags=tags,
+        ),
+        canvas.create_line(
+            x - size * 0.45,
+            y + size * 0.24,
+            x - size * 0.45,
+            y - size * 0.26,
+            x,
+            y - size * 0.26,
+            x,
+            y - size * 0.5,
+            x + size * 0.45,
+            y - size * 0.5,
+            x + size * 0.45,
+            y + size * 0.24,
+            fill="#fff0c8",
+            width=max(1, size * 0.15),
+            tags=tags,
+        ),
+        canvas.create_line(
+            x - size * 0.45,
+            y + size * 0.3,
+            x + size * 0.45,
+            y + size * 0.3,
+            fill=color,
+            width=max(1, size * 0.21),
+            tags=tags,
+        ),
+    ]
+    if radius >= 13:
+        text = canvas.create_text(
+            x,
+            y - size - 5,
+            text=name,
+            fill="#fff6de",
+            anchor="s",
+            font=("TkDefaultFont", -11, "bold"),
+            width=122,
+            justify="center",
+            tags=tags,
+        )
+        box = canvas.bbox(text)
+        if box:
+            left, top, right, bottom = box
+            dx = max(0, 5 - left) - max(0, right - canvas.winfo_width() + 5)
+            dy = max(0, 5 - top)
+            canvas.move(text, dx, dy)
+            label = canvas.create_rectangle(
+                left + dx - 3,
+                top + dy - 1,
+                right + dx + 3,
+                bottom + dy + 1,
+                fill="#23363a",
+                outline=color,
+                tags=tags,
+            )
+            canvas.tag_lower(label, text)
+            items.append(label)
+        items.append(text)
     return items

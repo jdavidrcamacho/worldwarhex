@@ -24,10 +24,11 @@ def remaining_increases(world: "WorldState", player_id: str) -> int:
 def increase_resource(
     world: "WorldState", resource: str, tile: Optional[Tile] = None
 ) -> "WorldState":
-    """Spend one province resource increase this round if capacity permits.
+    """Raise one resource using the province owner's round budget.
 
-    Use the active player's capital when no tile is provided. Invalid orders
-    return the original world.
+    Each resource can increase once per province per round, subject to its
+    cap and capacity. Use the active player's capital if no tile is given.
+    Invalid orders return the original world.
     """
     tile = world.active_player.start if tile is None else tile
     if not world.can_manage(tile):

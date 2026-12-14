@@ -3,6 +3,7 @@
 from dataclasses import dataclass, fields, replace
 
 ENERGY_PER_FACTORY = 100
+ENERGY_INCREASE = 10
 RESOURCE_CAPS = {"manpower": 5000, "food": 5000, "energy": 10000, "factories": 100}
 
 
@@ -26,7 +27,7 @@ class CapitalResources:
             raise ValueError("Capital resources exceed available food or energy.")
 
     def can_increase(self, resource: str) -> bool:
-        """Check whether one more unit of the named resource fits current capacity."""
+        """Check whether the requested resource can grow within its cap and capacity."""
         if (
             resource not in RESOURCE_CAPS
             or getattr(self, resource) >= RESOURCE_CAPS[resource]
@@ -39,10 +40,15 @@ class CapitalResources:
         return True
 
     def increase(self, resource: str) -> "CapitalResources":
-        """Return a copy with one added resource, or this instance if the increase is invalid."""
+        """Add ten energy or one unit of another resource, up to its province cap.
+
+        Return the current value object if the resource cannot increase.
+        """
         if not self.can_increase(resource):
             return self
-        return replace(self, **{resource: getattr(self, resource) + 1})
+        increment = ENERGY_INCREASE if resource == "energy" else 1
+        total = min(RESOURCE_CAPS[resource], getattr(self, resource) + increment)
+        return replace(self, **{resource: total})
 
 
 RESOURCE_FIELDS = tuple(field.name for field in fields(CapitalResources))

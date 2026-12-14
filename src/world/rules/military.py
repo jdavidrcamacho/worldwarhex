@@ -7,7 +7,6 @@ from ..maps.combat import CombatExchange, resolve_exchange
 from ..maps.hexes import Tile
 from ..maps.statistics import record_statistics
 from ..maps.unit_types import UNIT_TYPES
-from ..maps.units import MOVE_RANGE, UNIT_TERRAIN
 from .territory import surviving_claims
 
 if TYPE_CHECKING:
@@ -32,8 +31,8 @@ def movement_tiles(world: "WorldState", tile: Tile) -> set[int]:
         return set()
     return world.graph.reachable(
         unit.tile_index,
-        MOVE_RANGE[unit.kind],
-        UNIT_TERRAIN[unit.kind],
+        unit.spec.move_range,
+        unit.spec.terrain,
         {other.tile_index for other in world.units},
     )
 
@@ -55,7 +54,11 @@ def landing_tiles(world: "WorldState", tile: Tile) -> set[int]:
 
 
 def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
-    """Find reachable enemies without allowing travel through occupied hexes."""
+    """Return legal enemy targets for the selected unit.
+
+    Direct attacks need an unobstructed approach. Artillery can target land
+    units within its firing range, including across occupied hexes.
+    """
     attacker = world.unit_at(tile)
     if (
         world.result
@@ -63,14 +66,14 @@ def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
         or not attacker.can_use_action("attack", world.round_number)
     ):
         return set()
-    terrain = UNIT_TERRAIN[attacker.kind]
-    if attacker.spec.fire_range:
-        targets = world.graph.reachable(attacker.tile_index, attacker.spec.fire_range)
+    spec = attacker.spec
+    if spec.fire_range:
+        targets = world.graph.reachable(attacker.tile_index, spec.fire_range)
     else:
         approaches = world.graph.reachable(
             attacker.tile_index,
-            MOVE_RANGE[attacker.kind] - 1,
-            terrain,
+            spec.move_range - 1,
+            spec.terrain,
             {unit.tile_index for unit in world.units},
         )
         targets = {
@@ -82,7 +85,7 @@ def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
         unit.tile_index
         for unit in world.units
         if unit.controller != attacker.controller
-        and world.tiles[unit.tile_index].terrain == terrain
+        and world.tiles[unit.tile_index].terrain == spec.terrain
         and unit.tile_index in targets
     }
 

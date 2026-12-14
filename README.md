@@ -37,24 +37,3 @@ world-war-hex
 
 Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
 Coastal provinces can also build **Transports** and **Destroyers**.
-
-## Develop
-
-For an editable install, run these commands from the repository root:
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-world-war-hex
-```
-
-Source changes take effect the next time you launch the game.
-Run `poetry install` with Poetry 2 to install the development tools.
-
-`make run-tests` runs the unit tests, which mirror the source tree
-under `tests/world/`. `make fix-format` applies Ruff lint fixes and formatting.
-
-World-level rules are in `src/world/rules/`. Map data and rendering are in
-`src/world/maps/`, Tkinter screens are in `src/world/screens/`, and save
-decoding is in `src/world/saves/`.

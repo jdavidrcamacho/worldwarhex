@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from math import sqrt
 
 from world.maps.hexes import Tile
@@ -7,6 +8,32 @@ from world.maps.units import MapUnit
 
 
 class UnitMovementTests(unittest.TestCase):
+    def test_map_graph_is_reused_by_orders_and_rebuilt_for_different_tiles(self):
+        world = self.make_world("Land", "infantry")
+        moved = world.move(world.tiles[0], 1)
+        self.assertIs(moved.graph, world.graph)
+        tiles = [*world.tiles, Tile(0, 5 * sqrt(3), "Land")]
+        expanded = replace(world, tiles=tiles, provinces=())
+        self.assertIsNot(expanded.graph, world.graph)
+        self.assertEqual(expanded.graph.neighbors[-1], (4,))
+
+    def test_artillery_fires_over_friendly_units_without_advancing(self):
+        world = self.make_world(
+            "Land",
+            "artillery",
+            MapUnit("infantry", 1),
+            MapUnit("infantry", 2, health=20, controller="computer"),
+            MapUnit("infantry", 3, controller="computer"),
+        )
+        origin = world.tiles[0]
+        self.assertEqual(world.attack_tiles(origin), {2})
+        fired, exchange = world.attack(origin, 2, 0.0)
+        self.assertEqual((exchange.attacker_damage, exchange.defender_damage), (0, 20))
+        self.assertIsNone(fired.unit_at(world.tiles[2]))
+        self.assertEqual(fired.unit_at(origin).health, 60)
+        self.assertEqual(fired.movement_tiles(origin), set())
+        self.assertEqual(fired.attack_tiles(origin), set())
+
     def make_world(self, terrain, kind, *other_units, barrier=None):
         tiles = [
             Tile(0, index * sqrt(3), "Land" if index == barrier else terrain)

@@ -3,9 +3,9 @@
 from dataclasses import replace
 from typing import TYPE_CHECKING, Optional
 
-from ..maps.hexes import Tile, has_sea_neighbor
+from ..maps.hexes import Tile
 from ..maps.unit_types import UNIT_TYPES
-from ..maps.units import UNIT_TERRAIN, MapUnit, reachable_tiles
+from ..maps.units import UNIT_TERRAIN, MapUnit
 
 if TYPE_CHECKING:
     from ..maps.model import Player, WorldState
@@ -40,7 +40,13 @@ def supports_unit(world: "WorldState", tile: Tile, unit: str) -> bool:
     return (
         spec is not None
         and tile.terrain == "Land"
-        and (spec.terrain == "Land" or has_sea_neighbor(tile, world.tiles))
+        and (
+            spec.terrain == "Land"
+            or any(
+                world.tiles[index].terrain == "Sea"
+                for index in world.graph.neighbors[world.graph.index(tile)]
+            )
+        )
     )
 
 
@@ -62,11 +68,10 @@ def deployment_tiles(world: "WorldState", tile: Tile, kind: str) -> set[int]:
     """Return empty adjacent tiles where a ready unit of this kind can deploy."""
     if not world.can_manage(tile) or kind not in world.production_at(tile).ready:
         return set()
-    return reachable_tiles(
-        world.tiles,
-        tile,
-        UNIT_TERRAIN[kind],
+    return world.graph.reachable(
+        world.graph.index(tile),
         1,
+        UNIT_TERRAIN[kind],
         {unit.tile_index for unit in world.units},
     )
 

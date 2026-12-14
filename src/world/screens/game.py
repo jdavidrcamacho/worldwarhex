@@ -136,7 +136,7 @@ def show_game(
         attacker = world.unit_at(selected_tile)
         defender = world.unit_at(target)
         world, exchange = world.attack(
-            selected_tile, world.tiles.index(target), random()
+            selected_tile, world.graph.index(target), random()
         )
         if exchange is None:
             return selected_tile
@@ -148,7 +148,7 @@ def show_game(
             combat_feedback += "\nYour unit was destroyed"
             unit_selected = False
             return selected_tile
-        return target if exchange.defender_damage == defender.health else selected_tile
+        return target if world.unit_at(selected_tile) is None else selected_tile
 
     def select_tile(event: tk.Event) -> None:
         """Handle a map click as either an order destination or a new selection."""
@@ -164,7 +164,7 @@ def show_game(
         if items:
             combat_feedback = ""
             target = tile_items[items[-1]]
-            destination = world.tiles.index(target)
+            destination = world.graph.index(target)
             if pending_deploy:
                 if destination not in destinations:
                     return
@@ -257,7 +257,7 @@ def show_game(
             selected_tile is not None
             and world.owner(selected_tile) is world.active_player
         ):
-            index = world.tiles.index(selected_tile)
+            index = world.graph.index(selected_tile)
             for resource in resources:
                 world = world.increase_resource(resource, world.tiles[index])
             selected_tile = world.tiles[index]

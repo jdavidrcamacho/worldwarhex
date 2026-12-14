@@ -4,9 +4,9 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Optional
 
 from ..maps.combat import CombatExchange, resolve_exchange
-from ..maps.hexes import Tile, are_adjacent
+from ..maps.hexes import Tile
 from ..maps.unit_types import UNIT_TYPES
-from ..maps.units import MOVE_RANGE, UNIT_TERRAIN, reachable_tiles
+from ..maps.units import MOVE_RANGE, UNIT_TERRAIN
 from .territory import surviving_claims
 
 if TYPE_CHECKING:
@@ -28,11 +28,10 @@ def movement_tiles(world: "WorldState", tile: Tile) -> set[int]:
     unit = world.unit_at(tile)
     if world.result or unit is None or not unit.can_move(world.round_number):
         return set()
-    return reachable_tiles(
-        world.tiles,
-        tile,
-        UNIT_TERRAIN[unit.kind],
+    return world.graph.reachable(
+        unit.tile_index,
         MOVE_RANGE[unit.kind],
+        UNIT_TERRAIN[unit.kind],
         {other.tile_index for other in world.units},
     )
 
@@ -48,8 +47,8 @@ def landing_tiles(world: "WorldState", tile: Tile) -> set[int]:
         or not unit.can_use_action("deploy", world.round_number)
     ):
         return set()
-    return reachable_tiles(
-        world.tiles, tile, "Land", 1, {other.tile_index for other in world.units}
+    return world.graph.reachable(
+        unit.tile_index, 1, "Land", {other.tile_index for other in world.units}
     )
 
 
@@ -63,22 +62,26 @@ def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
     ):
         return set()
     terrain = UNIT_TERRAIN[attacker.kind]
-    approaches = reachable_tiles(
-        world.tiles,
-        tile,
-        terrain,
-        MOVE_RANGE[attacker.kind] - 1,
-        {unit.tile_index for unit in world.units},
-    )
-    origins = (tile, *(world.tiles[index] for index in approaches))
+    if attacker.spec.fire_range:
+        targets = world.graph.reachable(attacker.tile_index, attacker.spec.fire_range)
+    else:
+        approaches = world.graph.reachable(
+            attacker.tile_index,
+            MOVE_RANGE[attacker.kind] - 1,
+            terrain,
+            {unit.tile_index for unit in world.units},
+        )
+        targets = {
+            neighbor
+            for origin in approaches | {attacker.tile_index}
+            for neighbor in world.graph.neighbors[origin]
+        }
     return {
         unit.tile_index
         for unit in world.units
         if unit.controller != attacker.controller
         and world.tiles[unit.tile_index].terrain == terrain
-        and any(
-            are_adjacent(origin, world.tiles[unit.tile_index]) for origin in origins
-        )
+        and unit.tile_index in targets
     }
 
 
@@ -87,24 +90,32 @@ def attack(
 ) -> tuple["WorldState", Optional[CombatExchange]]:
     """Resolve a legal attack and return the updated world and combat exchange.
 
-    A surviving attacker advances if the defender is destroyed. Remove any
-    conquest interrupted by the exchange. Invalid attacks return the original
-    world and None.
+    A surviving attacker advances after a close-range kill. Indirect fire
+    deals reduced damage without retaliation or movement. Remove interrupted claims.
     """
     if destination not in world.attack_tiles(tile):
         return world, None
     attacker = world.unit_at(tile)
     defender = world.unit_at(world.tiles[destination])
     exchange = resolve_exchange(attacker, defender, roll)
+    indirect = (
+        attacker.spec.fire_range
+        and destination not in world.graph.neighbors[attacker.tile_index]
+    )
+    if indirect:
+        exchange = CombatExchange(
+            exchange.attacker_won,
+            0,
+            min(defender.health, 20 if exchange.attacker_won else 5),
+        )
     attacker_health = attacker.health - exchange.attacker_damage
     defender_health = defender.health - exchange.defender_damage
+    advances = not defender_health and not indirect
     updated_attacker = replace(
         attacker.use_action("attack", world.round_number),
         health=attacker_health,
-        tile_index=destination if not defender_health else attacker.tile_index,
-        last_moved_round=world.round_number
-        if not defender_health
-        else attacker.last_moved_round,
+        tile_index=destination if advances else attacker.tile_index,
+        last_moved_round=world.round_number if advances else attacker.last_moved_round,
     )
     updated_defender = replace(defender, health=defender_health)
     units = tuple(

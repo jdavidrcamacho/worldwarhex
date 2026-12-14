@@ -3,7 +3,8 @@
 from dataclasses import dataclass, replace
 from typing import Optional
 
-from .hexes import Tile, are_adjacent
+from .graph import TileGraph
+from .hexes import Tile
 from .unit_types import UNIT_TYPES, UnitType
 
 UNIT_TERRAIN = {kind: spec.terrain for kind, spec in UNIT_TYPES.items()}
@@ -122,22 +123,5 @@ def reachable_tiles(
     tiles: list[Tile], start: Tile, terrain: str, distance: int, occupied: set[int]
 ) -> set[int]:
     """Find destinations connected by an unoccupied path of the given terrain."""
-    candidates = {
-        index
-        for index, tile in enumerate(tiles)
-        if tile is not start and tile.terrain == terrain and index not in occupied
-    }
-    frontier = [start]
-    reachable = set()
-    for _ in range(distance):
-        neighbors = {
-            index
-            for index in candidates
-            if any(are_adjacent(tile, tiles[index]) for tile in frontier)
-        }
-        if not neighbors:
-            break
-        candidates.difference_update(neighbors)
-        reachable.update(neighbors)
-        frontier = [tiles[index] for index in neighbors]
-    return reachable
+    graph = TileGraph(tiles if start in tiles else [*tiles, start])
+    return graph.reachable(graph.index(start), distance, terrain, occupied)

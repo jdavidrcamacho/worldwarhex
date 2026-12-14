@@ -1,11 +1,12 @@
 """Player identity and immutable world state shared by rules, saves, and screens."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from ..capitals.resources import CapitalResources
 from ..rules import economy, military, production, territory, turns
 from ..rules.victory import GameResult
+from .graph import TileGraph
 from .hexes import Tile
 from .production import Production, unit_capacity
 from .provinces import Province
@@ -43,9 +44,12 @@ class WorldState:
     first_seat: int = 0
     provinces: tuple[Optional[Province], ...] = ()
     result: Optional[GameResult] = None
+    _graph: Optional[TileGraph] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Initialize omitted province records with starting capitals and neutral land."""
+        if self._graph is None or self._graph.tiles is not self.tiles:
+            object.__setattr__(self, "_graph", TileGraph(self.tiles))
         if self.provinces:
             return
         capitals = {player.start: player.player_id for player in self.players}
@@ -59,6 +63,12 @@ class WorldState:
             else:
                 provinces.append(None)
         object.__setattr__(self, "provinces", tuple(provinces))
+
+    @property
+    def graph(self) -> TileGraph:
+        """Reuse map geometry across snapshots with the same tile list."""
+        assert self._graph is not None
+        return self._graph
 
     @property
     def active_player(self) -> Player:
@@ -93,12 +103,12 @@ class WorldState:
 
     def province_at(self, tile: Tile) -> Optional[Province]:
         """Return the province for a map tile, or None for sea."""
-        return self.provinces[self.tiles.index(tile)]
+        return self.provinces[self.graph.index(tile)]
 
     def with_province(self, tile: Tile, province: Province) -> "WorldState":
         """Return a snapshot with the province record at this tile replaced."""
         provinces = list(self.provinces)
-        provinces[self.tiles.index(tile)] = province
+        provinces[self.graph.index(tile)] = province
         return replace(self, provinces=tuple(provinces))
 
     def owner(self, tile: Tile) -> Optional[Player]:

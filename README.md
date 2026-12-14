@@ -43,9 +43,7 @@ The editable install picks up source changes the next time you launch the game.
   Before 1.0, saves are supported only in builds that use the same save format.
 
 Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
-Coastal provinces can also build **Transports** and **Destroyers**. Each type
-has its own costs, stat limits, movement range, and map symbol. Transports
-can land as Infantry. Embarkation is reserved for a future version.
+Coastal provinces can also build **Transports** and **Destroyers**.
 
 ## Develop
 

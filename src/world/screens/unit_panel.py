@@ -94,9 +94,10 @@ def build_unit_panel(
             else tk.DISABLED
         )
         attack.configure(
+            text="Fire" if unit.spec.fire_range else "Attack",
             state=tk.NORMAL
             if editable and not choosing_destination and can_attack
-            else tk.DISABLED
+            else tk.DISABLED,
         )
         action = unit.secondary_action
         if action is None:
@@ -119,6 +120,8 @@ def build_unit_panel(
             message = "Conquest resolves next round"
         elif combat_feedback:
             message = combat_feedback
+        elif unit.spec.fire_range and not choosing_destination:
+            message = f"Fire range: {unit.spec.fire_range} hexes"
         if unit.recovery:
             queued = ", ".join(STAT_ACTIONS[stat] for stat in unit.recovery)
             message += ("\n" if message else "") + f"Next round: {queued}"

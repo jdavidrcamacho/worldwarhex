@@ -21,6 +21,7 @@ class UnitType:
     can_entrench: bool = False
     can_embark: bool = False
     can_deploy: bool = False
+    fire_range: int = 0
 
 
 UNIT_TYPES = {
@@ -28,7 +29,19 @@ UNIT_TYPES = {
         "Infantry Division", "Land", "X", 1000, 10, 100, 50, 100, 1, True, True, True
     ),
     "artillery": UnitType(
-        "Artillery Division", "Land", "●", 300, 20, 60, 90, 20, 1, True, True, True
+        "Artillery Division",
+        "Land",
+        "●",
+        300,
+        20,
+        60,
+        90,
+        20,
+        1,
+        True,
+        True,
+        True,
+        fire_range=2,
     ),
     "tank": UnitType(
         "Tank Division", "Land", "⬭", 500, 40, 120, 100, 60, 2, True, True, True

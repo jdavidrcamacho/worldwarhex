@@ -4,6 +4,7 @@ from math import sqrt
 from random import Random
 
 from world.ai.controller import play_computer_turn
+from world.capitals.resources import CapitalResources
 from world.maps.generation import generate_world
 from world.maps.hexes import Tile
 from world.maps.model import Player, WorldState
@@ -13,6 +14,52 @@ from world.maps.units import MapUnit
 
 
 class ComputerTurnTests(unittest.TestCase):
+    def test_computer_production_responds_to_local_threats(self):
+        for threat, terrain, expected in (
+            ("infantry", "Land", "artillery"),
+            ("artillery", "Land", "tank"),
+            ("destroyer", "Sea", "destroyer"),
+        ):
+            with self.subTest(threat=threat):
+                tiles = [
+                    Tile(0, 0, "Land"),
+                    Tile(0, sqrt(3), terrain),
+                    Tile(0, 3 * sqrt(3), "Land"),
+                ]
+                players = (
+                    Player("Human", "human", "#d64545", tiles[2], "Home", "human"),
+                    Player("AI", "computer", "#348ce0", tiles[0], "Base", "computer"),
+                )
+                world = WorldState(tiles, players, units=(MapUnit(threat, 1),))
+                world = world.with_province(
+                    tiles[0],
+                    replace(
+                        world.province_at(tiles[0]),
+                        resources=CapitalResources(1000, 1000, 5000, 50),
+                    ),
+                )
+                updated = play_computer_turn(world, "computer")
+                self.assertEqual(updated.production_at(tiles[0]).pending, (expected,))
+
+    def test_computer_advances_on_defended_capital_and_unblocks_trailing_unit(self):
+        tiles = [Tile(0, i * sqrt(3), "Land") for i in range(5)]
+        players = (
+            Player("Human", "human", "#d64545", tiles[4], "Home", "human"),
+            Player("AI", "computer", "#348ce0", tiles[0], "Base", "computer"),
+        )
+        units = (
+            MapUnit("infantry", 0, controller="computer"),
+            MapUnit("infantry", 1, controller="computer"),
+            MapUnit("infantry", 4),
+        )
+        world = WorldState(tiles, players, units=units)
+        for tile in tiles[1:4]:
+            world = world.with_province(
+                tile, replace(world.province_at(tile), owner_id="computer")
+            )
+        updated = play_computer_turn(world, "computer")
+        self.assertEqual([unit.tile_index for unit in updated.units], [1, 2, 4])
+
     def test_computers_produce_deploy_and_expand_in_turn_order(self):
         roster = (
             PlayerSetup("Ada", "Red"),

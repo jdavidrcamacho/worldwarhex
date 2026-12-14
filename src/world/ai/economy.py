@@ -2,8 +2,6 @@
 
 from typing import TYPE_CHECKING
 
-from ..maps.hexes import are_adjacent
-
 if TYPE_CHECKING:
     from ..maps.model import WorldState
 
@@ -11,7 +9,7 @@ if TYPE_CHECKING:
 def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
     """Develop controlled provinces, deploy ready units, and queue affordable reinforcements."""
     player = next(player for player in world.players if player.player_id == player_key)
-    indices = [world.tiles.index(tile) for tile in world.controlled_tiles(player)]
+    indices = [world.graph.index(tile) for tile in world.controlled_tiles(player)]
     for index in indices:
         for resource in ("food", "energy", "manpower", "factories"):
             world = world.increase_resource(resource, world.tiles[index])
@@ -28,14 +26,26 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
                 )
                 world = world.deploy(site, kind, destination)
         nearby_land = any(
-            tile.terrain == "Land"
-            and are_adjacent(site, tile)
-            and world.owner(tile) is None
-            for tile in world.tiles
+            (province := world.provinces[neighbor]) is not None
+            and province.owner_id is None
+            for neighbor in world.graph.neighbors[index]
         )
-        choices = (
-            ("infantry", "transport") if nearby_land else ("transport", "infantry")
-        )
+        nearby = world.graph.reachable(index, 4)
+        enemies = [
+            unit
+            for unit in world.units
+            if unit.controller != player_key and unit.tile_index in nearby
+        ]
+        if any(unit.spec.terrain == "Sea" for unit in enemies):
+            choices = ("destroyer", "transport", "tank", "artillery", "infantry")
+        elif any(unit.defence >= 60 for unit in enemies):
+            choices = ("artillery", "tank", "infantry", "transport")
+        elif enemies:
+            choices = ("tank", "artillery", "infantry", "transport")
+        elif nearby_land:
+            choices = ("infantry", "tank", "artillery", "transport")
+        else:
+            choices = ("transport", "tank", "artillery", "infantry")
         for kind in choices:
             if world.can_produce(site, kind):
                 world = world.produce(site, kind)

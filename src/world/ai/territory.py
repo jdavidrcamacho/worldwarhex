@@ -1,7 +1,6 @@
 """Rank conquest objectives and route units through connected terrain."""
 
 from collections import deque
-from math import sqrt
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -28,38 +27,26 @@ def targets(world: "WorldState", player_key: str) -> dict[int, int]:
     }
 
 
-def neighbors(world: "WorldState") -> list[tuple[int, ...]]:
-    """Build an adjacency list indexed by tile from the staggered hex coordinates."""
-    positions = [
-        (round(tile.x / 1.5), round(tile.y * 2 / sqrt(3))) for tile in world.tiles
-    ]
-    indices = {position: index for index, position in enumerate(positions)}
-    offsets = ((0, -2), (0, 2), (-1, -1), (-1, 1), (1, -1), (1, 1))
-    return [
-        tuple(
-            indices[x + dx, y + dy] for dx, dy in offsets if (x + dx, y + dy) in indices
-        )
-        for x, y in positions
-    ]
-
-
 def approach(
     world: "WorldState",
     unit: "MapUnit",
     destinations: set[int],
     objectives: dict[int, int],
-    adjacent: list[tuple[int, ...]],
 ) -> int:
     """Return a legal move toward the best reachable objective, or the current tile.
 
-    Search connected, unoccupied terrain. Transports route to sea tiles beside
-    land objectives. Rank goals by strategic score minus path length.
+    Search connected terrain. Allied units can be crossed in the planned route
+    after this turn's move. Transports route to sea tiles beside land objectives.
     """
     terrain = unit.spec.terrain
     blocked = {other.tile_index for other in world.units}
+    enemies = {
+        other.tile_index for other in world.units if other.controller != unit.controller
+    }
     objective_tiles = {
         index: score for index, score in objectives.items() if index not in blocked
     }
+    adjacent = world.graph.neighbors
     if unit.spec.can_deploy:
         shores = {}
         for index, score in objective_tiles.items():
@@ -67,6 +54,19 @@ def approach(
                 if world.tiles[sea].terrain == "Sea":
                     shores[sea] = max(score, shores.get(sea, score))
         objective_tiles = shores
+    else:
+        for enemy in world.units:
+            if enemy.controller == unit.controller or enemy.spec.terrain != terrain:
+                continue
+            firing_positions = (
+                world.graph.reachable(enemy.tile_index, unit.spec.fire_range)
+                if unit.spec.fire_range
+                else adjacent[enemy.tile_index]
+            )
+            for index in firing_positions:
+                if world.tiles[index].terrain == terrain and index not in blocked:
+                    score = 8 + objectives.get(enemy.tile_index, 0)
+                    objective_tiles[index] = max(score, objective_tiles.get(index, 0))
 
     frontier = deque([(unit.tile_index, 0, unit.tile_index)])
     seen = {unit.tile_index}
@@ -78,8 +78,9 @@ def approach(
         for neighbor in adjacent[index]:
             if (
                 neighbor in seen
-                or neighbor in blocked
+                or neighbor in enemies
                 or world.tiles[neighbor].terrain != terrain
+                or (step == unit.tile_index and neighbor not in destinations)
             ):
                 continue
             seen.add(neighbor)
@@ -87,7 +88,11 @@ def approach(
                 (
                     neighbor,
                     distance + 1,
-                    neighbor if distance < unit.spec.move_range else step,
+                    neighbor
+                    if step == index
+                    and distance < unit.spec.move_range
+                    and neighbor in destinations
+                    else step,
                 )
             )
     return -max(choices)[2] if choices else unit.tile_index

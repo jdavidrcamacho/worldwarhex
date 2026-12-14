@@ -9,7 +9,7 @@ from .theme import INK, action_button
 
 
 def build_hex_stats(
-    panel: tk.Frame, on_increase: Callable[[str], None]
+    panel: tk.Frame, on_increase: Callable[[tuple[str, ...]], None]
 ) -> Callable[
     [Optional[CapitalResources], bool, frozenset[str], Optional[tuple[int, int]]], None
 ]:
@@ -44,10 +44,20 @@ def build_hex_stats(
             stats,
             text="Increase",
             width=9,
-            command=lambda name=resource: on_increase(name),
+            compact=True,
+            command=lambda name=resource: on_increase((name,)),
         )
         button.grid(row=row, column=2, sticky="ew", pady=gap)
         buttons[resource] = button
+
+    # Increase capacity before trying the resources that depend on it.
+    increase_all = action_button(
+        stats,
+        text="Increase all",
+        compact=True,
+        command=lambda: on_increase(("food", "energy", "manpower", "factories")),
+    )
+    increase_all.grid(row=len(RESOURCE_FIELDS), column=2, sticky="ew", pady=(4, 0))
 
     def refresh(
         resources: Optional[CapitalResources],
@@ -61,6 +71,7 @@ def build_hex_stats(
             return
         manpower, factories = available or (resources.manpower, resources.factories)
         capacity = {"manpower": manpower, "factories": factories}
+        can_increase_any = False
         for resource, value in values.items():
             total = getattr(resources, resource)
             value.configure(
@@ -70,14 +81,19 @@ def build_hex_stats(
             )
             button = buttons[resource]
             if editable:
-                button.configure(
-                    state=tk.NORMAL
-                    if resource not in increased and resources.can_increase(resource)
-                    else tk.DISABLED,
+                can_increase = resource not in increased and resources.can_increase(
+                    resource
                 )
+                can_increase_any |= can_increase
+                button.configure(state=tk.NORMAL if can_increase else tk.DISABLED)
                 button.grid()
             else:
                 button.grid_remove()
-        stats.pack(side="top", fill="x", padx=12, pady=(32, 0))
+        if editable:
+            increase_all.configure(state=tk.NORMAL if can_increase_any else tk.DISABLED)
+            increase_all.grid()
+        else:
+            increase_all.grid_remove()
+        stats.pack(side="top", fill="x", padx=12, pady=(12, 0))
 
     return refresh

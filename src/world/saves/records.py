@@ -1,6 +1,6 @@
 """Validate individual tiles, units, and production records from saves."""
 
-from ..maps.hexes import CAPITAL_CITY, COLUMNS, ROWS, Tile, hex_centers
+from ..maps.hexes import CAPITAL_CITY, SUPPORTED_MAP_SIZES, Tile, hex_centers
 from ..maps.production import Production
 from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import (
@@ -14,10 +14,17 @@ from ..maps.units import (
 
 def load_tiles(records: list[dict]) -> list[Tile]:
     """Decode the full map and verify each hex against the expected grid center and terrain."""
-    if not isinstance(records, list) or len(records) != COLUMNS * ROWS:
+    if not isinstance(records, list):
+        raise ValueError("The save file has an invalid map size.")
+    # Each supported grid has a distinct tile count in this save format.
+    size = next(
+        (size for size in SUPPORTED_MAP_SIZES if size[0] * size[1] == len(records)),
+        None,
+    )
+    if size is None:
         raise ValueError("The save file has an invalid map size.")
     tiles = []
-    for record, center in zip(records, hex_centers(COLUMNS, ROWS)):
+    for record, center in zip(records, hex_centers(*size)):
         tile = Tile(**record)
         if (
             (tile.x, tile.y) != center

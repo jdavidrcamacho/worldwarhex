@@ -13,14 +13,21 @@ From the repository root, create a virtual environment and install the game:
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
+```
+
+To run the game just type in your terminal:
+
+```sh
 world-war-hex
 ```
 
 The editable install picks up source changes the next time you launch the game.
 
-- **New game** lets you name the world, choose a map type, and set each player's
-  name, color, and controller. **Goes first** defaults to **Random**. The first
-  save goes in `saves/`.
+- **New game** lets you name the world, choose a map type and size, and set each
+  player's name, color, and controller. **Pangaea** (default) is one continent
+  ringed by ocean. **Inland Sea** puts connected land around a central sea.
+  Maps can be 28 × 18, 39 × 25 (default), 56 × 36, or 78 × 50 hexes.
+  **Goes first** defaults to **Random**. The first save goes in `saves/`.
 - Click a hex to inspect the province, or click a unit marker to give it orders.
   Scroll to zoom, drag with the middle or right mouse button to pan, and press
   **Esc** to cancel targeting.

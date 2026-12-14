@@ -13,7 +13,7 @@ from .unit_controls import build_unit_controls
 def build_province_panel(
     parent: tk.Frame,
     on_rename: Callable[[], None],
-    on_increase: Callable[[str], None],
+    on_increase: Callable[[tuple[str, ...]], None],
     on_produce: Callable[[str], None],
     on_deploy: Callable[[str], None],
 ) -> tuple[tk.Frame, Callable[[WorldState, Tile, str], None]]:

@@ -10,7 +10,7 @@ from .maps.model import WorldState
 from .save_file import load_world
 from .screens.game import show_game
 from .screens.new_game import show_new_game
-from .screens.theme import BACKGROUND, action_button, menu_card
+from .screens.theme import BACKGROUND, action_button, configure_theme, menu_card
 
 
 def main() -> None:
@@ -20,6 +20,7 @@ def main() -> None:
     root.geometry("1000x720")
     root.minsize(630, 540)
     root.configure(bg=BACKGROUND)
+    configure_theme(root)
 
     save_folder = Path.cwd() / "saves"
     banner_resource = files("world").joinpath("assets").joinpath("world-war-hex.png")

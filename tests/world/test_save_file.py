@@ -13,6 +13,13 @@ from world.save_file import load_world, save_world
 
 
 class SaveFileTests(unittest.TestCase):
+    def test_new_and_previous_map_sizes_round_trip(self):
+        for size in ((78, 50), (20, 20), (50, 50), (80, 80)):
+            with self.subTest(size=size):
+                world = generate_world(Random(42), size=size)
+                save_world(self.path, world)
+                self.assertEqual(load_world(self.path), world)
+
     def test_roster_active_seat_and_distinct_unit_ownership_survive_loading(self):
         world = generate_world(
             Random(42),

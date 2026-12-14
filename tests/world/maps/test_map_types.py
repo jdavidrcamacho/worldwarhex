@@ -1,14 +1,22 @@
 import unittest
+from itertools import combinations
 from random import Random
 
 from world.maps.generation import generate_world
-from world.maps.hexes import are_adjacent
+from world.maps.hexes import MAP_SIZES, are_adjacent
 from world.maps.player_setup import PLAYER_COLORS, PlayerSetup
-from world.maps.terrain import ARCHIPELAGO, LAND_ONLY, MAP_TYPES, TWO_CONTINENTS
+from world.maps.terrain import (
+    ARCHIPELAGO,
+    INLAND_SEA,
+    LAND_ONLY,
+    MAP_TYPES,
+    PANGAEA,
+    TWO_CONTINENTS,
+)
 
 
-def land_components(tiles):
-    remaining = {tile for tile in tiles if tile.terrain == "Land"}
+def terrain_components(tiles, terrain="Land"):
+    remaining = {tile for tile in tiles if tile.terrain == terrain}
     areas = []
     while remaining:
         area = {remaining.pop()}
@@ -37,22 +45,72 @@ class MapTypeTests(unittest.TestCase):
                 if map_type == LAND_ONLY:
                     self.assertTrue(all(tile.terrain == "Land" for tile in world.tiles))
 
+    def test_map_sizes_have_requested_dimensions_and_starting_positions(self):
+        roster = tuple(PlayerSetup(color, color) for color in tuple(PLAYER_COLORS)[:5])
+        for size in MAP_SIZES:
+            for map_type in MAP_TYPES:
+                with self.subTest(size=size, map_type=map_type):
+                    world = generate_world(
+                        Random(42), roster=roster, size=size, map_type=map_type
+                    )
+                    columns, rows = size
+                    self.assertEqual(len(world.tiles), columns * rows)
+                    self.assertEqual(len({tile.x for tile in world.tiles}), columns)
+                    self.assertEqual(len({tile.y for tile in world.tiles[:rows]}), rows)
+                    starts = {player.start for player in world.players}
+                    self.assertEqual(len(starts), len(roster))
+                    self.assertTrue(all(tile.terrain == "Land" for tile in starts))
+
+    def test_small_continents_stay_separated(self):
+        for size in ((28, 18), (20, 20)):
+            with self.subTest(size=size):
+                world = generate_world(Random(0), size=size, map_type=TWO_CONTINENTS)
+                self.assertEqual(len(terrain_components(world.tiles)), 2)
+
+    def test_capitals_vary_across_seeds_and_stay_well_spaced(self):
+        roster = tuple(PlayerSetup(color, color) for color in tuple(PLAYER_COLORS)[:5])
+        second_seat_sites = set()
+        for seed in range(12):
+            world = generate_world(Random(seed), roster=roster, map_type=LAND_ONLY)
+            starts = [player.start for player in world.players]
+            second_seat_sites.add(starts[1])
+            for first, second in combinations(starts, 2):
+                distance_squared = (first.x - second.x) ** 2 + (first.y - second.y) ** 2
+                self.assertGreaterEqual(distance_squared, 5**2 * 3)
+        self.assertGreater(len(second_seat_sites), 4)
+
+    def test_pangaea_and_inland_sea_form_connected_land_and_water(self):
+        columns, rows = size = MAP_SIZES[0]
+        for map_type, edge in ((PANGAEA, "Sea"), (INLAND_SEA, "Land")):
+            for seed in range(5):
+                with self.subTest(map_type=map_type, seed=seed):
+                    world = generate_world(Random(seed), size=size, map_type=map_type)
+                    border = [
+                        tile
+                        for index, tile in enumerate(world.tiles)
+                        if index // rows in (0, columns - 1)
+                        or index % rows in (0, rows - 1)
+                    ]
+                    self.assertTrue(all(tile.terrain == edge for tile in border))
+                    self.assertEqual(len(terrain_components(world.tiles)), 1)
+                    self.assertEqual(len(terrain_components(world.tiles, "Sea")), 1)
+
     def test_archipelago_has_many_small_islands_and_continents_has_two_large_ones(self):
         for seed in range(5):
             with self.subTest(seed=seed):
-                islands = land_components(
+                islands = terrain_components(
                     generate_world(Random(seed), map_type=ARCHIPELAGO).tiles
                 )
                 self.assertTrue(9 <= len(islands) <= 12)
                 self.assertLess(max(map(len, islands)), 30)
-                continents = land_components(
+                continents = terrain_components(
                     generate_world(Random(seed), map_type=TWO_CONTINENTS).tiles
                 )
                 self.assertEqual(len(continents), 2)
                 self.assertGreater(min(map(len, continents)), 100)
 
     def test_sea_layouts_vary_by_seed(self):
-        for map_type in (ARCHIPELAGO, TWO_CONTINENTS):
+        for map_type in (ARCHIPELAGO, TWO_CONTINENTS, PANGAEA, INLAND_SEA):
             first = generate_world(Random(1), map_type=map_type)
             second = generate_world(Random(2), map_type=map_type)
             self.assertNotEqual(

@@ -1,60 +1,87 @@
 """Terrain layouts available on the new-world form."""
 
-from math import exp
+from math import atan2, ceil, exp, sin, tau
 from random import Random
 from typing import Optional
 
-from .hexes import COLUMNS, ROWS, Tile, hex_centers
+from .hexes import COLUMNS, ROWS, SUPPORTED_MAP_SIZES, Tile, hex_centers
 
 LAND_ONLY = "Land only"
 ARCHIPELAGO = "Archipelago"
 TWO_CONTINENTS = "Two continents"
-MAP_TYPES = (LAND_ONLY, ARCHIPELAGO, TWO_CONTINENTS)
+PANGAEA = "Pangaea"
+INLAND_SEA = "Inland Sea"
+MAP_TYPES = (PANGAEA, INLAND_SEA, LAND_ONLY, ARCHIPELAGO, TWO_CONTINENTS)
 
 
-def archipelago(rng: Random) -> set[int]:
+def irregular_oval(
+    rng: Random, columns: int, rows: int, radius_x: float, radius_y: float
+) -> set[int]:
+    """Draw a connected footprint within the map border with a seeded shoreline."""
+    center_x = rng.uniform(0.47, 0.53)
+    center_y = rng.uniform(0.47, 0.53)
+    bend = rng.uniform(0, tau)
+    coast = rng.uniform(0, tau)
+    footprint = set()
+    for column in range(1, columns - 1):
+        x = (column / (columns - 1) - center_x) / radius_x
+        for row in range(1, rows - 1):
+            y = ((row + 0.5 * (column % 2)) / (rows - 0.5) - center_y) / radius_y
+            angle = atan2(y, x)
+            edge = 1 + 0.12 * sin(3 * angle + bend) + 0.06 * sin(7 * angle + coast)
+            if x * x + y * y <= edge * edge:
+                footprint.add(column * rows + row)
+    return footprint
+
+
+def archipelago(rng: Random, columns: int = COLUMNS, rows: int = ROWS) -> set[int]:
     """Create separate, irregularly sized islands with water between them."""
     land = set()
+    scale_x = (columns - 1) / (COLUMNS - 1)
+    scale_y = (rows - 1) / (ROWS - 1)
     regions = [(column, row) for column in (4, 14, 24, 34) for row in (4, 12, 20)]
     for column, row in rng.sample(regions, rng.randint(9, 12)):
-        center_x = column + rng.randint(-1, 1)
-        center_y = row + rng.randint(-1, 1)
-        radius_x = rng.uniform(2.1, 3.2)
-        radius_y = rng.uniform(1.7, 2.4)
-        for x in range(center_x - 3, center_x + 4):
-            for y in range(center_y - 2, center_y + 3):
+        center_x = round((column + rng.randint(-1, 1)) * scale_x)
+        center_y = round((row + rng.randint(-1, 1)) * scale_y)
+        radius_x = rng.uniform(2.1, 3.2) * scale_x
+        radius_y = rng.uniform(1.7, 2.4) * scale_y
+        for x in range(
+            max(0, ceil(center_x - radius_x)),
+            min(columns, int(center_x + radius_x) + 1),
+        ):
+            for y in range(
+                max(0, ceil(center_y - radius_y)),
+                min(rows, int(center_y + radius_y) + 1),
+            ):
                 if ((x - center_x) / radius_x) ** 2 + (
                     (y - center_y) / radius_y
                 ) ** 2 <= 1:
-                    land.add(x * ROWS + y)
+                    land.add(x * rows + y)
     return land
 
 
-def two_continents(rng: Random) -> set[int]:
+def two_continents(rng: Random, columns: int = COLUMNS, rows: int = ROWS) -> set[int]:
     """Give each continent a connected interior and an irregular coast."""
     land = set()
-    north = rng.randint(1, 3)
-    south = ROWS - 1 - rng.randint(1, 3)
+    scale_x = (columns - 1) / (COLUMNS - 1)
+    scale_y = (rows - 1) / (ROWS - 1)
+    north = round(rng.randint(1, 3) * scale_y)
+    south = rows - 1 - round(rng.randint(1, 3) * scale_y)
     mid_ocean = COLUMNS // 2 + rng.randint(-2, 2)
+    ocean_column = round(mid_ocean * scale_x)
     for row in range(north, south + 1):
-        taper = max(0, 4 - min(row - north, south - row))
+        taper = max(0, 4 - round(min(row - north, south - row) / scale_y))
         channel = mid_ocean + rng.randint(-1, 1)
         left_edge = 1 + taper + rng.randint(0, 2)
-        left_shore = channel - 3 - taper + rng.randint(-1, 1)
-        right_shore = channel + 3 + taper + rng.randint(-1, 1)
+        left_shore = round((channel - 3 - taper + rng.randint(-1, 1)) * scale_x)
+        right_shore = round((channel + 3 + taper + rng.randint(-1, 1)) * scale_x)
         right_edge = COLUMNS - 2 - taper - rng.randint(0, 2)
         for column in (
-            *range(left_edge, left_shore + 1),
-            *range(right_shore, right_edge + 1),
+            *range(round(left_edge * scale_x), min(left_shore + 1, ocean_column)),
+            *range(max(right_shore, ocean_column + 1), round(right_edge * scale_x) + 1),
         ):
-            land.add(column * ROWS + row)
+            land.add(column * rows + row)
     return land
-
-
-LAND_ONLY = "Land only"
-ARCHIPELAGO = "Archipelago"
-TWO_CONTINENTS = "Two continents"
-MAP_TYPES = (LAND_ONLY, ARCHIPELAGO, TWO_CONTINENTS)
 
 
 def elevation_land(rng: Random, centers: list[tuple[float, float]]) -> set[int]:
@@ -80,15 +107,25 @@ def elevation_land(rng: Random, centers: list[tuple[float, float]]) -> set[int]:
     return {index for index, height in enumerate(heights) if height >= sea_level}
 
 
-def generate_terrain(rng: Random, map_type: Optional[str]) -> list[Tile]:
+def generate_terrain(
+    rng: Random, map_type: Optional[str], size: tuple[int, int] = (COLUMNS, ROWS)
+) -> list[Tile]:
     """Return tiles in column order using the selected layout or default elevation field."""
-    centers = hex_centers(COLUMNS, ROWS)
+    if size not in SUPPORTED_MAP_SIZES:
+        raise ValueError("Choose a map size.")
+    columns, rows = size
+    centers = hex_centers(columns, rows)
     if map_type == LAND_ONLY:
         land = range(len(centers))
+    elif map_type == PANGAEA:
+        land = irregular_oval(rng, columns, rows, 0.43, 0.41)
+    elif map_type == INLAND_SEA:
+        sea = irregular_oval(rng, columns, rows, 0.34, 0.32)
+        land = set(range(len(centers))) - sea
     elif map_type == ARCHIPELAGO:
-        land = archipelago(rng)
+        land = archipelago(rng, columns, rows)
     elif map_type == TWO_CONTINENTS:
-        land = two_continents(rng)
+        land = two_continents(rng, columns, rows)
     elif map_type is None:
         land = elevation_land(rng, centers)
     else:

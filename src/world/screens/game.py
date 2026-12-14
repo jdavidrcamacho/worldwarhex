@@ -250,15 +250,16 @@ def show_game(
         world = world.update_player(replace(player, capital_name=name))
         refresh_selection()
 
-    def increase_resource(resource: str) -> None:
-        """Increase one resource at the selected province if the active player owns it."""
+    def increase_resources(resources: tuple[str, ...]) -> None:
+        """Apply legal increases at the selected province and refresh once."""
         nonlocal world, selected_tile
         if (
             selected_tile is not None
             and world.owner(selected_tile) is world.active_player
         ):
             index = world.tiles.index(selected_tile)
-            world = world.increase_resource(resource, selected_tile)
+            for resource in resources:
+                world = world.increase_resource(resource, world.tiles[index])
             selected_tile = world.tiles[index]
             refresh_selection()
             redraw()
@@ -468,7 +469,7 @@ def show_game(
         side="bottom", anchor="w", padx=12, pady=(4, 12)
     )
     province, refresh_province = build_province_panel(
-        panel, rename_capital, increase_resource, produce_unit, deploy_unit
+        panel, rename_capital, increase_resources, produce_unit, deploy_unit
     )
     unit_panel, refresh_unit = build_unit_panel(
         panel, rename_unit, start_move, delete_unit, queue_recovery, use_unit_order

@@ -8,8 +8,9 @@ from tkinter import messagebox, ttk
 from typing import Callable
 
 from ..maps.generation import generate_world
+from ..maps.hexes import COLUMNS, MAP_SIZES, ROWS
 from ..maps.model import WorldState
-from ..maps.terrain import ARCHIPELAGO, MAP_TYPES
+from ..maps.terrain import MAP_TYPES, PANGAEA
 from ..save_file import save_world
 from .player_roster import build_player_roster
 from .theme import INK, PANEL, action_button, menu_card
@@ -46,8 +47,15 @@ def show_new_game(
         side="left", padx=(0, 8)
     )
     map_type = ttk.Combobox(map_options, values=MAP_TYPES, state="readonly", width=18)
-    map_type.set(ARCHIPELAGO)
+    map_type.set(PANGAEA)
     map_type.pack(side="left", fill="x", expand=True)
+    tk.Label(map_options, text="Map size", bg=PANEL, fg=INK).pack(
+        side="left", padx=(12, 8)
+    )
+    sizes = {f"{columns} × {rows}": (columns, rows) for columns, rows in MAP_SIZES}
+    map_size = ttk.Combobox(map_options, values=tuple(sizes), state="readonly", width=9)
+    map_size.set(f"{COLUMNS} × {ROWS}")
+    map_size.pack(side="left")
 
     read_roster = build_player_roster(form)
 
@@ -61,6 +69,7 @@ def show_new_game(
                 rng,
                 roster=roster,
                 map_type=map_type.get(),
+                size=sizes[map_size.get()],
                 first_seat=rng.randrange(len(roster))
                 if first_seat is None
                 else first_seat,

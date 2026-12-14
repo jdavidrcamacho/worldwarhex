@@ -28,14 +28,17 @@ def main() -> None:
     menu = menu_card(root, GAME_NAME, artwork=artwork)
 
     def show_menu() -> None:
+        """Center the start menu in the main window."""
         menu.place(relx=0.5, rely=0.5, anchor="center")
 
     show_menu()
 
     def start_game(world: WorldState, path: Path) -> None:
+        """Open a world in its own frame and bind it to its save path."""
         screen = tk.Frame(root, bg=BACKGROUND)
 
         def exit_game() -> None:
+            """Destroy the game frame and return to the start menu."""
             screen.destroy()
             show_menu()
 
@@ -44,10 +47,12 @@ def main() -> None:
         screen.pack(fill="both", expand=True)
 
     def new_game() -> None:
+        """Replace the start menu with the new-world form."""
         menu.place_forget()
         show_new_game(root, save_folder, start_game, show_menu)
 
     def load_game() -> None:
+        """Prompt for a save and open it only if loading succeeds."""
         filename = filedialog.askopenfilename(
             parent=root,
             title="Load Game",

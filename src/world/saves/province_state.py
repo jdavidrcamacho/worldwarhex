@@ -10,6 +10,7 @@ from .records import load_production
 
 
 def decode_provinces(world: WorldState, data: dict) -> WorldState:
+    """Restore province economies, pending claims, and the result, validating related records."""
     survivors = {player.player_id for player in world.players if not player.eliminated}
     provinces = []
     try:
@@ -95,6 +96,7 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
 
 
 def validate_queues(world: WorldState) -> None:
+    """Reject queues on unowned provinces or beyond their resource and terrain limits."""
     for tile, province in zip(world.tiles, world.provinces):
         if province is None:
             continue

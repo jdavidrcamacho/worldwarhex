@@ -16,6 +16,8 @@ def unit_capacity(controlled_tiles: int) -> int:
 
 @dataclass(frozen=True)
 class Production:
+    """Track orders awaiting the next round, ready units, and deployment history."""
+
     pending: tuple[str, ...] = ()
     ready: tuple[str, ...] = ()
     deployed: tuple[str, ...] = ()
@@ -29,12 +31,15 @@ class Production:
         )
 
     def queue(self, unit: str) -> "Production":
+        """Append a unit order to this round's pending production."""
         return replace(self, pending=(*self.pending, unit))
 
     def advance(self) -> "Production":
+        """Move all pending orders to the ready queue at the round boundary."""
         return replace(self, pending=(), ready=self.ready + self.pending)
 
     def deploy(self, unit: str) -> "Production":
+        """Consume one ready unit and record its deployment. Raise ValueError if absent."""
         index = self.ready.index(unit)
         return replace(
             self,

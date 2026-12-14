@@ -9,6 +9,7 @@ if TYPE_CHECKING:
 
 
 def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
+    """Develop controlled provinces, deploy ready units, and queue affordable reinforcements."""
     player = next(player for player in world.players if player.player_id == player_key)
     indices = [world.tiles.index(tile) for tile in world.controlled_tiles(player)]
     for index in indices:

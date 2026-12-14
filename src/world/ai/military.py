@@ -14,6 +14,7 @@ MIN_ATTACK_CHANCE = 0.60
 def manage_military(
     world: "WorldState", player_key: str, roll: Callable[[], float]
 ) -> "WorldState":
+    """Queue recovery and choose tactical orders for the player's units this turn."""
     positions = [
         unit.tile_index for unit in world.units if unit.controller == player_key
     ]

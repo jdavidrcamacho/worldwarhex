@@ -12,6 +12,11 @@ if TYPE_CHECKING:
 def increase_resource(
     world: "WorldState", resource: str, tile: Optional[Tile] = None
 ) -> "WorldState":
+    """Spend one province resource increase this round if capacity permits.
+
+    Use the active player's capital when no tile is provided. Invalid orders
+    return the original world.
+    """
     tile = world.active_player.start if tile is None else tile
     if not world.can_manage(tile):
         return world

@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
 
 def targets(world: "WorldState", player_key: str) -> dict[int, int]:
+    """Score unreserved land objectives by ownership, capital status, and factories."""
     reserved = {index for index, _ in world.pending_conquests}
     return {
         index: (
@@ -28,6 +29,7 @@ def targets(world: "WorldState", player_key: str) -> dict[int, int]:
 
 
 def neighbors(world: "WorldState") -> list[tuple[int, ...]]:
+    """Build an adjacency list indexed by tile from the staggered hex coordinates."""
     positions = [
         (round(tile.x / 1.5), round(tile.y * 2 / sqrt(3))) for tile in world.tiles
     ]
@@ -48,6 +50,11 @@ def approach(
     objectives: dict[int, int],
     adjacent: list[tuple[int, ...]],
 ) -> int:
+    """Return a legal move toward the best reachable objective, or the current tile.
+
+    Search connected, unoccupied terrain. Transports route to sea tiles beside
+    land objectives. Rank goals by strategic score minus path length.
+    """
     terrain = unit.spec.terrain
     blocked = {other.tile_index for other in world.units}
     objective_tiles = {

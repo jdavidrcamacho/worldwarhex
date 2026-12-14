@@ -19,6 +19,7 @@ from .theme import INK, PANEL, action_button
 def build_player_roster(
     parent: tk.Frame,
 ) -> Callable[[], tuple[tuple[PlayerSetup, ...], Optional[int]]]:
+    """Build editable roster rows and return a callback that reads players and the opener."""
     table = tk.Frame(parent, bg=PANEL)
     table.pack(fill="x")
     for column, title in enumerate(("#", "Name", "Color", "Controller")):
@@ -28,6 +29,7 @@ def build_player_roster(
     rows = []
 
     def update_buttons() -> None:
+        """Refresh roster size limits and keep the opening-seat choice valid."""
         add_button.configure(
             state=tk.NORMAL if len(rows) < MAX_PLAYERS else tk.DISABLED
         )
@@ -42,6 +44,7 @@ def build_player_roster(
         first.current(selected if 0 <= selected <= len(rows) else 0)
 
     def add_row(defaults: PlayerSetup) -> None:
+        """Create and display one player row using the supplied defaults."""
         row = len(rows) + 1
         name = tk.Entry(table, width=19, fg=INK, insertbackground=INK)
         name.insert(0, defaults.name)
@@ -68,12 +71,14 @@ def build_player_roster(
         update_buttons()
 
     def add_player() -> None:
+        """Append a player with an unused palette color when a slot is available."""
         if len(rows) < MAX_PLAYERS:
             used = {color.get() for _, _, color, _ in rows}
             color = next(choice for choice in PLAYER_COLORS if choice not in used)
             add_row(PlayerSetup(f"Player {len(rows) + 1}", color))
 
     def remove_player() -> None:
+        """Remove the last editable player row if the minimum roster size is preserved."""
         if len(rows) > MIN_PLAYERS:
             for field in rows.pop():
                 field.destroy()
@@ -94,6 +99,7 @@ def build_player_roster(
         add_row(defaults)
 
     def read_roster() -> tuple[tuple[PlayerSetup, ...], Optional[int]]:
+        """Return validated players and the opening seat as an index or None for Random."""
         roster = tuple(
             PlayerSetup(name.get(), color.get(), controller.get().lower())
             for _, name, color, controller in rows

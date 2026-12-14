@@ -7,13 +7,15 @@ from .units import MapUnit
 
 @dataclass(frozen=True)
 class CombatExchange:
+    """Record the winner and health damage suffered by each side in one exchange."""
+
     attacker_won: bool
     attacker_damage: int
     defender_damage: int
 
 
 def attacker_win_chance(attacker: MapUnit, defender: MapUnit) -> float:
-    """Cube each side's weighted strength so upsets are possible but uncommon."""
+    """Return the attacker's win probability from cubed, weighted unit statistics."""
     attack_weight = (
         5 * attacker.attack + 3 * attacker.health + 2 * attacker.defence
     ) ** 3
@@ -27,6 +29,7 @@ def attacker_win_chance(attacker: MapUnit, defender: MapUnit) -> float:
 def resolve_exchange(
     attacker: MapUnit, defender: MapUnit, roll: float
 ) -> CombatExchange:
+    """Compare a roll in [0, 1) with the win probability and cap damage at remaining health."""
     won = roll < attacker_win_chance(attacker, defender)
     return CombatExchange(
         attacker_won=won,

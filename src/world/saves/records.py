@@ -13,6 +13,7 @@ from ..maps.units import (
 
 
 def load_tiles(records: list[dict]) -> list[Tile]:
+    """Decode the full map and verify each hex against the expected grid center and terrain."""
     if not isinstance(records, list) or len(records) != COLUMNS * ROWS:
         raise ValueError("The save file has an invalid map size.")
     tiles = []
@@ -31,6 +32,7 @@ def load_tiles(records: list[dict]) -> list[Tile]:
 def load_units(
     records: list[dict], tiles: list[Tile], round_number: int, player_keys: set[str]
 ) -> tuple[MapUnit, ...]:
+    """Decode unit records and validate stats, actions, ownership, and unique placement."""
     if not isinstance(records, list):
         raise ValueError("The save file has invalid units.")
     units = []
@@ -96,6 +98,7 @@ def load_units(
 
 
 def load_production(data: dict) -> Production:
+    """Restore pending, ready, and deployed lists using current unit kinds."""
     stages = ("pending", "ready", "deployed")
     if not isinstance(data, dict) or data.keys() != set(stages):
         raise ValueError("The save file has invalid production data.")

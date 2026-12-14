@@ -23,6 +23,7 @@ def available_production(
 
 
 def unit_count(world: "WorldState", player: "Player") -> int:
+    """Count a player's deployed units and units pending or ready at owned provinces."""
     queues = (
         province.production
         for province in world.provinces
@@ -34,6 +35,7 @@ def unit_count(world: "WorldState", player: "Player") -> int:
 
 
 def supports_unit(world: "WorldState", tile: Tile, unit: str) -> bool:
+    """Check the unit kind and require coastal land for ships."""
     spec = UNIT_TYPES.get(unit)
     return (
         spec is not None
@@ -43,6 +45,7 @@ def supports_unit(world: "WorldState", tile: Tile, unit: str) -> bool:
 
 
 def can_produce(world: "WorldState", tile: Tile, unit: str) -> bool:
+    """Check province access, unit capacity, terrain, and unreserved resources."""
     owner = world.owner(tile)
     if (
         not world.can_manage(tile)
@@ -56,6 +59,7 @@ def can_produce(world: "WorldState", tile: Tile, unit: str) -> bool:
 
 
 def deployment_tiles(world: "WorldState", tile: Tile, kind: str) -> set[int]:
+    """Return empty adjacent tiles where a ready unit of this kind can deploy."""
     if not world.can_manage(tile) or kind not in world.production_at(tile).ready:
         return set()
     return reachable_tiles(
@@ -68,6 +72,7 @@ def deployment_tiles(world: "WorldState", tile: Tile, kind: str) -> set[int]:
 
 
 def produce(world: "WorldState", tile: Tile, unit: str) -> "WorldState":
+    """Reserve province resources and queue a unit if production is permitted."""
     if not world.can_produce(tile, unit):
         return world
     return world.with_production(tile, world.production_at(tile).queue(unit))
@@ -76,6 +81,7 @@ def produce(world: "WorldState", tile: Tile, unit: str) -> "WorldState":
 def deploy(
     world: "WorldState", tile: Tile, unit: str, destination: int
 ) -> "WorldState":
+    """Consume a ready order and place its unit under the province owner's control."""
     if destination not in world.deployment_tiles(tile, unit):
         return world
     return replace(

@@ -69,6 +69,7 @@ def show_game(
     viewport = MapViewport(world.tiles)
 
     def redraw(_event=None) -> None:
+        """Render the current map and rebuild the canvas hit-test lookup."""
         nonlocal tile_items
         tile_items = draw_map(
             canvas,
@@ -83,6 +84,7 @@ def show_game(
         )
 
     def refresh_selection() -> None:
+        """Refresh the selected panel and highlight legal destinations for pending orders."""
         nonlocal destinations
         if selected_tile is None:
             return
@@ -129,6 +131,7 @@ def show_game(
         refresh_province(world, selected_tile, message)
 
     def resolve_attack(target: Tile) -> Tile:
+        """Apply a targeted attack and return the tile that should remain selected."""
         nonlocal world, unit_selected, combat_feedback
         attacker = world.unit_at(selected_tile)
         defender = world.unit_at(target)
@@ -148,6 +151,7 @@ def show_game(
         return target if exchange.defender_damage == defender.health else selected_tile
 
     def select_tile(event: tk.Event) -> None:
+        """Handle a map click as either an order destination or a new selection."""
         nonlocal \
             selected_tile, \
             pending_deploy, \
@@ -193,6 +197,7 @@ def show_game(
             redraw()
 
     def close_panel() -> None:
+        """Clear selection and targeting, hide the details panel, and redraw the map."""
         nonlocal \
             selected_tile, \
             pending_deploy, \
@@ -208,6 +213,7 @@ def show_game(
         redraw()
 
     def cancel_selection(_event: tk.Event) -> None:
+        """Cancel active targeting first, or close the panel if no order is pending."""
         nonlocal pending_deploy, unit_destination_order
         if pending_deploy or unit_destination_order:
             pending_deploy = None
@@ -218,6 +224,7 @@ def show_game(
             close_panel()
 
     def rename_capital() -> None:
+        """Prompt for and validate a new name for the selected controlled capital."""
         nonlocal world
         if (
             not world.can_issue_orders
@@ -244,6 +251,7 @@ def show_game(
         refresh_selection()
 
     def increase_resource(resource: str) -> None:
+        """Increase one resource at the selected province if the active player owns it."""
         nonlocal world, selected_tile
         if (
             selected_tile is not None
@@ -256,6 +264,7 @@ def show_game(
             redraw()
 
     def produce_unit(unit: str) -> None:
+        """Queue a unit for the selected province and update its production controls."""
         nonlocal world
         if (
             selected_tile is not None
@@ -265,6 +274,7 @@ def show_game(
             refresh_selection()
 
     def deploy_unit(unit: str) -> None:
+        """Enter deployment targeting for a ready unit with a legal destination."""
         nonlocal pending_deploy
         if (
             selected_tile is not None
@@ -277,6 +287,7 @@ def show_game(
             redraw()
 
     def rename_unit() -> None:
+        """Prompt for a unit name and spend its rename action if the name is valid."""
         nonlocal world
         unit = world.unit_at(selected_tile)
         if unit is None or not unit.can_use_action("rename", world.round_number):
@@ -297,6 +308,7 @@ def show_game(
         refresh_selection()
 
     def start_move() -> None:
+        """Enter movement targeting and highlight the selected unit's destinations."""
         nonlocal unit_destination_order
         unit_destination_order = "move"
         canvas.focus_set()
@@ -304,6 +316,7 @@ def show_game(
         redraw()
 
     def delete_unit() -> None:
+        """Confirm removal of an eligible unit and refresh the map and panel."""
         nonlocal world, unit_selected
         unit = world.unit_at(selected_tile)
         if (
@@ -325,12 +338,14 @@ def show_game(
         redraw()
 
     def queue_recovery(stat: str) -> None:
+        """Schedule recovery of the selected unit's named statistic."""
         nonlocal world
         unit = world.unit_at(selected_tile)
         world = world.update_unit(unit.queue_recovery(stat))
         refresh_selection()
 
     def use_unit_order(action: str) -> None:
+        """Queue conquest immediately or begin targeting for deployment or attack."""
         nonlocal world, unit_destination_order, combat_feedback
         if unit_destination_order:
             return
@@ -350,6 +365,7 @@ def show_game(
             redraw()
 
     def result_text() -> str:
+        """Return the winner's display text or the draw label."""
         if world.result.winner_id is None:
             return "Draw"
         winner = next(
@@ -360,6 +376,7 @@ def show_game(
         return f"{winner.name} wins"
 
     def show_result() -> None:
+        """Show the final round and player standings in a dialog."""
         standings = "\n".join(
             f"{player.name} · " + ("Eliminated" if player.eliminated else "Victorious")
             for player in world.players
@@ -371,6 +388,7 @@ def show_game(
         )
 
     def refresh_turn() -> None:
+        """Update the header and primary button for active play, spectating, or results."""
         round_label.configure(text=f"Round {world.round_number}")
         if world.result:
             active_label.configure(text=result_text(), fg=INK)
@@ -389,6 +407,7 @@ def show_game(
             active_label.pack(side="left", padx=(16, 8))
 
     def next_turn() -> None:
+        """Advance play, reconcile the selection with the new state, and announce any result."""
         nonlocal \
             world, \
             combat_feedback, \
@@ -420,6 +439,7 @@ def show_game(
             show_result()
 
     def save_game() -> None:
+        """Prompt for a save path and report write failures without leaving the map."""
         filename = filedialog.asksaveasfilename(
             parent=screen,
             title="Save game",

@@ -11,7 +11,10 @@ from .saves.decode import SAVE_VERSION, decode_world
 
 
 def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None:
-    """Publish a complete save, optionally requiring an unused destination."""
+    """Write the current save format and publish it atomically at the destination.
+
+    With overwrite disabled, raise FileExistsError if the destination exists.
+    """
     tiles, players = world.tiles, world.players
     data = {
         "version": SAVE_VERSION,
@@ -64,5 +67,5 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
 
 
 def load_world(path: Path) -> WorldState:
-    """Restore a world from a local JSON save."""
+    """Read and validate a world from a UTF-8 JSON save in the current format."""
     return decode_world(json.loads(path.read_text(encoding="utf-8")))

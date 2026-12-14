@@ -52,6 +52,7 @@ def show_new_game(
     read_roster = build_player_roster(form)
 
     def start() -> None:
+        """Validate the form, generate and save the world, then open the game."""
         try:
             path = new_save_path(folder, entry.get())
             roster, first_seat = read_roster()
@@ -79,6 +80,7 @@ def show_new_game(
             on_start(world, path)
 
     def back() -> None:
+        """Close the setup form and return to the main menu."""
         form.destroy()
         on_back()
 

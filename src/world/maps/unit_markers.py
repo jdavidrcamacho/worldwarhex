@@ -15,6 +15,10 @@ def draw_unit_marker(
     *,
     selected: bool = False,
 ) -> list[int]:
+    """Draw the unit at a canvas pixel position and return its tagged item IDs.
+
+    Size is the marker's half-width. A selected marker gets a white outline.
+    """
     white = "#ffffff"
     tags = ("map-unit",)
     items = [

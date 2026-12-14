@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 def play_computer_turn(
     world: "WorldState", player_key: str, roll: Callable[[], float] = random
 ) -> "WorldState":
+    """Develop the player's provinces, then issue unit orders using the supplied combat roll."""
     if world.result:
         return world
     return manage_military(manage_economy(world, player_key), player_key, roll)

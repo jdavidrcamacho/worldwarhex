@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class UnitType:
+    """Define a unit type's terrain, production costs, stat limits, and available abilities."""
+
     name: str
     terrain: str
     symbol: str

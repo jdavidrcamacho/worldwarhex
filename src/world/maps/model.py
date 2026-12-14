@@ -14,6 +14,8 @@ from .units import MapUnit
 
 @dataclass(frozen=True)
 class Player:
+    """Identify a roster seat, its controller, and the original capital it founded."""
+
     name: str
     controller: str
     color: str
@@ -25,6 +27,13 @@ class Player:
 
 @dataclass(frozen=True)
 class WorldState:
+    """Hold the game snapshot shared by the rules, AI, save layer, and screens.
+
+    Province entries align with tile indices. A sea tile has no province. Player
+    records retain original capitals while province records track current ownership.
+    Rule methods return replacement snapshots when an order changes the game.
+    """
+
     tiles: list[Tile]
     players: tuple[Player, ...]
     round_number: int = 1
@@ -36,6 +45,7 @@ class WorldState:
     result: Optional[GameResult] = None
 
     def __post_init__(self) -> None:
+        """Initialize omitted province records with starting capitals and neutral land."""
         if self.provinces:
             return
         capitals = {player.start: player.player_id for player in self.players}
@@ -52,10 +62,12 @@ class WorldState:
 
     @property
     def active_player(self) -> Player:
+        """Return the player at the current local seat."""
         return self.players[self.active_seat]
 
     @property
     def human_seats(self) -> tuple[int, ...]:
+        """Return the roster indices of surviving human players."""
         return tuple(
             index
             for index, player in enumerate(self.players)
@@ -64,9 +76,11 @@ class WorldState:
 
     @property
     def can_issue_orders(self) -> bool:
+        """Check whether a local player can act in the current game."""
         return self.result is None and bool(self.human_seats)
 
     def update_player(self, updated: Player) -> "WorldState":
+        """Replace the roster entry with the matching player ID during an active game."""
         if self.result:
             return self
         return replace(
@@ -78,14 +92,17 @@ class WorldState:
         )
 
     def province_at(self, tile: Tile) -> Optional[Province]:
+        """Return the province for a map tile, or None for sea."""
         return self.provinces[self.tiles.index(tile)]
 
     def with_province(self, tile: Tile, province: Province) -> "WorldState":
+        """Return a snapshot with the province record at this tile replaced."""
         provinces = list(self.provinces)
         provinces[self.tiles.index(tile)] = province
         return replace(self, provinces=tuple(provinces))
 
     def owner(self, tile: Tile) -> Optional[Player]:
+        """Return the current owner of the tile, if any."""
         province = self.province_at(tile)
         return next(
             (
@@ -97,9 +114,11 @@ class WorldState:
         )
 
     def capital_player(self, tile: Tile) -> Optional[Player]:
+        """Return the player who founded this capital, regardless of current ownership."""
         return next((player for player in self.players if player.start is tile), None)
 
     def controlled_tiles(self, player: Player) -> tuple[Tile, ...]:
+        """Return the map tiles currently owned by the player."""
         return tuple(
             tile
             for tile, province in zip(self.tiles, self.provinces)
@@ -107,9 +126,11 @@ class WorldState:
         )
 
     def unit_limit(self, player: Player) -> int:
+        """Compute the player's combined land and naval unit capacity."""
         return unit_capacity(len(self.controlled_tiles(player)))
 
     def can_manage(self, tile: Tile) -> bool:
+        """Allow province administration while owned, unoccupied by enemies, and in play."""
         owner = self.owner(tile)
         unit = self.unit_at(tile)
         return (
@@ -119,35 +140,43 @@ class WorldState:
         )
 
     def production_at(self, tile: Tile) -> Production:
+        """Return the province's production orders, or an empty queue for sea."""
         province = self.province_at(tile)
         return province.production if province else Production()
 
     def with_production(self, tile: Tile, queue: Production) -> "WorldState":
+        """Replace the production queue of the given land province."""
         return self.with_province(
             tile, replace(self.province_at(tile), production=queue)
         )
 
     def resources_at(self, tile: Tile) -> Optional[CapitalResources]:
+        """Return current province resources, or None for sea."""
         province = self.province_at(tile)
         return province.resources if province else None
 
     def increases_at(self, tile: Tile) -> frozenset[str]:
+        """Return the province's resource increases already used this round."""
         province = self.province_at(tile)
         return province.increases if province else frozenset()
 
     @property
     def player_unit_count(self) -> int:
+        """Count all deployed, queued, and ready units belonging to the active player."""
         return self.unit_count(self.active_player)
 
     def can_deploy(self, tile: Tile, unit: str) -> bool:
+        """Check whether a ready unit has a legal deployment destination."""
         return bool(self.deployment_tiles(tile, unit))
 
     def unit_at(self, tile: Tile) -> Optional[MapUnit]:
+        """Return the unit occupying this map tile, if any."""
         return next(
             (unit for unit in self.units if self.tiles[unit.tile_index] is tile), None
         )
 
     def update_unit(self, unit: MapUnit) -> "WorldState":
+        """Replace the unit at the supplied position during an active game."""
         if self.result:
             return self
         return replace(

@@ -12,12 +12,14 @@ if TYPE_CHECKING:
 
 
 def turn_order(world: "WorldState") -> tuple[int, ...]:
+    """Return surviving seat indices in roster order rotated to the designated opener."""
     first = world.first_seat
     seats = (*range(first, len(world.players)), *range(first))
     return tuple(seat for seat in seats if not world.players[seat].eliminated)
 
 
 def next_turn(world: "WorldState") -> "WorldState":
+    """Pass play to the next human or advance one round if only computers remain."""
     if world.result:
         return world
     order = turn_order(world)
@@ -28,12 +30,14 @@ def next_turn(world: "WorldState") -> "WorldState":
 
 
 def play_computers(world: "WorldState", seats: tuple[int, ...]) -> "WorldState":
+    """Run the supplied computer seats in order, carrying forward each update."""
     for seat in seats:
         world = play_computer_turn(world, world.players[seat].player_id)
     return world
 
 
 def play_until_human(world: "WorldState", seats: tuple[int, ...]) -> "WorldState":
+    """Run computer seats until a human can act, wrapping through round resolution as needed."""
     for seat in seats:
         if world.players[seat].controller == "human":
             return replace(world, active_seat=seat)
@@ -48,6 +52,10 @@ def play_until_human(world: "WorldState", seats: tuple[int, ...]) -> "WorldState
 
 
 def next_round(world: "WorldState") -> "WorldState":
+    """Resolve claims and eliminations, then advance production, recovery, and round counters.
+
+    Stop at the decisive round if conquest produces a winner or a draw.
+    """
     if world.result:
         return world
     world, defeated = resolve_conquests(world)

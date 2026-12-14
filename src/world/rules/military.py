@@ -24,6 +24,7 @@ def delete_unit(world: "WorldState", tile: Tile) -> "WorldState":
 
 
 def movement_tiles(world: "WorldState", tile: Tile) -> set[int]:
+    """Return unoccupied tile indices reachable by the unit's terrain and move range."""
     unit = world.unit_at(tile)
     if world.result or unit is None or not unit.can_move(world.round_number):
         return set()
@@ -84,6 +85,12 @@ def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
 def attack(
     world: "WorldState", tile: Tile, destination: int, roll: float
 ) -> tuple["WorldState", Optional[CombatExchange]]:
+    """Resolve a legal attack and return the updated world and combat exchange.
+
+    A surviving attacker advances if the defender is destroyed. Remove any
+    conquest interrupted by the exchange. Invalid attacks return the original
+    world and None.
+    """
     if destination not in world.attack_tiles(tile):
         return world, None
     attacker = world.unit_at(tile)
@@ -115,6 +122,11 @@ def attack(
 
 
 def land_fleet(world: "WorldState", tile: Tile, destination: int) -> "WorldState":
+    """Convert a transport to infantry on a legal adjacent land tile.
+
+    Carry over stat deficits subject to infantry limits and spend the unit's
+    movement for the round.
+    """
     if destination not in world.landing_tiles(tile):
         return world
     return replace(
@@ -149,6 +161,7 @@ def land_fleet(world: "WorldState", tile: Tile, destination: int) -> "WorldState
 
 
 def move(world: "WorldState", tile: Tile, destination: int) -> "WorldState":
+    """Move to a legal destination, spend the tactical action, and deduct 50 defence."""
     if destination not in world.movement_tiles(tile):
         return world
     return replace(

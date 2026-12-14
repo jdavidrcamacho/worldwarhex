@@ -13,21 +13,25 @@ class MapViewport:
     """Keep the viewport's center offset in map units across window resizes."""
 
     def __init__(self, tiles: list[Tile]) -> None:
+        """Compute map extents from a nonempty tile list and start in the fitted view."""
         self.map_width = max(tile.x for tile in tiles) + 2
         self.map_height = max(tile.y for tile in tiles) + sqrt(3)
         self.reset()
 
     def reset(self) -> None:
+        """Restore the fitted zoom and center the map."""
         self.zoom = 1.0
         self.offset_x = self.offset_y = 0.0
 
     def radius(self, width: int, height: int) -> float:
+        """Return the hex radius in pixels for the current zoom and canvas size."""
         return self.zoom * min(
             (width - MAP_PADDING) / self.map_width,
             (height - MAP_PADDING) / self.map_height,
         )
 
     def layout(self, width: int, height: int) -> tuple[float, float, float]:
+        """Return the radius and pixel origin, clamping the stored pan to map bounds."""
         radius = self.radius(width, height)
         if radius <= 0:
             return radius, 0.0, 0.0
@@ -57,6 +61,7 @@ class MapViewport:
             self.offset_y += (y - height / 2) * scale_change
 
     def pan(self, dx: int, dy: int, width: int, height: int) -> None:
+        """Translate a pixel drag to a pan offset in map units."""
         radius = self.radius(width, height)
         if radius > 0:
             self.offset_x += dx / radius

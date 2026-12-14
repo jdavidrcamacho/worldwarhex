@@ -55,6 +55,7 @@ def build_hex_stats(
         increased: frozenset[str],
         available: Optional[tuple[int, int]],
     ) -> None:
+        """Display current resource values and enable only legal increases."""
         if resources is None:
             stats.pack_forget()
             return

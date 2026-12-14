@@ -15,6 +15,8 @@ CORNERS = tuple((cos(pi * i / 3), sin(pi * i / 3)) for i in range(6))
 
 @dataclass(frozen=True)
 class Tile:
+    """Describe a hex center in map units, its terrain, and any fixed structure."""
+
     x: float
     y: float
     terrain: str

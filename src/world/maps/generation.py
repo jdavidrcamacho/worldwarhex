@@ -27,7 +27,11 @@ def generate_world(
     map_type: Optional[str] = None,
     first_seat: int = 0,
 ) -> WorldState:
-    """Generate terrain and place each player's capital on distinct land tiles."""
+    """Generate a world with distinct land capitals and seeded terrain and resources.
+
+    Use the supplied random generator for map and capital setup. Run any computer
+    turns that precede the first human in the selected turn order.
+    """
     if roster is None:
         roster = (
             replace(human, controller="human"),

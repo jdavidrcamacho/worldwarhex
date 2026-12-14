@@ -15,6 +15,7 @@ def build_unit_panel(
     on_recover: Callable[[str], None],
     on_order: Callable[[str], None],
 ) -> tuple[tk.Frame, Callable[[MapUnit, bool, bool, int, bool, bool, str, bool], None]]:
+    """Build the unit details panel and return a callback for rendering the selected unit."""
     panel = tk.Frame(parent, bg=PANEL, padx=12, pady=16)
     panel.columnconfigure(1, weight=1)
     title = tk.Label(
@@ -74,6 +75,7 @@ def build_unit_panel(
         combat_feedback: str,
         editable: bool,
     ) -> None:
+        """Render unit stats and orders, disabling controls when editing is unavailable."""
         title.configure(text=unit.spec.name)
         name.configure(text=unit.display_name)
         move.configure(

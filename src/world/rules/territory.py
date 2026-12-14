@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 
 def can_conquer(world: "WorldState", tile: Tile) -> bool:
+    """Check whether the occupying unit can claim neutral or enemy land this round."""
     unit = world.unit_at(tile)
     province = world.province_at(tile)
     return (
@@ -24,6 +25,7 @@ def can_conquer(world: "WorldState", tile: Tile) -> bool:
 
 
 def conquer(world: "WorldState", tile: Tile) -> "WorldState":
+    """Spend the occupying unit's action and queue the claim for round resolution."""
     if not can_conquer(world, tile):
         return world
     unit = world.unit_at(tile)
@@ -48,6 +50,11 @@ def surviving_claims(world: "WorldState") -> tuple[tuple[int, str], ...]:
 
 
 def resolve_conquests(world: "WorldState") -> tuple["WorldState", set[str]]:
+    """Transfer surviving claims and return the IDs of players whose capitals fell.
+
+    Clear production at captured provinces and finish all transfers before the
+    caller eliminates any players.
+    """
     provinces = list(world.provinces)
     defeated = set()
     for index, owner_id in surviving_claims(world):

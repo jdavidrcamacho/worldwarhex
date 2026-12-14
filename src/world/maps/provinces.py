@@ -9,6 +9,8 @@ from .production import Production
 
 @dataclass(frozen=True)
 class Province:
+    """Store a land hex's current owner, original capital affiliation, and economy."""
+
     resources: CapitalResources
     owner_id: Optional[str] = None
     capital_of: Optional[str] = None

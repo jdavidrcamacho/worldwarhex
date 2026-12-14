@@ -11,11 +11,18 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class GameResult:
+    """Record the decisive round and winning player ID, or None for a draw."""
+
     winner_id: Optional[str]
     round_number: int
 
 
 def resolve_eliminations(world: "WorldState", defeated: set[str]) -> "WorldState":
+    """Eliminate defeated players and record a result when at most one player survives.
+
+    Keep roster seats stable, remove defeated units, and neutralize land still
+    held by defeated players. Call after applying all captures for the round.
+    """
     players = tuple(
         replace(player, eliminated=True) if player.player_id in defeated else player
         for player in world.players

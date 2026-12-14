@@ -58,13 +58,14 @@ MAP_TYPES = (LAND_ONLY, ARCHIPELAGO, TWO_CONTINENTS)
 
 
 def elevation_land(rng: Random, centers: list[tuple[float, float]]) -> set[int]:
-    """Preserve the original layout for callers without a map selection."""
+    """Return land indices by sampling overlapping hills and applying a sea-level cutoff."""
     # Overlapping hills give adjacent hexes related elevations.
     hills = [
         (rng.uniform(0, 33), rng.uniform(0, 25), rng.uniform(2, 5)) for _ in range(9)
     ]
 
     def elevation(x: float, y: float) -> float:
+        """Sum the contributions of the generated hills at one sample point."""
         return sum(
             exp(-((x - hx) ** 2 + (y - hy) ** 2) / spread**2)
             for hx, hy, spread in hills
@@ -80,6 +81,7 @@ def elevation_land(rng: Random, centers: list[tuple[float, float]]) -> set[int]:
 
 
 def generate_terrain(rng: Random, map_type: Optional[str]) -> list[Tile]:
+    """Return tiles in column order using the selected layout or default elevation field."""
     centers = hex_centers(COLUMNS, ROWS)
     if map_type == LAND_ONLY:
         land = range(len(centers))

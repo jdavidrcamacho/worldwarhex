@@ -17,12 +17,14 @@ def bind_map_navigation(
     last_x = last_y = 0
 
     def zoom(factor: float, point=None) -> None:
+        """Zoom around the supplied point or canvas center and redraw."""
         width, height = canvas.winfo_width(), canvas.winfo_height()
         x, y = point if point is not None else (width / 2, height / 2)
         viewport.zoom_at(x, y, width, height, factor)
         redraw()
 
     def scroll(event: tk.Event) -> str:
+        """Map wheel input to pointer-centered zoom and consume the event."""
         if event.num == 4 or event.delta > 0:
             zoom(ZOOM_STEP, (event.x, event.y))
         elif event.num == 5 or event.delta < 0:
@@ -30,12 +32,14 @@ def bind_map_navigation(
         return "break"
 
     def start_pan(event: tk.Event) -> str:
+        """Capture the pointer position and show the drag cursor."""
         nonlocal last_x, last_y
         last_x, last_y = event.x, event.y
         canvas.configure(cursor="fleur")
         return "break"
 
     def drag(event: tk.Event) -> str:
+        """Pan by the pointer's movement since the last drag event."""
         nonlocal last_x, last_y
         viewport.pan(
             event.x - last_x,
@@ -48,10 +52,12 @@ def bind_map_navigation(
         return "break"
 
     def finish_pan(_event: tk.Event) -> str:
+        """Restore the normal pointer after panning."""
         canvas.configure(cursor="")
         return "break"
 
     def reset() -> None:
+        """Recenter the map at its fitted zoom."""
         viewport.reset()
         redraw()
 

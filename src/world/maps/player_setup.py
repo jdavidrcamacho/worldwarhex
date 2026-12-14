@@ -19,11 +19,14 @@ PLAYER_COLORS = {
 
 @dataclass(frozen=True)
 class PlayerSetup:
+    """Describe one new-game roster entry using a named palette color and controller."""
+
     name: str
     color: str
     controller: str = "human"
 
     def __post_init__(self) -> None:
+        """Trim and validate the player name, palette color, and controller."""
         name = self.name.strip()
         if not 1 <= len(name) <= 32 or not name.isprintable():
             raise ValueError("Enter each player name using 1–32 printable characters.")

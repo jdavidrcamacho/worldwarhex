@@ -32,6 +32,7 @@ def build_province_panel(
     refresh_units = build_unit_controls(province, on_produce, on_deploy)
 
     def wrap_title(event: tk.Event) -> None:
+        """Rewrap the title and owner labels after the panel changes width."""
         width = max(1, event.width - 4)
         title.configure(wraplength=width)
         owner_label.configure(wraplength=width)
@@ -39,6 +40,7 @@ def build_province_panel(
     title_text.bind("<Configure>", wrap_title)
 
     def refresh(world: WorldState, tile: Tile, message: str) -> None:
+        """Show the province's current control, resources, and available actions."""
         owner = world.owner(tile)
         capital = world.capital_player(tile)
         editable = (

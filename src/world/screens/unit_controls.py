@@ -13,6 +13,7 @@ from .theme import INK, action_button
 def build_unit_controls(
     panel: tk.Frame, on_produce: Callable[[str], None], on_deploy: Callable[[str], None]
 ) -> Callable[[WorldState, Tile], None]:
+    """Create the production selector and return a callback to refresh it for a province."""
     background = panel.cget("bg")
     controls = tk.Frame(panel, bg=background)
     label = tk.Label(controls, bg=background, fg=INK, justify="left", anchor="w")
@@ -36,6 +37,7 @@ def build_unit_controls(
     selection = None
 
     def update(_event=None) -> None:
+        """Show costs and queue counts for the selected unit kind and enable legal orders."""
         if selection is None:
             return
         world, tile = selection
@@ -57,6 +59,7 @@ def build_unit_controls(
         )
 
     def refresh(world: WorldState, tile: Tile) -> None:
+        """Show production controls for the active player's province and filter by terrain."""
         nonlocal selection
         if not world.can_issue_orders or world.owner(tile) is not world.active_player:
             selection = None

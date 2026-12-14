@@ -22,6 +22,10 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
         "active_seat": world.active_seat,
         "first_seat": world.first_seat,
         "result": asdict(world.result) if world.result else None,
+        "statistics": {
+            "start_round": world.statistics_start_round,
+            "players": [asdict(stats) for stats in world.statistics],
+        },
         "provinces": [
             {
                 "owner_id": province.owner_id,

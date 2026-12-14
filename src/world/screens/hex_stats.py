@@ -4,6 +4,7 @@ import tkinter as tk
 from typing import Callable, Optional
 
 from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
+from ..rules.economy import ROUND_INCREASE_LIMIT
 from .icons import make_icon
 from .theme import INK, action_button
 
@@ -11,7 +12,8 @@ from .theme import INK, action_button
 def build_hex_stats(
     panel: tk.Frame, on_increase: Callable[[tuple[str, ...]], None]
 ) -> Callable[
-    [Optional[CapitalResources], bool, frozenset[str], Optional[tuple[int, int]]], None
+    [Optional[CapitalResources], bool, frozenset[str], Optional[tuple[int, int]], int],
+    None,
 ]:
     """Build the stat rows and return their selection refresh callback."""
     background = panel.cget("bg")
@@ -58,12 +60,15 @@ def build_hex_stats(
         command=lambda: on_increase(("food", "energy", "manpower", "factories")),
     )
     increase_all.grid(row=len(RESOURCE_FIELDS), column=2, sticky="ew", pady=(4, 0))
+    budget = tk.Label(stats, bg=background, fg=INK, anchor="w")
+    budget.grid(row=len(RESOURCE_FIELDS), column=0, columnspan=2, sticky="w")
 
     def refresh(
         resources: Optional[CapitalResources],
         editable: bool,
         increased: frozenset[str],
         available: Optional[tuple[int, int]],
+        remaining: int,
     ) -> None:
         """Display current resource values and enable only legal increases."""
         if resources is None:
@@ -81,8 +86,10 @@ def build_hex_stats(
             )
             button = buttons[resource]
             if editable:
-                can_increase = resource not in increased and resources.can_increase(
-                    resource
+                can_increase = (
+                    remaining > 0
+                    and resource not in increased
+                    and resources.can_increase(resource)
                 )
                 can_increase_any |= can_increase
                 button.configure(state=tk.NORMAL if can_increase else tk.DISABLED)
@@ -90,9 +97,12 @@ def build_hex_stats(
             else:
                 button.grid_remove()
         if editable:
+            budget.configure(text=f"Increases left: {remaining}/{ROUND_INCREASE_LIMIT}")
+            budget.grid()
             increase_all.configure(state=tk.NORMAL if can_increase_any else tk.DISABLED)
             increase_all.grid()
         else:
+            budget.grid_remove()
             increase_all.grid_remove()
         stats.pack(side="top", fill="x", padx=12, pady=(12, 0))
 

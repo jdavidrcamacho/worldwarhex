@@ -31,7 +31,8 @@ def generate_world(
     """Generate a world with distinct land capitals and seeded terrain and resources.
 
     Use the supplied random generator for map and capital setup. Run any computer
-    turns that precede the first human in the selected turn order.
+    turns that precede the first human in the selected turn order. Leave
+    computer-only matches at the start of round one for the spectator.
     """
     if roster is None:
         roster = (
@@ -44,8 +45,6 @@ def generate_world(
         raise ValueError("Choose a valid starting player.")
     if len({setup.color for setup in roster}) != len(roster):
         raise ValueError("Choose different colors for the players.")
-    if not any(setup.controller == "human" for setup in roster):
-        raise ValueError("Choose Human for at least one player.")
     tiles = generate_terrain(rng, map_type, size)
 
     land = [index for index, tile in enumerate(tiles) if tile.terrain == "Land"]
@@ -87,11 +86,8 @@ def generate_world(
                 player_id=f"player-{seat}",
             )
         )
-    active_seat = next(
-        index for index, player in enumerate(players) if player.controller == "human"
-    )
     world = WorldState(
-        tiles, tuple(players), active_seat=active_seat, first_seat=first_seat
+        tiles, tuple(players), active_seat=first_seat, first_seat=first_seat
     )
     world = replace(
         world,
@@ -102,4 +98,4 @@ def generate_world(
             for index, province in enumerate(world.provinces)
         ),
     )
-    return world.play_until_human(world.turn_order())
+    return world.play_until_human(world.turn_order()) if world.human_seats else world

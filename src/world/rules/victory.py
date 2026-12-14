@@ -1,9 +1,11 @@
 """Capital loss, player elimination and conquest results."""
 
+from collections import Counter
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Optional
 
 from ..maps.production import Production
+from ..maps.statistics import record_statistics
 
 if TYPE_CHECKING:
     from ..maps.model import WorldState
@@ -33,6 +35,11 @@ def resolve_eliminations(world: "WorldState", defeated: set[str]) -> "WorldState
         if len(survivors) <= 1
         else None
     )
+    losses = Counter(
+        unit.controller for unit in world.units if unit.controller in defeated
+    )
+    for player_id, count in losses.items():
+        world = record_statistics(world, player_id, units_lost=count)
     return replace(
         world,
         players=players,

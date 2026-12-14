@@ -13,6 +13,42 @@ from world.save_file import load_world, save_world
 
 
 class SaveFileTests(unittest.TestCase):
+    def test_statistics_survive_reload_and_legacy_saves_start_tracking_on_load(self):
+        queued = self.world.produce(self.world.active_player.start, "infantry")
+        self.assertEqual(queued.statistics[0].manpower_used, 1000)
+        self.assertEqual(queued.statistics[0].factories_used, 10)
+        self.assertEqual(queued.statistics[0].units_built, 0)
+        completed = queued.next_round()
+        self.assertEqual(completed.statistics[0].units_built, 1)
+        home = completed.active_player.start
+        destination = min(completed.deployment_tiles(home, "infantry"))
+        deployed = completed.deploy(home, "infantry", destination)
+        self.assertEqual(deployed.statistics[0], completed.statistics[0])
+        save_world(self.path, deployed)
+        self.assertEqual(load_world(self.path), deployed)
+
+        payload = json.loads(self.path.read_text())
+        payload.pop("statistics")
+        self.path.write_text(json.dumps(payload))
+        legacy = load_world(self.path)
+        self.assertEqual(legacy.statistics_start_round, deployed.round_number)
+        self.assertEqual(legacy.statistics[0].units_built, 0)
+        self.assertEqual(legacy.units, deployed.units)
+
+    def test_computer_only_match_reloads_and_advances(self):
+        world = generate_world(
+            Random(42),
+            roster=(
+                PlayerSetup("One", "Blue", "computer"),
+                PlayerSetup("Two", "Red", "computer"),
+            ),
+            first_seat=1,
+        ).next_turn()
+        save_world(self.path, world)
+        loaded = load_world(self.path)
+        self.assertEqual(loaded, world)
+        self.assertEqual(loaded.next_turn().round_number, 3)
+
     def test_new_and_previous_map_sizes_round_trip(self):
         for size in ((78, 50), (20, 20), (50, 50), (80, 80)):
             with self.subTest(size=size):

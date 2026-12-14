@@ -1,9 +1,11 @@
 """Local turns, bounded computer turns, and round resolution."""
 
+from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ..ai.controller import play_computer_turn
+from ..maps.statistics import record_statistics
 from .territory import resolve_conquests
 from .victory import resolve_eliminations
 
@@ -63,6 +65,12 @@ def next_round(world: "WorldState") -> "WorldState":
         world = resolve_eliminations(world, defeated)
     if world.result:
         return world
+    completed = Counter()
+    for province in world.provinces:
+        if province is not None and province.production.pending:
+            completed[province.owner_id] += len(province.production.pending)
+    for player_id, count in completed.items():
+        world = record_statistics(world, player_id, units_built=count)
     return replace(
         world,
         round_number=world.round_number + 1,

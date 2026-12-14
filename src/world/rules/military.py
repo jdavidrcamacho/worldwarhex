@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Optional
 
 from ..maps.combat import CombatExchange, resolve_exchange
 from ..maps.hexes import Tile
+from ..maps.statistics import record_statistics
 from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import MOVE_RANGE, UNIT_TERRAIN
 from .territory import surviving_claims
@@ -18,9 +19,10 @@ def delete_unit(world: "WorldState", tile: Tile) -> "WorldState":
     unit = world.unit_at(tile)
     if world.result or unit is None or not unit.can_move(world.round_number):
         return world
-    return replace(
+    world = replace(
         world, units=tuple(other for other in world.units if other is not unit)
     )
+    return record_statistics(world, unit.controller, units_lost=1)
 
 
 def movement_tiles(world: "WorldState", tile: Tile) -> set[int]:
@@ -129,6 +131,12 @@ def attack(
         and (unit is not defender or defender_health)
     )
     world = replace(world, units=units)
+    if not attacker_health:
+        world = record_statistics(world, defender.controller, units_destroyed=1)
+        world = record_statistics(world, attacker.controller, units_lost=1)
+    if not defender_health:
+        world = record_statistics(world, attacker.controller, units_destroyed=1)
+        world = record_statistics(world, defender.controller, units_lost=1)
     return replace(world, pending_conquests=surviving_claims(world)), exchange
 
 

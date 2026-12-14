@@ -10,6 +10,7 @@ from .graph import TileGraph
 from .hexes import Tile
 from .production import Production, unit_capacity
 from .provinces import Province
+from .statistics import PlayerStatistics
 from .units import MapUnit
 
 
@@ -44,12 +45,18 @@ class WorldState:
     first_seat: int = 0
     provinces: tuple[Optional[Province], ...] = ()
     result: Optional[GameResult] = None
+    statistics: tuple[PlayerStatistics, ...] = ()
+    statistics_start_round: Optional[int] = None
     _graph: Optional[TileGraph] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Initialize omitted province records with starting capitals and neutral land."""
         if self._graph is None or self._graph.tiles is not self.tiles:
             object.__setattr__(self, "_graph", TileGraph(self.tiles))
+        if not self.statistics:
+            object.__setattr__(
+                self, "statistics", tuple(PlayerStatistics() for _ in self.players)
+            )
         if self.provinces:
             return
         capitals = {player.start: player.player_id for player in self.players}
@@ -202,6 +209,7 @@ class WorldState:
     play_until_human = turns.play_until_human
     next_round = turns.next_round
     increase_resource = economy.increase_resource
+    remaining_increases = economy.remaining_increases
     can_conquer = territory.can_conquer
     conquer = territory.conquer
     available_production = production.available_production

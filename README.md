@@ -37,10 +37,9 @@ The editable install picks up source changes the next time you launch the game.
   its tactical action is available. The province changes hands at the end of
   the round if the unit survives. Captures keep resources and clear production.
 - Losing your capital eliminates you. The last surviving player wins, and
-  simultaneous elimination can end in a draw. If only computer players remain,
-  use **Next round** to watch them continue.
-- Use **Save game** to keep your progress and **Load Game** to resume it.
-  Before 1.0, saves are supported only in builds that use the same save format.
+  simultaneous elimination can end in a draw. To watch a match from the start,
+  set every controller to **Computer** in **New game**. In spectator mode,
+  **Next round** runs one full round for the computer players.
 
 Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
 Coastal provinces can also build **Transports** and **Destroyers**.

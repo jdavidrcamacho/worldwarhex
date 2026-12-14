@@ -10,9 +10,15 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
     """Develop controlled provinces, deploy ready units, and queue affordable reinforcements."""
     player = next(player for player in world.players if player.player_id == player_key)
     indices = [world.graph.index(tile) for tile in world.controlled_tiles(player)]
+    remaining = world.remaining_increases(player_key)
     for index in indices:
         for resource in ("food", "energy", "manpower", "factories"):
-            world = world.increase_resource(resource, world.tiles[index])
+            if not remaining:
+                break
+            updated = world.increase_resource(resource, world.tiles[index])
+            if updated is not world:
+                world = updated
+                remaining -= 1
         site = world.tiles[index]
         for kind in world.production_at(site).ready:
             destinations = world.deployment_tiles(site, kind)

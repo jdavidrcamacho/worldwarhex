@@ -4,6 +4,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Optional
 
 from ..maps.hexes import Tile
+from ..maps.statistics import record_statistics
 from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import UNIT_TERRAIN, MapUnit
 
@@ -80,7 +81,14 @@ def produce(world: "WorldState", tile: Tile, unit: str) -> "WorldState":
     """Reserve province resources and queue a unit if production is permitted."""
     if not world.can_produce(tile, unit):
         return world
-    return world.with_production(tile, world.production_at(tile).queue(unit))
+    owner = world.owner(tile)
+    spec = UNIT_TYPES[unit]
+    return record_statistics(
+        world.with_production(tile, world.production_at(tile).queue(unit)),
+        owner.player_id,
+        manpower_used=spec.manpower_cost,
+        factories_used=spec.factory_cost,
+    )
 
 
 def deploy(

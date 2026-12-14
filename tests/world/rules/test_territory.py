@@ -61,6 +61,8 @@ class TerritoryTests(unittest.TestCase):
         counterattack, exchange = world.attack(self.frontier, 2, 0)
         self.assertTrue(exchange.attacker_won)
         self.assertFalse(counterattack.pending_conquests)
+        self.assertEqual(counterattack.statistics[0].units_lost, 1)
+        self.assertEqual(counterattack.statistics[1].units_destroyed, 1)
         self.assertEqual(
             counterattack.next_round().owner(self.target).player_id, "computer"
         )
@@ -90,6 +92,8 @@ class TerritoryTests(unittest.TestCase):
         self.assertIsNone(resolved.owner(self.target))
         self.assertEqual(resolved.production_at(self.target), Production())
         self.assertEqual([unit.controller for unit in resolved.units], ["human"])
+        self.assertEqual(resolved.statistics[1].units_lost, 1)
+        self.assertEqual(resolved.statistics[0].units_destroyed, 0)
         self.assertIsNone(resolved.result)
 
     def test_spectator_advances_one_round(self):

@@ -1,11 +1,13 @@
 """Rebuild a world from JSON records and validate cross-record references."""
 
 import re
+from dataclasses import fields, replace
 
 from ..capitals.names import validate_city_name
 from ..maps.hexes import CAPITAL_CITY
 from ..maps.model import Player, WorldState
 from ..maps.player_setup import CONTROLLERS, MAX_PLAYERS, MIN_PLAYERS
+from ..maps.statistics import PlayerStatistics
 from .province_state import decode_provinces
 from .records import load_tiles, load_units
 
@@ -78,12 +80,15 @@ def decode_world(data: dict) -> WorldState:
         len({player.start for player in players}) != len(players)
         or sum(t.structure == CAPITAL_CITY for t in tiles) != len(players)
         or len(player_keys) != len(players)
-        or not human_seats
     ):
         raise ValueError("The save file has invalid player seats or capitals.")
     if type(first_seat) is not int or not 0 <= first_seat < len(players):
         raise ValueError("The save file has an invalid starting player.")
-    if type(active_seat) is not int or active_seat not in human_seats:
+    if (
+        type(active_seat) is not int
+        or not 0 <= active_seat < len(players)
+        or (human_seats and active_seat not in human_seats)
+    ):
         raise ValueError("The save file has an invalid active player.")
     try:
         map_units = load_units(records, tiles, round_number, player_keys)
@@ -97,4 +102,36 @@ def decode_world(data: dict) -> WorldState:
         active_seat=active_seat,
         first_seat=first_seat,
     )
-    return decode_provinces(world, data)
+    world = decode_provinces(world, data)
+    if "statistics" not in data:
+        return replace(world, statistics_start_round=round_number)
+    statistics = data["statistics"]
+    if not isinstance(statistics, dict) or statistics.keys() != {
+        "start_round",
+        "players",
+    }:
+        raise ValueError("The save file has invalid match statistics.")
+    start = statistics["start_round"]
+    entries = statistics["players"]
+    if (
+        (
+            start is not None
+            and (type(start) is not int or not 1 <= start <= round_number)
+        )
+        or not isinstance(entries, list)
+        or len(entries) != len(players)
+    ):
+        raise ValueError("The save file has invalid match statistics.")
+    expected = {field.name for field in fields(PlayerStatistics)}
+    for entry in entries:
+        if (
+            not isinstance(entry, dict)
+            or entry.keys() != expected
+            or any(type(value) is not int or value < 0 for value in entry.values())
+        ):
+            raise ValueError("The save file has invalid player statistics.")
+    return replace(
+        world,
+        statistics=tuple(PlayerStatistics(**entry) for entry in entries),
+        statistics_start_round=start,
+    )

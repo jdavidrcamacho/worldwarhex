@@ -65,7 +65,12 @@ def build_province_panel(
             if editable and resources is not None
             else None
         )
-        refresh_stats(resources, editable, world.increases_at(tile), available)
+        remaining = (
+            world.remaining_increases(world.active_player.player_id) if editable else 0
+        )
+        refresh_stats(
+            resources, editable, world.increases_at(tile), available, remaining
+        )
         refresh_units(world, tile)
         if not message and owner and not world.result and not world.can_manage(tile):
             message = "Occupied by an enemy unit"

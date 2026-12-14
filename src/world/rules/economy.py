@@ -8,6 +8,18 @@ from ..maps.hexes import Tile
 if TYPE_CHECKING:
     from ..maps.model import WorldState
 
+ROUND_INCREASE_LIMIT = 10
+
+
+def remaining_increases(world: "WorldState", player_id: str) -> int:
+    """Count a player's unused increases using their provinces' saved round orders."""
+    spent = sum(
+        len(province.increases)
+        for province in world.provinces
+        if province is not None and province.owner_id == player_id
+    )
+    return max(0, ROUND_INCREASE_LIMIT - spent)
+
 
 def increase_resource(
     world: "WorldState", resource: str, tile: Optional[Tile] = None
@@ -21,7 +33,11 @@ def increase_resource(
     if not world.can_manage(tile):
         return world
     province = world.province_at(tile)
-    if resource in province.increases or not province.resources.can_increase(resource):
+    if (
+        resource in province.increases
+        or not province.resources.can_increase(resource)
+        or not remaining_increases(world, province.owner_id)
+    ):
         return world
     return world.with_province(
         tile,

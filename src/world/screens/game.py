@@ -19,6 +19,7 @@ from ..save_file import save_world
 from .map_navigation import bind_map_navigation
 from .panel_resize import DEFAULT_PANEL_WIDTH, build_panel_divider
 from .province_panel import build_province_panel
+from .results import show_match_results
 from .theme import BACKGROUND, INK, PANEL, action_button
 from .unit_panel import build_unit_panel
 
@@ -377,16 +378,8 @@ def show_game(
         return f"{winner.name} wins"
 
     def show_result() -> None:
-        """Show the final round and player standings in a dialog."""
-        standings = "\n".join(
-            f"{player.name} · " + ("Eliminated" if player.eliminated else "Victorious")
-            for player in world.players
-        )
-        messagebox.showinfo(
-            "Game results",
-            f"{result_text()} · Round {world.result.round_number}\n\n{standings}",
-            parent=screen,
-        )
+        """Show the final round, standings, and cumulative statistics."""
+        show_match_results(screen, world, result_text())
 
     def refresh_turn() -> None:
         """Update the header and primary button for active play, spectating, or results."""
@@ -418,20 +411,16 @@ def show_game(
         combat_feedback = ""
         previous_player = world.active_player
         world = world.next_turn()
-        if (
-            world.result
-            or not world.human_seats
-            or world.active_player.player_id != previous_player.player_id
-        ):
+        if world.result or world.active_player.player_id != previous_player.player_id:
             close_panel()
         else:
             pending_deploy = None
             unit_destination_order = None
             if unit_selected:
                 unit = world.unit_at(selected_tile)
-                unit_selected = (
-                    unit is not None
-                    and unit.controller == world.active_player.player_id
+                unit_selected = unit is not None and (
+                    not world.can_issue_orders
+                    or unit.controller == world.active_player.player_id
                 )
             refresh_selection()
             redraw()

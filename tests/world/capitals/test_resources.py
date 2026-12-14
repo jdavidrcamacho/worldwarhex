@@ -4,6 +4,16 @@ from world.capitals.resources import CapitalResources
 
 
 class CapitalResourceTests(unittest.TestCase):
+    def test_increases_stop_at_province_caps(self):
+        resources = CapitalResources(
+            manpower=4999, food=4999, energy=9999, factories=99
+        )
+        for resource in ("food", "manpower", "energy", "factories"):
+            resources = resources.increase(resource)
+            self.assertFalse(resources.can_increase(resource))
+            self.assertIs(resources.increase(resource), resources)
+        self.assertEqual(resources, CapitalResources(5000, 5000, 10000, 100))
+
     def test_manpower_requires_one_food_per_unit(self):
         resources = CapitalResources()
         self.assertEqual(resources.increase("manpower"), resources)

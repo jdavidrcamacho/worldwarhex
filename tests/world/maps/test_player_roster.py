@@ -58,10 +58,20 @@ class PlayerRosterTests(unittest.TestCase):
         self.assertEqual(world.resources_at(world.players[2].start).food, 1001)
         self.assertEqual(world.resources_at(world.players[0].start).food, 1000)
 
-    def test_roster_limit_unique_colors_and_required_local_player(self):
+    def test_computer_only_game_starts_in_spectator_mode_before_any_turns(self):
+        world = generate_world(Random(42), roster=(ROSTER[0], ROSTER[2]), first_seat=1)
+        self.assertEqual(world.round_number, 1)
+        self.assertFalse(world.can_issue_orders)
+        self.assertEqual(world.turn_order(), (1, 0))
+        for player in world.players:
+            self.assertEqual(world.resources_at(player.start).food, 1000)
+        advanced = world.next_turn()
+        self.assertEqual(advanced.round_number, 2)
+        for player in advanced.players:
+            self.assertEqual(advanced.resources_at(player.start).food, 1001)
+
+    def test_roster_limit_and_unique_colors(self):
         with self.assertRaisesRegex(ValueError, "between two and five"):
             generate_world(Random(42), roster=(*ROSTER, PlayerSetup("Extra", "Green")))
         with self.assertRaisesRegex(ValueError, "different colors"):
             generate_world(Random(42), roster=(ROSTER[0], PlayerSetup("Ada", "Blue")))
-        with self.assertRaisesRegex(ValueError, "at least one"):
-            generate_world(Random(42), roster=(ROSTER[0], ROSTER[2]))

@@ -4,24 +4,18 @@
 
 World War Hex is a Python hex-grid strategy game for two to five players.
 
-## Play
+## Install and play
 
 Requires Python 3.9 or later with Tkinter and a graphical desktop.
-From the repository root, create a virtual environment and install the game:
+Once World War Hex is available on PyPI, install and launch it from an active
+Python virtual environment:
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-```
-
-To run the game just type in your terminal:
-
-```sh
+python -m pip install world-war-hex
 world-war-hex
 ```
 
-The editable install picks up source changes the next time you launch the game.
+## How to play
 
 - **New game** lets you name the world, choose a map type and size, and set each
   player's name, color, and controller. **Pangaea** (default) is one continent
@@ -46,6 +40,16 @@ Coastal provinces can also build **Transports** and **Destroyers**.
 
 ## Develop
 
+For an editable install, run these commands from the repository root:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+world-war-hex
+```
+
+Source changes take effect the next time you launch the game.
 Run `poetry install` with Poetry 2 to install the development tools.
 
 `make run-tests` runs the unit tests, which mirror the source tree

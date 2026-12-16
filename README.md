@@ -7,7 +7,7 @@ World War Hex is a Python hex-grid strategy game for two to five players.
 ## Install and play
 
 Requires Python 3.9 or later with Tkinter and a graphical desktop.
-Once World War Hex is available on PyPI, install and launch it from an active
+World War Hex is available on PyPI, install and launch it from an active
 Python virtual environment:
 
 ```sh

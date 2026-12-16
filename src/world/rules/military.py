@@ -7,6 +7,7 @@ from ..maps.combat import CombatExchange, resolve_exchange
 from ..maps.hexes import Tile
 from ..maps.statistics import record_statistics
 from ..maps.unit_types import UNIT_TYPES
+from ..maps.units import STAT_ACTIONS, MapUnit
 from .territory import surviving_claims
 
 if TYPE_CHECKING:
@@ -14,13 +15,23 @@ if TYPE_CHECKING:
 
 
 def delete_unit(world: "WorldState", tile: Tile) -> "WorldState":
-    """Remove a unit that has not spent its tactical action this round."""
+    """Remove a unit and cancel its claim regardless of its round orders."""
     unit = world.unit_at(tile)
-    if world.result or unit is None or not unit.can_move(world.round_number):
+    if (
+        not world.can_issue_orders
+        or unit is None
+        or unit.controller != world.active_player.player_id
+    ):
         return world
+    return remove_unit(world, unit)
+
+
+def remove_unit(world: "WorldState", unit: "MapUnit") -> "WorldState":
+    """Apply removal and loss accounting after the caller checks eligibility."""
     world = replace(
         world, units=tuple(other for other in world.units if other is not unit)
     )
+    world = replace(world, pending_conquests=surviving_claims(world))
     return record_statistics(world, unit.controller, units_lost=1)
 
 
@@ -34,6 +45,7 @@ def movement_tiles(world: "WorldState", tile: Tile) -> set[int]:
         unit.spec.move_range,
         unit.spec.terrain,
         {other.tile_index for other in world.units},
+        stop_at_rough=True,
     )
 
 
@@ -79,6 +91,7 @@ def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
         targets = {
             neighbor
             for origin in approaches | {attacker.tile_index}
+            if origin == attacker.tile_index or not world.tiles[origin].feature
             for neighbor in world.graph.neighbors[origin]
         }
     return {
@@ -102,7 +115,7 @@ def attack(
         return world, None
     attacker = world.unit_at(tile)
     defender = world.unit_at(world.tiles[destination])
-    exchange = resolve_exchange(attacker, defender, roll)
+    exchange = resolve_exchange(attacker, defender, roll, world.tiles[destination])
     indirect = (
         attacker.spec.fire_range
         and destination not in world.graph.neighbors[attacker.tile_index]
@@ -119,10 +132,14 @@ def attack(
     updated_attacker = replace(
         attacker.use_action("attack", world.round_number),
         health=attacker_health,
+        experience=min(10, attacker.experience + 1),
+        attack=max(0, attacker.attack - 10),
         tile_index=destination if advances else attacker.tile_index,
         last_moved_round=world.round_number if advances else attacker.last_moved_round,
     )
-    updated_defender = replace(defender, health=defender_health)
+    updated_defender = replace(
+        defender, health=defender_health, experience=min(10, defender.experience + 1)
+    )
     units = tuple(
         updated_attacker
         if unit is attacker
@@ -134,6 +151,21 @@ def attack(
         and (unit is not defender or defender_health)
     )
     world = replace(world, units=units)
+    opponent = next(
+        player.name
+        for player in world.players
+        if player.player_id == defender.controller
+    )
+    detail = (
+        f"attacked {opponent} at hex {destination + 1} · "
+        f"{attacker.spec.name} −{exchange.attacker_damage} HP / "
+        f"{defender.spec.name} −{exchange.defender_damage} HP"
+    )
+    if not attacker_health:
+        detail += " · Attacker lost"
+    if not defender_health:
+        detail += " · Defender lost"
+    world = world.record_event(attacker.controller, defender.controller, detail)
     if not attacker_health:
         world = record_statistics(world, defender.controller, units_destroyed=1)
         world = record_statistics(world, attacker.controller, units_lost=1)
@@ -200,3 +232,46 @@ def move(world: "WorldState", tile: Tile, destination: int) -> "WorldState":
             for unit in world.units
         ),
     )
+
+
+def idle_units(world: "WorldState") -> tuple["MapUnit", ...]:
+    """List active units with a legal tactical or recovery choice."""
+    if not world.can_issue_orders:
+        return ()
+    idle = []
+    for unit in world.units:
+        if unit.controller != world.active_player.player_id or not unit.can_move(
+            world.round_number
+        ):
+            continue
+        tile = world.tiles[unit.tile_index]
+        if (
+            world.movement_tiles(tile)
+            or world.attack_tiles(tile)
+            or world.can_conquer(tile)
+            or world.landing_tiles(tile)
+            or any(world.can_recover(unit, stat) for stat in STAT_ACTIONS)
+        ):
+            idle.append(unit)
+    return tuple(idle)
+
+
+def cancel_order(world: "WorldState", tile: Tile) -> "WorldState":
+    """Withdraw an unresolved conquest or recovery without undoing completed actions."""
+    unit = world.unit_at(tile)
+    if (
+        not world.can_issue_orders
+        or unit is None
+        or unit.controller != world.active_player.player_id
+        or not (unit.recovery or "conquer" in unit.used_actions)
+    ):
+        return world
+    updated = replace(
+        unit,
+        recovery=(),
+        used_actions=tuple(
+            action for action in unit.used_actions if action != "conquer"
+        ),
+    )
+    world = world.update_unit(updated)
+    return replace(world, pending_conquests=surviving_claims(world))

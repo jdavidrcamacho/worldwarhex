@@ -19,6 +19,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
     data = {
         "version": SAVE_VERSION,
         "round": world.round_number,
+        "history": world.history,
         "active_seat": world.active_seat,
         "first_seat": world.first_seat,
         "result": asdict(world.result) if world.result else None,
@@ -73,3 +74,16 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
 def load_world(path: Path) -> WorldState:
     """Read and validate a world from a UTF-8 JSON save in the current format."""
     return decode_world(json.loads(path.read_text(encoding="utf-8")))
+
+
+def autosave(path: Path, world: WorldState) -> Path:
+    """Keep a rolling turn checkpoint separate from the original manual save."""
+    folder = path.parent
+    if folder.name == "autosaves" and path.name.endswith(".autosave.json"):
+        checkpoint = path
+    else:
+        folder = folder / "autosaves"
+        folder.mkdir(exist_ok=True)
+        checkpoint = folder / f"{path.stem}.autosave.json"
+    save_world(checkpoint, world)
+    return checkpoint

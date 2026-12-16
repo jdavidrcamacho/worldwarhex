@@ -41,6 +41,7 @@ def draw_map(
     destinations: frozenset[int] = frozenset(),
     *,
     unit_selected: bool = False,
+    idle_tiles: frozenset[int] = frozenset(),
     pending_conquests: tuple[tuple[int, str], ...] = (),
     targeting: str = "move",
 ) -> dict[int, Tile]:
@@ -122,6 +123,22 @@ def draw_map(
             vertices, fill=fill, outline=fill_outlines[fill], tags=("terrain",)
         )
         tile_items[item] = tile
+        if tile.feature and radius >= 5:
+            symbol, ink = {
+                "Forest": ("♠", "#145638"),
+                "Mountain": ("▲", "#534a45"),
+                "River": ("≈", "#18568b"),
+            }[tile.feature]
+            tile_items[
+                canvas.create_text(
+                    x,
+                    y,
+                    text=symbol,
+                    fill=ink,
+                    font=("TkDefaultFont", -max(7, round(radius)), "bold"),
+                    tags=("feature",),
+                )
+            ] = tile
         if index in conquest_colors:
             for band in CONQUEST_BANDS:
                 if band:
@@ -184,6 +201,7 @@ def draw_map(
                 max(4, radius * 0.52),
                 unit_colors[unit.controller],
                 player_number=player_numbers[unit.controller],
+                idle=unit.tile_index in idle_tiles,
                 selected=unit_selected and tile is selected_tile,
                 health=unit.health / unit.spec.max_health,
             ):

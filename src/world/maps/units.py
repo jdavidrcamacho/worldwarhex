@@ -37,6 +37,8 @@ class MapUnit:
     used_actions: tuple[str, ...] = ()
     deployed_round: int = 0
     controller: str = "human"
+    experience: int = 0
+    entrenched: bool = False
 
     def __post_init__(self) -> None:
         """Initialize unspecified statistics to their unit type limits."""
@@ -62,19 +64,19 @@ class MapUnit:
         """Check whether the unit type supports the named recovery action."""
         return stat in STAT_ACTIONS and (stat != "defence" or self.spec.can_entrench)
 
-    def can_recover(self, stat: str) -> bool:
+    def can_recover(self, stat: str, round_number: int) -> bool:
         """Check whether a supported, depleted stat can be queued for recovery."""
         return (
             self.has_recovery_action(stat)
-            and stat not in self.recovery
+            and self.can_move(round_number)
             and getattr(self, stat) < self.stat_limit(stat)
         )
 
-    def queue_recovery(self, stat: str) -> "MapUnit":
+    def queue_recovery(self, stat: str, round_number: int) -> "MapUnit":
         """Schedule one supported stat to recover at the next round boundary."""
-        if not self.can_recover(stat):
+        if not self.can_recover(stat, round_number):
             return self
-        return replace(self, recovery=(*self.recovery, stat))
+        return replace(self, recovery=(stat,))
 
     @property
     def secondary_action(self) -> Optional[str]:
@@ -84,9 +86,11 @@ class MapUnit:
         return "deploy" if self.spec.can_deploy else None
 
     def can_move(self, round_number: int) -> bool:
-        """Check the shared round limit for movement and tactical orders."""
-        return round_number not in (self.deployed_round, self.last_moved_round) and all(
-            action not in self.used_actions for action in TACTICAL_ACTIONS
+        """Movement, tactical orders and recovery share one decision per round."""
+        return (
+            not self.recovery
+            and round_number not in (self.deployed_round, self.last_moved_round)
+            and all(action not in self.used_actions for action in TACTICAL_ACTIONS)
         )
 
     def can_use_action(self, action: str, round_number: int) -> bool:
@@ -103,13 +107,18 @@ class MapUnit:
             return self
         return replace(self, used_actions=(*self.used_actions, action))
 
-    def recover(self, round_number: int) -> "MapUnit":
+    def recover(self, round_number: int, *, supplied: bool = True) -> "MapUnit":
         """Apply queued recovery, restore stationary naval defence, and clear round orders."""
         updated = {
             stat: min(self.stat_limit(stat), getattr(self, stat) + 10)
             for stat in self.recovery
-            if self.has_recovery_action(stat)
+            if self.has_recovery_action(stat) and (supplied or stat == "defence")
         }
+        entrenched = "defence" in updated
+        if entrenched and self.entrenched:
+            updated["defence"] = min(self.spec.max_defence, self.defence + 15)
         if self.spec.terrain == "Sea" and self.last_moved_round != round_number:
             updated["defence"] = min(self.spec.max_defence, self.defence + 10)
-        return replace(self, recovery=(), used_actions=(), **updated)
+        return replace(
+            self, recovery=(), used_actions=(), entrenched=entrenched, **updated
+        )

@@ -46,6 +46,8 @@ class TileGraph:
         distance: int,
         terrain: Optional[str] = None,
         occupied: AbstractSet[int] = frozenset(),
+        *,
+        stop_at_rough: bool = False,
     ) -> set[int]:
         """Walk at most distance edges, optionally filtering terrain and occupancy."""
         frontier = {start}
@@ -54,6 +56,7 @@ class TileGraph:
             frontier = {
                 neighbor
                 for index in frontier
+                if not stop_at_rough or index == start or not self.tiles[index].feature
                 for neighbor in self.neighbors[index]
                 if neighbor not in seen
                 and neighbor not in occupied

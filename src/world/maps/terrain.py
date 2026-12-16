@@ -4,14 +4,34 @@ from math import atan2, ceil, exp, sin, tau
 from random import Random
 from typing import Optional
 
+from . import layouts
 from .hexes import COLUMNS, ROWS, SUPPORTED_MAP_SIZES, Tile, hex_centers
+from .player_setup import MAX_PLAYERS
 
-LAND_ONLY = "Land only"
+LAND_ONLY = "Land"
 ARCHIPELAGO = "Archipelago"
 TWO_CONTINENTS = "Two continents"
 PANGAEA = "Pangaea"
-INLAND_SEA = "Inland Sea"
-MAP_TYPES = (PANGAEA, INLAND_SEA, LAND_ONLY, ARCHIPELAGO, TWO_CONTINENTS)
+INLAND_SEA = "Inland sea"
+RANDOM = "Random"
+FOUR_CONTINENTS = "Four continents"
+MEDITERRANEAN = "Mediterranean"
+FRACTAL = "Fractal"
+SYMMETRICAL = "Symmetrical"
+CUSTOM = "Custom"
+MAP_TYPES = (
+    PANGAEA,
+    INLAND_SEA,
+    LAND_ONLY,
+    ARCHIPELAGO,
+    TWO_CONTINENTS,
+    RANDOM,
+    FOUR_CONTINENTS,
+    MEDITERRANEAN,
+    FRACTAL,
+    SYMMETRICAL,
+    CUSTOM,
+)
 
 
 def irregular_oval(
@@ -108,7 +128,12 @@ def elevation_land(rng: Random, centers: list[tuple[float, float]]) -> set[int]:
 
 
 def generate_terrain(
-    rng: Random, map_type: Optional[str], size: tuple[int, int] = (COLUMNS, ROWS)
+    rng: Random,
+    map_type: Optional[str],
+    size: tuple[int, int] = (COLUMNS, ROWS),
+    *,
+    land_percent: int = 50,
+    players: int = MAX_PLAYERS,
 ) -> list[Tile]:
     """Return tiles in column order using the selected layout or default elevation field."""
     if size not in SUPPORTED_MAP_SIZES:
@@ -126,6 +151,27 @@ def generate_terrain(
         land = archipelago(rng, columns, rows)
     elif map_type == TWO_CONTINENTS:
         land = two_continents(rng, columns, rows)
+    elif map_type == RANDOM:
+        land = {i for i in range(len(centers)) if rng.random() < 0.5}
+        if len(land) < MAX_PLAYERS:
+            # Even an exceptionally watery map needs enough land for every capital.
+            land.update(rng.sample(range(len(centers)), MAX_PLAYERS))
+    elif map_type == FOUR_CONTINENTS:
+        land = layouts.four_continents(rng, columns, rows)
+    elif map_type == MEDITERRANEAN:
+        land = layouts.mediterranean(rng, columns, rows)
+    elif map_type == FRACTAL:
+        land = layouts.fractal(rng, columns, rows)
+    elif map_type == SYMMETRICAL:
+        land = {
+            x * rows + y
+            for x in range(columns)
+            for y in range(rows)
+            if ((2 * x / (columns - 1) - 1) ** 2 + (2 * y / (rows - 1) - 1) ** 2)
+            <= 0.94**2
+        }
+    elif map_type == CUSTOM:
+        land = layouts.custom(rng, columns, rows, land_percent, players)
     elif map_type is None:
         land = elevation_land(rng, centers)
     else:

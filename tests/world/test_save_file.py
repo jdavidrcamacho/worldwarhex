@@ -148,6 +148,46 @@ class SaveFileTests(unittest.TestCase):
         self.path = Path(directory.name) / "world.json"
         self.world = generate_world(Random(42))
 
+    def test_legacy_recovery_cannot_stack_with_other_orders(self):
+        world = self.world
+        tile = next(
+            t for t in world.tiles if t.terrain == "Land" and not world.owner(t)
+        )
+        unit = MapUnit(
+            "infantry",
+            world.graph.index(tile),
+            controller=world.active_player.player_id,
+            health=65,
+            defence=50,
+            recovery=("health", "defence"),
+        )
+        save_world(self.path, replace(world, units=(unit,)))
+        self.assertEqual(load_world(self.path).units[0].recovery, ("health",))
+        claiming = replace(unit, used_actions=("conquer",))
+        save_world(
+            self.path,
+            replace(
+                world,
+                units=(claiming,),
+                pending_conquests=((unit.tile_index, unit.controller),),
+            ),
+        )
+        before = self.path.read_bytes()
+        loaded = load_world(self.path)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertFalse(loaded.units[0].recovery)
+        resolved = loaded.next_round()
+        self.assertEqual(
+            resolved.owner(resolved.tiles[unit.tile_index]).player_id, unit.controller
+        )
+        self.assertEqual(
+            (resolved.units[0].health, resolved.units[0].defence), (65, 50)
+        )
+        invalid = replace(unit, used_actions=("attack", "conquer"))
+        save_world(self.path, replace(world, units=(invalid,)))
+        with self.assertRaisesRegex(ValueError, "conflicting unit orders"):
+            load_world(self.path)
+
     def test_round_and_capital_changes_survive_loading(self):
         human, computer = self.world.players
         edited = replace(
@@ -228,7 +268,7 @@ class SaveFileTests(unittest.TestCase):
         self.assertIn(capital_index, next_round.movement_tiles(origin))
         moved = next_round.move(origin, capital_index)
         self.assertNotEqual(next_round, moved)
-        unit = replace(moved.units[0], name="First Division").queue_recovery("defence")
+        unit = replace(moved.units[0], name="First Division")
         moved = moved.update_unit(
             unit.use_action("rename", moved.round_number)
             .use_action("attack", moved.round_number)
@@ -241,6 +281,12 @@ class SaveFileTests(unittest.TestCase):
         self.assertFalse(loaded.units[0].can_use_action("rename", loaded.round_number))
         self.assertFalse(loaded.units[0].can_use_action("attack", loaded.round_number))
         self.assertFalse(loaded.units[0].can_use_action("conquer", loaded.round_number))
+        ready = loaded.next_round()
+        self.assertEqual(ready.units[0].defence, 50)
+        queued = ready.units[0].queue_recovery("defence", ready.round_number)
+        save_world(self.path, ready.update_unit(queued))
+        loaded = load_world(self.path)
+        self.assertFalse(loaded.units[0].can_move(loaded.round_number))
         self.assertEqual(loaded.next_round().units[0].defence, 60)
 
     def test_ownership_and_province_orders_survive_loading(self):

@@ -97,11 +97,28 @@ def decode_world(data: dict) -> WorldState:
         map_units = load_units(records, tiles, round_number, player_keys)
     except TypeError as error:
         raise ValueError("The save file has invalid unit data.") from error
+    history = data.get("history", [])
+    if not isinstance(history, list) or len(history) > 500:
+        raise ValueError("Invalid history.")
+    for event in history:
+        if (
+            not isinstance(event, list)
+            or len(event) != 4
+            or type(event[0]) is not int
+            or not 1 <= event[0] <= round_number
+            or not all(isinstance(item, str) for item in event[1:])
+            or event[1] not in player_keys
+            or (event[2] and event[2] not in player_keys)
+            or not event[3].isprintable()
+            or len(event[3]) > 512
+        ):
+            raise ValueError("Invalid history entry.")
     world = WorldState(
         tiles,
         tuple(players),
         round_number=round_number,
         units=map_units,
+        history=tuple(tuple(entry) for entry in history),
         active_seat=active_seat,
         first_seat=first_seat,
     )

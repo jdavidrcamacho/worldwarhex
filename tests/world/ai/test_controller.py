@@ -9,11 +9,57 @@ from world.maps.generation import generate_world
 from world.maps.hexes import Tile
 from world.maps.model import Player, WorldState
 from world.maps.player_setup import PlayerSetup
-from world.maps.terrain import LAND_ONLY
+from world.maps.production import Production
+from world.maps.terrain import ARCHIPELAGO, LAND_ONLY
 from world.maps.units import MapUnit
 
 
 class ComputerTurnTests(unittest.TestCase):
+    def test_island_computers_expand_beyond_their_starting_islands(self):
+        roster = tuple(PlayerSetup(c, c, "computer") for c in ("Red", "Blue"))
+        world = generate_world(
+            Random(0), roster=roster, map_type=ARCHIPELAGO, size=(28, 18)
+        )
+        turns = []
+        world = world.next_turn(
+            on_turn=lambda number, player: turns.append((number, player.name))
+        )
+        self.assertEqual(turns, [(1, "Red"), (1, "Blue")])
+        # Each starting island has nine land hexes.
+        for _ in range(110):
+            world = world.next_turn()
+            if any(len(world.controlled_tiles(p)) > 9 for p in world.players):
+                break
+        self.assertTrue(any(len(world.controlled_tiles(p)) > 9 for p in world.players))
+
+    def test_full_island_replaces_one_stranded_reserve_with_a_transport(self):
+        tiles = [
+            Tile(0, i * sqrt(3), terrain)
+            for i, terrain in enumerate(("Land", "Sea", "Land"))
+        ]
+        players = (
+            Player("Human", "human", "#d64545", tiles[2], "Home", "human"),
+            Player("AI", "computer", "#348ce0", tiles[0], "Base", "computer"),
+        )
+        world = WorldState(tiles, players)
+        port = tiles[0]
+        world = world.with_production(port, Production(ready=("infantry", "infantry")))
+        waiting = play_computer_turn(world, "computer")
+        self.assertEqual(waiting.production_at(port), world.production_at(port))
+        world = world.with_province(
+            port,
+            replace(
+                world.province_at(port),
+                resources=CapitalResources(1000, 1000, 2000, 20),
+            ),
+        )
+        updated = play_computer_turn(world, "computer")
+        self.assertEqual(
+            updated.production_at(port),
+            Production(ready=("infantry",), pending=("transport",)),
+        )
+        self.assertEqual(updated.unit_count(players[1]), 2)
+
     def test_computer_production_responds_to_local_threats(self):
         for threat, terrain, expected in (
             ("infantry", "Land", "artillery"),

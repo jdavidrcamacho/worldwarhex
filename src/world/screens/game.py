@@ -10,17 +10,21 @@ from typing import Callable, Optional
 from .. import GAME_NAME
 from ..capitals.names import validate_city_name
 from ..maps.canvas import draw_map
+from ..maps.combat import attacker_win_chance
 from ..maps.combat_overlay import CombatFlash
 from ..maps.hexes import Tile
-from ..maps.model import WorldState
+from ..maps.model import Player, WorldState
 from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import MapUnit, validate_unit_name
 from ..maps.viewport import MapViewport
-from ..save_file import save_world
+from ..save_file import autosave, save_world
+from .computer_turn import ComputerTurn, Step
 from .map_navigation import bind_map_navigation
+from .minimap import Minimap
 from .panel_resize import DEFAULT_PANEL_WIDTH, build_panel_divider
 from .province_panel import build_province_panel
 from .results import show_match_results
+from .round_summary import round_summary
 from .theme import BACKGROUND, INK, PANEL, action_button
 from .unit_panel import build_unit_panel
 
@@ -30,30 +34,39 @@ def show_game(
 ) -> None:
     """Populate the game screen with a map and its controls."""
     header = tk.Frame(screen, bg=BACKGROUND)
-    header.pack(fill="x", padx=24, pady=(16, 8))
+    header.pack(fill="x", padx=10, pady=(8, 6))
+    tools = tk.Frame(header, bg=BACKGROUND)
+    tools.pack(side="left")
+    heading = tk.Frame(tools, bg=BACKGROUND)
+    heading.pack(fill="x")
     tk.Label(
-        header,
+        heading,
         text=GAME_NAME,
         bg=BACKGROUND,
         fg=INK,
-        font=("TkDefaultFont", 20, "bold"),
+        font=("TkDefaultFont", 14, "bold"),
     ).pack(side="left")
-    round_label = tk.Label(
-        header, text=f"Round {world.round_number}", bg=BACKGROUND, fg=INK
-    )
-    local_multiplayer = len(world.human_seats) > 1
-    active_label = tk.Label(
-        header,
-        text=world.active_player.name,
+    counts = tk.Label(
+        heading,
         bg=BACKGROUND,
-        fg=world.active_player.color,
-        font=("TkDefaultFont", 11, "bold"),
-        wraplength=155,
+        fg=INK,
+        justify="left",
+        font=("TkDefaultFont", 9, "bold"),
     )
-    if local_multiplayer:
-        active_label.pack(side="left", padx=(16, 8))
+    counts.pack(side="right", padx=(8, 0))
+    turn_info = tk.Frame(header, bg=BACKGROUND)
+    round_label = tk.Label(turn_info, bg=BACKGROUND, fg=INK)
+    round_label.pack()
+    active_label = tk.Label(
+        turn_info,
+        bg=BACKGROUND,
+        fg=INK,
+        font=("TkDefaultFont", 10, "bold"),
+        wraplength=150,
+    )
+    active_label.pack()
     footer = tk.Frame(screen, bg=BACKGROUND)
-    footer.pack(side="bottom", fill="x", padx=24, pady=(8, 16))
+    footer.pack(side="bottom", fill="x", padx=8, pady=(6, 8))
     map_area = tk.Frame(screen, bg=BACKGROUND)
     map_area.pack(fill="both", expand=True)
     canvas = tk.Canvas(map_area, bg=BACKGROUND, highlightthickness=0)
@@ -74,25 +87,93 @@ def show_game(
     }
     combat_flash = CombatFlash(canvas, viewport)
 
+    baseline = world.statistics
+    summary = ""
+    playing: Optional[ComputerTurn] = None
+
+    def report_round(before: WorldState, after: WorldState) -> None:
+        nonlocal baseline, summary
+        summary = f"Round {before.round_number}\n\n" + round_summary(
+            before, after, baseline
+        )
+        baseline = after.statistics
+        summary_button.configure(state=tk.NORMAL)
+
+    def select_idle() -> None:
+        """Cycle through actionable units and bring the selection into view."""
+        nonlocal \
+            selected_tile, \
+            unit_selected, \
+            pending_deploy, \
+            unit_destination_order, \
+            combat_feedback
+        idle = world.idle_units()
+        if not idle:
+            return
+        current = world.unit_at(selected_tile) if unit_selected else None
+        index = (idle.index(current) + 1) % len(idle) if current in idle else 0
+        selected_tile = world.tiles[idle[index].tile_index]
+        unit_selected = True
+        pending_deploy = unit_destination_order = None
+        combat_feedback = ""
+        refresh_selection()
+        show_panel()
+        canvas.update_idletasks()
+        viewport.center_on(selected_tile)
+        canvas.focus_set()
+        redraw()
+
+    idle_button = action_button(tools, compact=True, command=select_idle)
+    idle_button.pack(side="left", padx=(0, 5))
+    summary_button = action_button(
+        tools,
+        compact=True,
+        text="Round recap",
+        state=tk.DISABLED,
+        command=lambda: messagebox.showinfo(
+            summary_button.cget("text"), summary, parent=screen
+        ),
+    )
+    summary_button.pack(side="left")
+
     def redraw(_event=None) -> None:
         """Render the current map and rebuild the canvas hit-test lookup."""
         nonlocal tile_items
+        if playing:
+            return
         targeting = "deploy" if pending_deploy else unit_destination_order or "move"
         unit = world.unit_at(selected_tile) if targeting == "attack" else None
         if unit is not None and unit.spec.fire_range:
             targeting = "fire"
+        idle_tiles = frozenset(u.tile_index for u in world.idle_units())
         tile_items = draw_map(
             canvas,
             world,
             selected_tile,
             viewport,
-            world.units,
+            world.visible_units(),
             destinations,
             unit_selected=unit_selected,
+            idle_tiles=idle_tiles,
             pending_conquests=world.pending_conquests,
             targeting=targeting,
         )
         combat_flash.draw()
+        minimap.refresh(world)
+        idle_count = len(idle_tiles)
+        counts.configure(
+            text=(
+                f"Units: {world.player_unit_count}/{world.unit_limit(world.active_player)}\nAvailable: {idle_count}"
+                if world.can_issue_orders
+                else ""
+            )
+        )
+        idle_button.configure(
+            text="Next unit",
+            state=tk.NORMAL if idle_count else tk.DISABLED,
+        )
+
+    minimap = Minimap(canvas, world, viewport, redraw)
 
     def refresh_selection() -> None:
         """Refresh the selected panel and highlight legal destinations for pending orders."""
@@ -127,6 +208,7 @@ def show_game(
                     else bool(landing_tiles),
                     bool(attack_tiles),
                     combat_feedback,
+                    world.supplied(unit),
                     world.can_issue_orders
                     and unit.controller == world.active_player.player_id,
                 )
@@ -149,6 +231,15 @@ def show_game(
         nonlocal world, unit_selected, combat_feedback
         attacker = world.unit_at(selected_tile)
         defender = world.unit_at(target)
+        chance = attacker_win_chance(attacker, defender, target)
+        if not messagebox.askyesno(
+            "Combat preview",
+            f"{attacker.display_name} vs {defender.display_name}\n"
+            f"Chance to win the exchange: {chance:.1%}\n\nAttack now?",
+            parent=screen,
+            default=messagebox.NO,
+        ):
+            return selected_tile
         world, exchange = world.attack(
             selected_tile, world.graph.index(target), random()
         )
@@ -287,6 +378,7 @@ def show_game(
         ):
             world = world.produce(selected_tile, unit)
             refresh_selection()
+            redraw()
 
     def deploy_unit(unit: str) -> None:
         """Enter deployment targeting for a ready unit with a legal destination."""
@@ -343,13 +435,9 @@ def show_game(
 
     def delete_unit() -> None:
         """Confirm removal of an eligible unit and refresh the map and panel."""
-        nonlocal world, unit_selected
+        nonlocal world, unit_selected, unit_destination_order
         unit = editable_unit()
-        if (
-            unit is None
-            or not unit.can_move(world.round_number)
-            or unit_destination_order
-        ):
+        if unit is None:
             return
         if not messagebox.askyesno(
             "Delete unit",
@@ -359,6 +447,7 @@ def show_game(
         ):
             return
         world = world.delete_unit(selected_tile)
+        unit_destination_order = None
         unit_selected = False
         refresh_selection()
         redraw()
@@ -369,8 +458,18 @@ def show_game(
         unit = editable_unit()
         if unit is None:
             return
-        world = world.update_unit(unit.queue_recovery(stat))
+        if not world.can_recover(unit, stat):
+            return
+        world = world.update_unit(unit.queue_recovery(stat, world.round_number))
         refresh_selection()
+        redraw()
+
+    def cancel_order() -> None:
+        nonlocal world
+        if editable_unit() is not None:
+            world = world.cancel_order(selected_tile)
+            refresh_selection()
+            redraw()
 
     def use_unit_order(action: str) -> None:
         """Queue conquest immediately or begin targeting for deployment or attack."""
@@ -407,37 +506,97 @@ def show_game(
         """Show the final round, standings, and cumulative statistics."""
         show_match_results(screen, world, result_text())
 
+    def show_turn(round_number: int, player: Player) -> None:
+        """Paint each seat before its orders run, including automatic computer turns."""
+        round_label.configure(text=f"Round {round_number}")
+        active_label.configure(text=f"({player.name})", fg=player.color)
+        turn_info.update_idletasks()
+
     def refresh_turn() -> None:
-        """Update the header and primary button for active play, spectating, or results."""
-        round_label.configure(text=f"Round {world.round_number}")
+        """Show the active player or the next computer to play in spectator mode."""
         if world.result:
+            round_label.configure(text=f"Round {world.round_number}")
             active_label.configure(text=result_text(), fg=INK)
             next_button.configure(text="Results", command=show_result)
-        elif not world.human_seats:
-            active_label.configure(text="Spectating", fg=INK)
-            next_button.configure(text="Next round")
-        else:
-            active_label.configure(
-                text=world.active_player.name, fg=world.active_player.color
-            )
-            next_button.configure(
-                text="Next turn" if len(world.human_seats) > 1 else "Next round"
-            )
-        if local_multiplayer or world.result or not world.human_seats:
-            active_label.pack(side="left", padx=(16, 8))
+            return
+        player = (
+            world.active_player
+            if world.human_seats
+            else world.players[world.turn_order()[0]]
+        )
+        show_turn(world.round_number, player)
+        next_button.configure(
+            text="Next turn" if len(world.human_seats) > 1 else "Next round"
+        )
 
     def next_turn() -> None:
         """Advance play, reconcile the selection with the new state, and announce any result."""
-        nonlocal \
-            world, \
-            combat_feedback, \
-            pending_deploy, \
-            unit_destination_order, \
-            unit_selected
+        nonlocal world, combat_feedback, playing
+        if playing:
+            playing.finish()
+            return
+        remaining = len(world.idle_units())
+        if remaining and not messagebox.askyesno(
+            "End turn?",
+            f"{remaining} idle unit{'s' if remaining != 1 else ''} can still act. End your turn?",
+            parent=screen,
+            default=messagebox.NO,
+        ):
+            return
         combat_feedback = ""
         previous_player = world.active_player
         combat_flash.clear()
-        world = world.next_turn(on_combat=combat_flash.show)
+        playback = ComputerTurn()
+
+        def resolved(before: WorldState, after: WorldState) -> None:
+            report_round(before, after)
+            playback.resolution(before, after)
+
+        world = world.next_turn(on_action=playback.action, on_round=resolved)
+        try:
+            autosave(save_path, world)
+        except OSError as error:
+            messagebox.showwarning("Autosave failed", str(error), parent=screen)
+        if playback.steps:
+            playing = playback
+            hide_panel()
+            idle_button.configure(state=tk.DISABLED)
+            summary_button.configure(state=tk.DISABLED)
+            for button in footer.winfo_children():
+                if button.cget("text") != "Exit":
+                    button.configure(state=tk.DISABLED)
+            next_button.configure(text="Skip")
+            playback.play(map_area, announce_step, lambda: finish_turn(previous_player))
+        else:
+            finish_turn(previous_player)
+
+    def announce_step(step: Step) -> None:
+        if step.player is None:
+            round_label.configure(text=f"Round {step.world.round_number}")
+            active_label.configure(text="Territory captured", fg=INK)
+            counts.configure(text="")
+            return
+        show_turn(step.world.round_number, step.player)
+        if step.exchange:
+            action = "Combat"
+        elif step.source is None:
+            action = "Computer turn"
+        elif step.source == step.target:
+            action = "Conquering"
+        else:
+            action = "Moving"
+        counts.configure(text=action)
+
+    def finish_turn(previous_player: Player) -> None:
+        nonlocal playing, pending_deploy, unit_destination_order, unit_selected
+        if playing:
+            playing = None
+            for button in footer.winfo_children():
+                button.configure(state=tk.NORMAL)
+            summary_button.configure(state=tk.NORMAL if summary else tk.DISABLED)
+            if selected_tile is not None:
+                show_panel()
+            canvas.focus_set()
         if world.result or world.active_player.player_id != previous_player.player_id:
             close_panel()
         else:
@@ -468,23 +627,15 @@ def show_game(
                 messagebox.showerror("Could not save game", str(error), parent=screen)
 
     def show_players() -> None:
-        """Show which player name corresponds to each numbered map badge."""
-        messagebox.showinfo(
-            "Players",
-            "\n".join(
-                f"{number} · {player.name}"
-                for number, player in enumerate(world.players, 1)
-            ),
-            parent=screen,
-        )
+        show_match_results(screen, world, "Players")
 
     next_button = action_button(
         header, text="Next round", command=next_turn, primary=True
     )
     next_button.pack(side="right")
+    turn_info.pack(side="right", padx=(0, 8))
     refresh_turn()
-    round_label.pack(side="right", padx=(0, 8))
-    action_button(footer, text="Exit", command=on_exit).pack(side="right")
+    action_button(footer, text="Exit", width=4, command=on_exit).pack(side="right")
     action_button(footer, text="Save game", command=save_game).pack(
         side="right", padx=(0, 8)
     )
@@ -498,10 +649,29 @@ def show_game(
         panel, rename_capital, increase_resources, produce_unit, deploy_unit
     )
     unit_panel, refresh_unit = build_unit_panel(
-        panel, rename_unit, start_move, delete_unit, queue_recovery, use_unit_order
+        panel,
+        rename_unit,
+        start_move,
+        delete_unit,
+        cancel_order,
+        queue_recovery,
+        use_unit_order,
     )
     canvas.pack(side="left", fill="both", expand=True)
     canvas.bind("<Configure>", redraw)
     canvas.bind("<Button-1>", select_tile)
     canvas.bind("<Escape>", cancel_selection)
     bind_map_navigation(canvas, footer, viewport, redraw)
+    action_button(footer, text="Minimap", width=7, command=minimap.toggle).pack(
+        side="left", padx=4
+    )
+    for key, command in (
+        ("n", select_idle),
+        ("m", minimap.toggle),
+        ("p", show_players),
+        ("r", summary_button.invoke),
+        ("Control-s", save_game),
+        ("Control-Return", next_button.invoke),
+    ):
+        canvas.bind(f"<{key}>", lambda _event, run=command: None if playing else run())
+    canvas.focus_set()

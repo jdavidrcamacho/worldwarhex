@@ -1,11 +1,20 @@
 """Validate individual tiles, units, and production records from saves."""
 
-from ..maps.hexes import CAPITAL_CITY, SUPPORTED_MAP_SIZES, Tile, hex_centers
+from dataclasses import replace
+
+from ..maps.hexes import (
+    CAPITAL_CITY,
+    DEFENCE_BONUS,
+    SUPPORTED_MAP_SIZES,
+    Tile,
+    hex_centers,
+)
 from ..maps.production import Production
 from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import (
     ROUND_ACTIONS,
     STAT_ACTIONS,
+    TACTICAL_ACTIONS,
     MapUnit,
     validate_unit_name,
 )
@@ -28,6 +37,10 @@ def load_tiles(records: list[dict]) -> list[Tile]:
         if (
             (tile.x, tile.y) != center
             or tile.terrain not in ("Land", "Sea")
+            or (
+                tile.feature is not None
+                and (tile.terrain != "Land" or tile.feature not in DEFENCE_BONUS)
+            )
             or tile.structure not in (None, CAPITAL_CITY)
         ):
             raise ValueError("The save file has an invalid map.")
@@ -44,6 +57,8 @@ def load_units(
     units = []
     occupied = set()
     for record in records:
+        if isinstance(record, dict):
+            record = {"experience": 0, "entrenched": False, **record}
         if (
             not isinstance(record, dict)
             or record.keys() != MapUnit.__dataclass_fields__.keys()
@@ -83,7 +98,11 @@ def load_units(
         record["used_actions"] = tuple(used_actions)
         unit = MapUnit(**record)
         if (
-            not isinstance(unit.controller, str)
+            type(unit.experience) is not int
+            or not 0 <= unit.experience <= 10
+            or type(unit.entrenched) is not bool
+            or (unit.entrenched and not unit.spec.can_entrench)
+            or not isinstance(unit.controller, str)
             or unit.controller not in player_keys
             or type(unit.tile_index) is not int
             or not 0 <= unit.tile_index < len(tiles)
@@ -99,6 +118,20 @@ def load_units(
         occupied.add(unit.tile_index)
         if unit.name:
             validate_unit_name(unit.name)
+        tactical = set(unit.used_actions).intersection(TACTICAL_ACTIONS)
+        # A victorious attacker can advance as part of the same order.
+        if len(tactical) > 1 or (
+            tactical
+            and (
+                unit.deployed_round == round_number
+                or (unit.last_moved_round == round_number and "attack" not in tactical)
+            )
+        ):
+            raise ValueError("The save file has conflicting unit orders.")
+        # Older v6 games allowed recovery alongside orders and multiple recoveries.
+        if unit.recovery:
+            ready = replace(unit, recovery=())
+            unit = ready.queue_recovery(unit.recovery[0], round_number)
         units.append(unit)
     return tuple(units)
 

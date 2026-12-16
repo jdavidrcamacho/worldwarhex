@@ -2,6 +2,7 @@
 
 import tkinter as tk
 from tkinter import ttk
+from tkinter.scrolledtext import ScrolledText
 
 from ..capitals.resources import RESOURCE_FIELDS
 from ..maps.model import WorldState
@@ -11,7 +12,7 @@ from .theme import INK, PANEL, action_button
 def show_match_results(parent: tk.Misc, world: WorldState, outcome: str) -> None:
     """Display lifetime counters and remaining resources for each roster seat."""
     dialog = tk.Toplevel(parent)
-    dialog.title("Game results")
+    dialog.title("Game results" if world.result else "Player statistics")
     dialog.transient(parent.winfo_toplevel())
     dialog.configure(bg=PANEL, padx=14, pady=14)
     tk.Label(
@@ -33,12 +34,27 @@ def show_match_results(parent: tk.Misc, world: WorldState, outcome: str) -> None
 
     notebook = ttk.Notebook(dialog)
     notebook.pack(fill="both", expand=True)
-    units, available, used = [], [], []
-    for player, stats in zip(world.players, world.statistics):
-        standing = "Eliminated" if player.eliminated else "Winner"
+    units, available, used, forces = [], [], [], []
+    for number, (player, stats) in enumerate(zip(world.players, world.statistics), 1):
+        name = f"{number} · {player.name}"
+        standing = (
+            "Eliminated"
+            if player.eliminated
+            else ("Winner" if world.result else "Active")
+        )
+        army = [unit for unit in world.units if unit.controller == player.player_id]
+        forces.append(
+            (
+                name,
+                len(world.controlled_tiles(player)),
+                len(army),
+                sum(u.health for u in army),
+                sum(u.attack for u in army),
+            )
+        )
         units.append(
             (
-                player.name,
+                name,
                 standing,
                 stats.units_built,
                 stats.units_destroyed,
@@ -53,19 +69,18 @@ def show_match_results(parent: tk.Misc, world: WorldState, outcome: str) -> None
             totals["factories"] += factories
             totals["food"] += resources.food
             totals["energy"] += resources.energy
-        available.append((player.name, *(f"{value:,}" for value in totals.values())))
-        used.append(
-            (player.name, f"{stats.manpower_used:,}", f"{stats.factories_used:,}")
-        )
+        available.append((name, *(f"{value:,}" for value in totals.values())))
+        used.append((name, f"{stats.manpower_used:,}", f"{stats.factories_used:,}"))
 
     for title, headers, rows in (
+        ("Forces", ("Player", "Land", "Deployed", "Health", "Attack"), forces),
         ("Units", ("Player", "Standing", "Built", "Destroyed", "Lost"), units),
         (
-            "Resources available",
+            "Resources",
             ("Player", "Manpower", "Food", "Energy", "Factories"),
             available,
         ),
-        ("Production capacity used", ("Player", "Manpower", "Factories"), used),
+        ("Capacity used", ("Player", "Manpower", "Factories"), used),
     ):
         table = ttk.Treeview(
             notebook, columns=headers, show="headings", height=len(rows)
@@ -81,6 +96,20 @@ def show_match_results(parent: tk.Misc, world: WorldState, outcome: str) -> None
             table.insert("", "end", values=row)
         notebook.add(table, text=title)
 
+    history = ScrolledText(
+        notebook,
+        width=56,
+        height=10,
+        wrap="word",
+        bg=PANEL,
+        fg=INK,
+        font=("TkDefaultFont", 10),
+    )
+    history.insert(
+        "1.0", "\n\n".join(world.visible_history()) or "No events to report."
+    )
+    history.configure(state="disabled")
+    notebook.add(history.master, text="History")
     action_button(dialog, text="Close", command=dialog.destroy).pack(
         anchor="e", pady=(12, 0)
     )

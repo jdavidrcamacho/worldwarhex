@@ -14,11 +14,14 @@ def build_unit_panel(
     on_rename: Callable[[], None],
     on_move: Callable[[], None],
     on_delete: Callable[[], None],
+    on_cancel: Callable[[], None],
     on_recover: Callable[[str], None],
     on_order: Callable[[str], None],
 ) -> tuple[
     tk.Frame,
-    Callable[[MapUnit, Player, int, bool, bool, int, bool, bool, str, bool], None],
+    Callable[
+        [MapUnit, Player, int, bool, bool, int, bool, bool, str, bool, bool], None
+    ],
 ]:
     """Build the unit details panel and return a callback for rendering the selected unit."""
     panel = tk.Frame(parent, bg=PANEL, padx=12, pady=10)
@@ -26,7 +29,7 @@ def build_unit_panel(
     title = tk.Label(
         panel, bg=PANEL, fg=INK, font=("TkDefaultFont", 11, "bold"), anchor="w"
     )
-    title.grid(row=0, column=0, columnspan=2, sticky="ew", padx=(0, 8))
+    title.grid(row=0, column=0, columnspan=3, sticky="ew", padx=(0, 8))
     owner_label = tk.Label(panel, anchor="w", justify="left", padx=5)
     owner_label.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(3, 0))
     owner_label.bind(
@@ -86,26 +89,29 @@ def build_unit_panel(
         can_use_secondary: bool,
         can_attack: bool,
         combat_feedback: str,
+        supplied: bool,
         editable: bool,
     ) -> None:
         """Render unit stats and orders, disabling controls when editing is unavailable."""
-        title.configure(text=unit.spec.name)
+        title.configure(
+            text=unit.spec.name
+            + (f" · XP {unit.experience}" if unit.experience else "")
+        )
         owner_label.configure(
             text=f"{player_number} · {owner.name}",
             bg=owner.color,
             fg=marker_ink(owner.color),
         )
         name.configure(text=unit.name)
+        pending = bool(unit.recovery or "conquer" in unit.used_actions)
         move.configure(
+            text="Cancel" if pending else "Move",
+            command=on_cancel if pending else on_move,
             state=tk.NORMAL
-            if editable and can_move and not choosing_destination
-            else tk.DISABLED
+            if editable and (pending or can_move) and not choosing_destination
+            else tk.DISABLED,
         )
-        delete.configure(
-            state=tk.NORMAL
-            if editable and unit.can_move(round_number) and not choosing_destination
-            else tk.DISABLED
-        )
+        delete.configure(state=tk.NORMAL if editable else tk.DISABLED)
         rename.configure(
             state=tk.NORMAL
             if editable and unit.can_use_action("rename", round_number)
@@ -143,13 +149,24 @@ def build_unit_panel(
         if unit.recovery:
             queued = ", ".join(STAT_ACTIONS[stat] for stat in unit.recovery)
             message += ("\n" if message else "") + f"Next round: {queued}"
-        status.configure(text=message if editable else "")
+        if (
+            unit.entrenched
+            and unit.defence < unit.spec.max_defence
+            and not choosing_destination
+        ):
+            message += ("\n" if message else "") + "Consecutive entrenchment +15"
+        if not supplied:
+            message += ("\n" if message else "") + "Out of supply"
+        status.configure(text=message)
         for stat, (value, button) in fields.items():
             value.configure(text=f"{getattr(unit, stat)}/{unit.stat_limit(stat)}")
             if unit.has_recovery_action(stat):
                 button.configure(
                     state=tk.NORMAL
-                    if editable and unit.can_recover(stat)
+                    if editable
+                    and not choosing_destination
+                    and (stat == "defence" or supplied)
+                    and unit.can_recover(stat, round_number)
                     else tk.DISABLED
                 )
                 button.grid()

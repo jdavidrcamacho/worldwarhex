@@ -47,6 +47,7 @@ class WorldState:
     result: Optional[GameResult] = None
     statistics: tuple[PlayerStatistics, ...] = ()
     statistics_start_round: Optional[int] = None
+    history: tuple[tuple[int, str, str, str], ...] = ()
     _graph: Optional[TileGraph] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -186,6 +187,36 @@ class WorldState:
         """Check whether a ready unit has a legal deployment destination."""
         return bool(self.deployment_tiles(tile, unit))
 
+    def supplied(self, unit: MapUnit) -> bool:
+        """Friendly land supplies units on the province or one hex away."""
+        return any(
+            self.provinces[i] and self.provinces[i].owner_id == unit.controller
+            for i in (unit.tile_index, *self.graph.neighbors[unit.tile_index])
+        )
+
+    def can_recover(self, unit: MapUnit, stat: str) -> bool:
+        return (
+            not self.result
+            and unit.can_recover(stat, self.round_number)
+            and (stat == "defence" or self.supplied(unit))
+        )
+
+    def record_event(self, actor: str, other: str, detail: str) -> "WorldState":
+        """Keep the last 500 combat and capture reports with their participants."""
+        entry = (self.round_number, actor, other, detail)
+        return replace(self, history=(*self.history[-499:], entry))
+
+    def visible_history(self) -> list[str]:
+        names = {p.player_id: p.name for p in self.players}
+        return [
+            f"R{number} · {names[actor]} {text}"
+            for number, actor, other, text in reversed(self.history)
+        ]
+
+    def visible_units(self) -> tuple[MapUnit, ...]:
+        """Every seat can inspect every deployed unit."""
+        return self.units
+
     def unit_at(self, tile: Tile) -> Optional[MapUnit]:
         """Return the unit occupying this map tile, if any."""
         return next(
@@ -219,6 +250,8 @@ class WorldState:
     deployment_tiles = production.deployment_tiles
     produce = production.produce
     deploy = production.deploy
+    idle_units = military.idle_units
+    cancel_order = military.cancel_order
     delete_unit = military.delete_unit
     movement_tiles = military.movement_tiles
     landing_tiles = military.landing_tiles

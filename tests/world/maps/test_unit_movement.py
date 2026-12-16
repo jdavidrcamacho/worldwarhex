@@ -31,6 +31,7 @@ class UnitMovementTests(unittest.TestCase):
         self.assertEqual((exchange.attacker_damage, exchange.defender_damage), (0, 20))
         self.assertIsNone(fired.unit_at(world.tiles[2]))
         self.assertEqual(fired.unit_at(origin).health, 60)
+        self.assertEqual(fired.unit_at(origin).attack, 80)
         self.assertEqual(fired.movement_tiles(origin), set())
         self.assertEqual(fired.attack_tiles(origin), set())
 
@@ -69,37 +70,71 @@ class UnitMovementTests(unittest.TestCase):
         land_barrier = self.make_world("Sea", "transport", barrier=2)
         self.assertEqual(land_barrier.movement_tiles(land_barrier.tiles[0]), {1})
 
+    def test_attack_spends_strength_and_resupply_restores_it_next_round(self):
+        world = self.make_world(
+            "Land", "infantry", MapUnit("infantry", 1, controller="computer")
+        )
+        origin, target = world.tiles[:2]
+        world = world.with_province(
+            origin, replace(world.province_at(origin), owner_id="human")
+        )
+        self.assertIs(world.delete_unit(target), world)
+        for roll in (0.0, 1.0):
+            fought, _ = world.attack(origin, 1, roll)
+            self.assertEqual(fought.unit_at(origin).attack, 40)
+            self.assertEqual(fought.unit_at(target).attack, 50)
+            self.assertFalse(fought.unit_at(origin).can_recover("attack", 1))
+            ready = fought.next_round()
+            queued = ready.unit_at(origin).queue_recovery("attack", ready.round_number)
+            self.assertEqual(
+                ready.update_unit(queued).next_round().unit_at(origin).attack, 50
+            )
+
     def test_move_defence_loss_and_delayed_entrenchment(self):
         world = self.make_world("Land", "infantry")
         moved = world.move(world.tiles[0], 1)
-        unit = moved.units[0].queue_recovery("defence")
+        unit = moved.units[0]
         self.assertEqual(unit.defence, 50)
-        self.assertIs(unit.queue_recovery("defence"), unit)
-        advanced = moved.update_unit(unit).next_round()
+        self.assertIs(unit.queue_recovery("defence", moved.round_number), unit)
+        ready = moved.next_round()
+        unit = ready.units[0].queue_recovery("defence", ready.round_number)
+        self.assertEqual(unit.defence, 50)
+        self.assertFalse(ready.update_unit(unit).movement_tiles(ready.tiles[1]))
+        advanced = ready.update_unit(unit).next_round()
         self.assertEqual(advanced.units[0].defence, 60)
         self.assertEqual(advanced.units[0].recovery, ())
         moved_again = advanced.move(world.tiles[1], 2).next_round()
         self.assertEqual(moved_again.move(world.tiles[2], 3).units[0].defence, 0)
 
+    def test_recovery_and_tactical_orders_share_one_decision(self):
+        unit = MapUnit("infantry", 0, health=80, attack=30, defence=50)
+        stats = ("health", "attack", "defence")
+        for stat in stats:
+            queued = unit.queue_recovery(stat, 1)
+            self.assertEqual(queued.recovery, (stat,))
+            self.assertFalse(queued.can_move(1))
+            for other in stats:
+                self.assertIs(queued.queue_recovery(other, 1), queued)
+            for action in ("attack", "conquer"):
+                self.assertIs(queued.use_action(action, 1), queued)
+                spent = unit.use_action(action, 1)
+                self.assertIs(spent.queue_recovery(stat, 1), spent)
+            recovered = queued.recover(1)
+            self.assertTrue(recovered.can_move(2))
+            self.assertTrue(recovered.can_recover(stat, 2))
+
     def test_repair_resupply_and_entrenchment_stop_at_full(self):
         unit = MapUnit("infantry", 0, health=95, attack=46, defence=99)
-        queued = (
-            unit.queue_recovery("health")
-            .queue_recovery("attack")
-            .queue_recovery("defence")
-        )
-        self.assertEqual((queued.health, queued.attack, queued.defence), (95, 46, 99))
-        recovered = queued.recover(1)
-        self.assertEqual(
-            (recovered.health, recovered.attack, recovered.defence), (100, 50, 100)
-        )
-        self.assertFalse(recovered.can_recover("health"))
+        for stat in ("health", "attack", "defence"):
+            recovered = unit.queue_recovery(stat, 1).recover(1)
+            self.assertEqual(getattr(recovered, stat), unit.stat_limit(stat))
+            self.assertFalse(recovered.can_recover(stat, 2))
 
     def test_fleet_recovers_defence_only_after_a_round_without_movement(self):
         world = self.make_world("Sea", "transport")
         moved = world.move(world.tiles[0], 1)
         fleet = moved.units[0]
-        self.assertIs(fleet.queue_recovery("defence"), fleet)
+        self.assertIs(fleet.queue_recovery("defence", moved.round_number), fleet)
         after_movement_round = moved.next_round()
         self.assertEqual(after_movement_round.units[0].defence, 0)
         self.assertEqual(after_movement_round.next_round().units[0].defence, 10)
@@ -138,14 +173,17 @@ class UnitMovementTests(unittest.TestCase):
                     self.assertIs(unit.use_action(order, 3), unit)
                     self.assertTrue(unit.can_use_action(order, 4))
 
-    def test_delete_uses_the_same_eligibility_as_other_tactical_actions(self):
+    def test_delete_remains_available_after_movement_orders_and_recovery(self):
         for kind, terrain in (("infantry", "Land"), ("transport", "Sea")):
             with self.subTest(kind=kind):
                 world = self.make_world(terrain, kind)
                 tile = world.tiles[0]
                 moved = world.move(tile, 1)
-                self.assertIs(moved.delete_unit(world.tiles[1]), moved)
+                self.assertFalse(moved.delete_unit(world.tiles[1]).units)
+                damaged = replace(world.units[0], health=10)
+                resting = damaged.queue_recovery("health", world.round_number)
+                self.assertFalse(world.update_unit(resting).delete_unit(tile).units)
                 for action in ("attack", world.units[0].secondary_action):
                     spent = world.update_unit(world.units[0].use_action(action, 1))
-                    self.assertIs(spent.delete_unit(tile), spent)
+                    self.assertFalse(spent.delete_unit(tile).units)
                     self.assertFalse(spent.next_round().delete_unit(tile).units)

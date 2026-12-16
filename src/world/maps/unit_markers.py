@@ -28,6 +28,7 @@ def draw_unit_marker(
     *,
     player_number: int,
     selected: bool = False,
+    idle: bool = False,
     health: float = 1,
 ) -> list[int]:
     """Draw the unit at a canvas pixel position and return its tagged item IDs.
@@ -91,6 +92,20 @@ def draw_unit_marker(
                     "bold",
                 ),
                 tags=tags,
+            )
+        )
+    if idle:
+        dx, dy = x - size, y - size
+        dot = min(4, size * 0.45)
+        items.append(
+            canvas.create_oval(
+                dx - dot,
+                dy - dot,
+                dx + dot,
+                dy + dot,
+                fill="#7fffab",
+                outline="#123934",
+                tags=("map-unit", "idle-unit"),
             )
         )
     if size >= 6.5:

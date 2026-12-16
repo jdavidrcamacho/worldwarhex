@@ -23,6 +23,11 @@ class MapViewport:
         self.zoom = 1.0
         self.offset_x = self.offset_y = 0.0
 
+    def center_on(self, tile: Tile) -> None:
+        """Focus a tile at the current zoom, subject to the usual layout bounds."""
+        self.offset_x = self.map_width / 2 - 1 - tile.x
+        self.offset_y = self.map_height / 2 - sqrt(3) / 2 - tile.y
+
     def radius(self, width: int, height: int) -> float:
         """Return the hex radius in pixels for the current zoom and canvas size."""
         return self.zoom * min(

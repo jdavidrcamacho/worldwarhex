@@ -17,7 +17,7 @@ class UnitTypeTests(unittest.TestCase):
                     (unit.health, unit.attack, unit.defence),
                     (spec.max_health, spec.max_attack, spec.max_defence),
                 )
-        artillery = MapUnit("artillery", 0, defence=15).queue_recovery("defence")
+        artillery = MapUnit("artillery", 0, defence=15).queue_recovery("defence", 1)
         self.assertEqual(artillery.recover(1).defence, 20)
 
     def test_mixed_queue_reserves_type_specific_costs(self):
@@ -41,4 +41,4 @@ class UnitTypeTests(unittest.TestCase):
         self.assertEqual(world.movement_tiles(tiles[0]), {1, 2})
         self.assertFalse(world.landing_tiles(tiles[3]))
         self.assertIs(world.land_fleet(tiles[3], 2), world)
-        self.assertFalse(world.units[1].can_recover("defence"))
+        self.assertFalse(world.units[1].can_recover("defence", world.round_number))

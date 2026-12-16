@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import font
 from typing import Callable
 
-from ..maps.hexes import Tile
+from ..maps.hexes import DEFENCE_BONUS, Tile
 from ..maps.model import WorldState
 from .hex_stats import build_hex_stats
 from .theme import INK, MUTED, PANEL, action_button
@@ -93,6 +93,8 @@ def build_province_panel(
         )
         hide_full_name()
         captions[title] = capital.capital_name if capital else tile.terrain
+        if tile.feature:
+            captions[title] = f"{tile.feature} · +{DEFENCE_BONUS[tile.feature]} defence"
         captions[owner_label] = f"({owner.name})" if owner else ""
         if owner:
             owner_label.pack(fill="x")

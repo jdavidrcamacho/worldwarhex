@@ -40,6 +40,7 @@ class TerritoryTests(unittest.TestCase):
         self.assertIs(world.increase_resource("food", self.target), world)
         queued = world.conquer(self.target)
         self.assertEqual(queued.pending_conquests, ((2, "human"),))
+        self.assertFalse(queued.delete_unit(self.target).pending_conquests)
         self.assertEqual(queued.owner(self.target).player_id, "computer")
         captured = queued.next_round()
         self.assertEqual(captured.owner(self.target).player_id, "human")

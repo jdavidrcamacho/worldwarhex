@@ -7,10 +7,14 @@ from world.maps.hexes import MAP_SIZES, are_adjacent
 from world.maps.player_setup import PLAYER_COLORS, PlayerSetup
 from world.maps.terrain import (
     ARCHIPELAGO,
+    CUSTOM,
+    FOUR_CONTINENTS,
     INLAND_SEA,
     LAND_ONLY,
     MAP_TYPES,
     PANGAEA,
+    RANDOM,
+    SYMMETRICAL,
     TWO_CONTINENTS,
 )
 
@@ -32,6 +36,14 @@ def terrain_components(tiles, terrain="Land"):
 
 
 class MapTypeTests(unittest.TestCase):
+    def test_random_rolls_each_hex_independently(self):
+        world = generate_world(Random(42), map_type=RANDOM)
+        rng = Random(42)
+        self.assertEqual(
+            [tile.terrain for tile in world.tiles],
+            ["Land" if rng.random() < 0.5 else "Sea" for _ in world.tiles],
+        )
+
     def test_map_types_have_room_for_five_capitals(self):
         roster = tuple(PlayerSetup(color, color) for color in tuple(PLAYER_COLORS)[:5])
         for map_type in MAP_TYPES:
@@ -60,6 +72,52 @@ class MapTypeTests(unittest.TestCase):
                     starts = {player.start for player in world.players}
                     self.assertEqual(len(starts), len(roster))
                     self.assertTrue(all(tile.terrain == "Land" for tile in starts))
+                    for tile in starts:
+                        index = world.graph.index(tile)
+                        self.assertGreaterEqual(
+                            len(world.graph.reachable(index, 1, "Land")), 2
+                        )
+                        self.assertFalse(
+                            any(
+                                world.tiles[i] in starts
+                                for i in world.graph.reachable(index, 4)
+                            )
+                        )
+
+    def test_four_continents_have_no_stray_islands(self):
+        for seed in (0, 3, 11, 16, 19):
+            world = generate_world(
+                Random(seed), map_type=FOUR_CONTINENTS, size=(28, 18)
+            )
+            self.assertEqual(len(terrain_components(world.tiles)), 4)
+
+    def test_custom_percentage_and_balanced_starting_rings(self):
+        roster = tuple(PlayerSetup(c, c) for c in list(PLAYER_COLORS)[:5])
+        for percent in (5, 27, 100):
+            world = generate_world(
+                Random(123),
+                map_type=CUSTOM,
+                size=(28, 18),
+                roster=roster,
+                land_percent=percent,
+            )
+            self.assertEqual(
+                sum(t.terrain == "Land" for t in world.tiles),
+                round(504 * percent / 100),
+            )
+        with self.assertRaises(ValueError):
+            generate_world(Random(0), map_type=CUSTOM, land_percent=101)
+        world = generate_world(
+            Random(0), map_type=SYMMETRICAL, size=(28, 18), roster=roster
+        )
+        rings = [
+            world.graph.reachable(world.graph.index(p.start), 1, "Land")
+            for p in world.players
+        ]
+        self.assertEqual([len(ring) for ring in rings], [6] * 5)
+        self.assertEqual(
+            len({world.provinces[i].resources for ring in rings for i in ring}), 1
+        )
 
     def test_small_continents_stay_separated(self):
         for size in ((28, 18), (20, 20)):
@@ -110,7 +168,7 @@ class MapTypeTests(unittest.TestCase):
                 self.assertGreater(min(map(len, continents)), 100)
 
     def test_sea_layouts_vary_by_seed(self):
-        for map_type in (ARCHIPELAGO, TWO_CONTINENTS, PANGAEA, INLAND_SEA):
+        for map_type in (ARCHIPELAGO, TWO_CONTINENTS, PANGAEA, INLAND_SEA, RANDOM):
             first = generate_world(Random(1), map_type=map_type)
             second = generate_world(Random(2), map_type=map_type)
             self.assertNotEqual(

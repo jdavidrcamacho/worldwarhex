@@ -61,5 +61,10 @@ def resolve_conquests(world: "WorldState") -> tuple["WorldState", set[str]]:
         province = provinces[index]
         if province.capital_of == province.owner_id and province.capital_of is not None:
             defeated.add(province.capital_of)
+        world = world.record_event(
+            owner_id,
+            province.owner_id or "",
+            f"captured hex {index + 1}" + (" (capital)" if province.capital_of else ""),
+        )
         provinces[index] = replace(province, owner_id=owner_id, production=Production())
     return replace(world, provinces=tuple(provinces), pending_conquests=()), defeated

@@ -74,4 +74,4 @@ def bind_map_navigation(
     action_button(controls, text="+", width=3, command=lambda: zoom(ZOOM_STEP)).pack(
         side="left", padx=(0, 4)
     )
-    action_button(controls, text="Fit map", command=reset).pack(side="left")
+    action_button(controls, text="Fit map", width=6, command=reset).pack(side="left")

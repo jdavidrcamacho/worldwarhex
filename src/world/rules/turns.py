@@ -2,16 +2,20 @@
 
 from collections import Counter
 from dataclasses import replace
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Callable, Optional
 
 from ..ai.controller import play_computer_turn
+from ..ai.military import ActionObserver
 from ..maps.combat import CombatObserver
 from ..maps.statistics import record_statistics
 from .territory import resolve_conquests
 from .victory import resolve_eliminations
 
 if TYPE_CHECKING:
-    from ..maps.model import WorldState
+    from ..maps.model import Player, WorldState
+
+RoundObserver = Callable[["WorldState", "WorldState"], None]
+TurnObserver = Callable[[int, "Player"], None]
 
 
 def turn_order(world: "WorldState") -> tuple[int, ...]:
@@ -22,7 +26,12 @@ def turn_order(world: "WorldState") -> tuple[int, ...]:
 
 
 def next_turn(
-    world: "WorldState", *, on_combat: Optional[CombatObserver] = None
+    world: "WorldState",
+    *,
+    on_combat: Optional[CombatObserver] = None,
+    on_turn: Optional[TurnObserver] = None,
+    on_round: Optional[RoundObserver] = None,
+    on_action: Optional[ActionObserver] = None,
 ) -> "WorldState":
     """Pass play to the next human or advance one round in spectator mode.
 
@@ -32,20 +41,29 @@ def next_turn(
         return world
     order = turn_order(world)
     if not world.human_seats:
-        return next_round(play_computers(world, order, on_combat))
+        return next_round(
+            play_computers(world, order, on_combat, on_turn, on_action), on_round
+        )
     remaining = order[order.index(world.active_seat) + 1 :]
-    return play_until_human(world, remaining, on_combat)
+    return play_until_human(world, remaining, on_combat, on_turn, on_round, on_action)
 
 
 def play_computers(
     world: "WorldState",
     seats: tuple[int, ...],
     on_combat: Optional[CombatObserver] = None,
+    on_turn: Optional[TurnObserver] = None,
+    on_action: Optional[ActionObserver] = None,
 ) -> "WorldState":
     """Run the supplied computer seats in order, carrying forward each update."""
     for seat in seats:
+        if on_turn is not None:
+            on_turn(world.round_number, world.players[seat])
         world = play_computer_turn(
-            world, world.players[seat].player_id, on_combat=on_combat
+            world,
+            world.players[seat].player_id,
+            on_combat=on_combat,
+            on_action=on_action,
         )
     return world
 
@@ -54,24 +72,38 @@ def play_until_human(
     world: "WorldState",
     seats: tuple[int, ...],
     on_combat: Optional[CombatObserver] = None,
+    on_turn: Optional[TurnObserver] = None,
+    on_round: Optional[RoundObserver] = None,
+    on_action: Optional[ActionObserver] = None,
 ) -> "WorldState":
     """Run computer seats until a human can act, wrapping through round resolution as needed."""
-    for seat in seats:
+    for index, seat in enumerate(seats):
         if world.players[seat].controller == "human":
+            world = play_computers(world, seats[:index], on_combat, on_turn, on_action)
             return replace(world, active_seat=seat)
-        world = play_computer_turn(
-            world, world.players[seat].player_id, on_combat=on_combat
-        )
-    world = next_round(world)
+    world = play_computers(world, seats, on_combat, on_turn, on_action)
+    world = next_round(world, on_round)
     if world.result or not world.human_seats:
         return world
     order = turn_order(world)
     first_human = next(seat for seat in order if seat in world.human_seats)
-    world = play_computers(world, order[: order.index(first_human)], on_combat)
+    world = play_computers(
+        world, order[: order.index(first_human)], on_combat, on_turn, on_action
+    )
     return replace(world, active_seat=first_human)
 
 
-def next_round(world: "WorldState") -> "WorldState":
+def next_round(
+    world: "WorldState", on_round: Optional[RoundObserver] = None
+) -> "WorldState":
+    """Report the completed round before any opening computer moves."""
+    updated = resolve_round(world)
+    if on_round is not None and updated is not world:
+        on_round(world, updated)
+    return updated
+
+
+def resolve_round(world: "WorldState") -> "WorldState":
     """Resolve claims and eliminations, then advance production, recovery, and round counters.
 
     Stop at the decisive round if conquest produces a winner or a draw.
@@ -103,5 +135,8 @@ def next_round(world: "WorldState") -> "WorldState":
             else None
             for province in world.provinces
         ),
-        units=tuple(unit.recover(world.round_number) for unit in world.units),
+        units=tuple(
+            unit.recover(world.round_number, supplied=world.supplied(unit))
+            for unit in world.units
+        ),
     )

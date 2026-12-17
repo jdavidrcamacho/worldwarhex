@@ -24,7 +24,7 @@ class UnitTypeTests(unittest.TestCase):
         queue = Production(
             pending=("infantry", "infantry", "artillery", "tank", "destroyer")
         )
-        self.assertEqual(queue.available(3100, 120), (0, 0))
+        self.assertEqual(queue.available(3100, 105), (0, 0))
 
     def test_tank_moves_two_hexes_and_destroyer_cannot_land(self):
         tiles = [

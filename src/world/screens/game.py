@@ -196,14 +196,14 @@ def show_game(
         else:
             destinations = frozenset()
             message = combat_feedback
-        refresh_province(world, selected_tile, message)
+        refresh_province(world, selected_tile, message, pending_deploy is not None)
 
     def resolve_attack(target: Tile) -> Tile:
         """Apply a targeted attack and return the tile that should remain selected."""
         nonlocal world, unit_selected, combat_feedback
         attacker = world.unit_at(selected_tile)
         defender = world.unit_at(target)
-        chance = attacker_win_chance(attacker, defender, target)
+        chance = attacker_win_chance(attacker, defender, target, world=world)
         if not messagebox.askyesno(
             "Combat preview",
             f"{attacker.display_name} vs {defender.display_name}\n"

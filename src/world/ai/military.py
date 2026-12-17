@@ -52,7 +52,9 @@ def manage_military(
         for target in world.attack_tiles(tile):
             defender = world.unit_at(world.tiles[target])
             if defender is not None:
-                chance = attacker_win_chance(unit, defender, world.tiles[target])
+                chance = attacker_win_chance(
+                    unit, defender, world.tiles[target], world=world
+                )
                 indirect = (
                     unit.spec.fire_range
                     and target not in world.graph.neighbors[position]

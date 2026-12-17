@@ -60,9 +60,56 @@ class ComputerTurnTests(unittest.TestCase):
         )
         self.assertEqual(updated.unit_count(players[1]), 2)
 
+    def test_industry_receives_increases_before_less_developed_provinces(self):
+        tiles = [Tile(0, i * sqrt(3), "Land") for i in range(5)]
+        players = (
+            Player("Human", "human", "#d64545", tiles[4], "Home", "human"),
+            Player("AI", "computer", "#348ce0", tiles[0], "Base", "computer"),
+        )
+        world = WorldState(tiles, players, units=(MapUnit("infantry", 4),))
+        for i in range(4):
+            resources = (
+                CapitalResources(500, 500, 2300, 23) if i == 3 else CapitalResources()
+            )
+            world = world.with_province(
+                tiles[i],
+                replace(world.provinces[i], owner_id="computer", resources=resources),
+            )
+        updated = play_computer_turn(world, "computer")
+        self.assertEqual(updated.resources_at(tiles[3]).factories, 25)
+        self.assertEqual(updated.production_at(tiles[3]).pending, ("tank",))
+
+    def test_computer_counts_artillery_orders_across_provinces(self):
+        tiles = [Tile(0, i * sqrt(3), "Land") for i in range(4)]
+        players = (
+            Player("Human", "human", "#d64545", tiles[3], "Home", "human"),
+            Player("AI", "computer", "#348ce0", tiles[0], "Base", "computer"),
+        )
+        world = WorldState(
+            tiles,
+            players,
+            units=(
+                MapUnit("infantry", 0, controller="computer"),
+                MapUnit("infantry", 1, controller="computer"),
+                MapUnit("infantry", 2),
+            ),
+        )
+        for tile in tiles[:2]:
+            world = world.with_province(
+                tile,
+                replace(
+                    world.province_at(tile),
+                    owner_id="computer",
+                    resources=CapitalResources(1000, 1000, 5000, 50),
+                ),
+            )
+        updated = play_computer_turn(world, "computer")
+        orders = [updated.production_at(tile).pending for tile in tiles[:2]]
+        self.assertCountEqual(orders, [("artillery",), ("tank",)])
+
     def test_computer_production_responds_to_local_threats(self):
         for threat, terrain, expected in (
-            ("infantry", "Land", "artillery"),
+            ("infantry", "Land", "tank"),
             ("artillery", "Land", "tank"),
             ("destroyer", "Sea", "destroyer"),
         ):

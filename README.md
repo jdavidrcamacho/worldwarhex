@@ -37,15 +37,9 @@ Coastal provinces can also build **Transports** and **Destroyers**.
   Entrenching works anywhere on land. The first order restores 10 defence.
   Repeating it in consecutive rounds restores 15, up to the unit maximum.
 
-- Each attack spends up to 10 attack points. At zero, a unit can still
-  move but must resupply before attacking again.
-
 - Surviving an exchange grants 1 XP, up to 10. Each point increases the
   unit's combat weight by 5% of its base weight. Preview odds include XP
   and cover.
-
-- Forests add 10 defence, mountains 20 and rivers 15 to the defending unit.
-  Entering any of these hexes ends movement. Tanks cannot charge through them.
 
 - All players see every unit, pending conquest and computer move. Select any
   unit to inspect its status. Only the owner can issue orders.

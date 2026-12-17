@@ -17,7 +17,7 @@ def build_province_panel(
     on_increase: Callable[[tuple[str, ...]], None],
     on_produce: Callable[[str], None],
     on_deploy: Callable[[str], None],
-) -> tuple[tk.Frame, Callable[[WorldState, Tile, str], None]]:
+) -> tuple[tk.Frame, Callable[[WorldState, Tile, str, bool], None]]:
     """Build the province panel and return its selection refresh callback."""
     province = tk.Frame(parent, bg=PANEL)
     title_row = tk.Frame(province, bg=PANEL)
@@ -82,7 +82,9 @@ def build_province_panel(
         label.bind("<Leave>", hide_full_name)
         label.bind("<Unmap>", hide_full_name)
 
-    def refresh(world: WorldState, tile: Tile, message: str) -> None:
+    def refresh(
+        world: WorldState, tile: Tile, message: str, deploying: bool = False
+    ) -> None:
         """Show the province's current control, resources, and available actions."""
         owner = world.owner(tile)
         capital = world.capital_player(tile)
@@ -118,7 +120,7 @@ def build_province_panel(
         refresh_stats(
             resources, editable, world.increases_at(tile), available, remaining
         )
-        refresh_units(world, tile)
+        refresh_units(world, tile, deploying)
         if not message and owner and not world.result and not world.can_manage(tile):
             message = "Occupied by an enemy unit"
         if message:

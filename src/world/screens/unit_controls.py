@@ -12,7 +12,7 @@ from .theme import INK, action_button
 
 def build_unit_controls(
     panel: tk.Frame, on_produce: Callable[[str], None], on_deploy: Callable[[str], None]
-) -> Callable[[WorldState, Tile], None]:
+) -> Callable[[WorldState, Tile, bool], None]:
     """Create the production selector and return a callback to refresh it for a province."""
     background = panel.cget("bg")
     controls = tk.Frame(
@@ -59,13 +59,16 @@ def build_unit_controls(
     produce.pack(side="left", padx=(0, 6))
     deploy.pack(side="left")
     selection = None
+    preferences = {}
+    previous_context = None
 
     def update(_event=None) -> None:
         """Show costs and queue counts for the selected unit kind and enable legal orders."""
         if selection is None:
             return
-        world, tile = selection
+        world, tile, deploying = selection
         kind = kinds[selector.get()]
+        preferences[world.active_player.player_id, tile] = kind
         spec = UNIT_TYPES[kind]
         queue = world.production_at(tile)
         heading.configure(
@@ -98,26 +101,41 @@ def build_unit_controls(
             )
         )
         produce.configure(
-            state=tk.NORMAL if world.can_produce(tile, kind) else tk.DISABLED
+            state=tk.NORMAL
+            if not deploying and world.can_produce(tile, kind)
+            else tk.DISABLED
         )
         deploy.configure(
-            state=tk.NORMAL if world.can_deploy(tile, kind) else tk.DISABLED
+            state=tk.NORMAL
+            if not deploying and world.can_deploy(tile, kind)
+            else tk.DISABLED
         )
 
-    def refresh(world: WorldState, tile: Tile) -> None:
+    def refresh(world: WorldState, tile: Tile, deploying: bool = False) -> None:
         """Show production controls for the active player's province and filter by terrain."""
-        nonlocal selection
+        nonlocal selection, previous_context
         if not world.can_issue_orders or world.owner(tile) is not world.active_player:
-            selection = None
+            selection = previous_context = None
             controls.pack_forget()
             return
-        selection = world, tile
-        choices = [
-            name for name, kind in kinds.items() if world.supports_unit(tile, kind)
-        ]
-        selector.configure(values=choices)
-        if selector.get() not in choices:
-            selector.set(choices[0])
+        choices = {
+            kind: name
+            for name, kind in kinds.items()
+            if world.supports_unit(tile, kind)
+        }
+        kind = preferences.get((world.active_player.player_id, tile))
+        queue = world.production_at(tile)
+        # Revisit completed orders without overriding a manual choice on redraw.
+        context = (world.active_player.player_id, tile, world.round_number, queue.ready)
+        orders = queue.ready or queue.pending
+        if context != previous_context and orders and kind not in orders:
+            kind = orders[-1]
+        previous_context = context
+        selection = world, tile, deploying
+        selector.configure(
+            values=list(choices.values()), state="disabled" if deploying else "readonly"
+        )
+        selector.set(choices.get(kind, next(iter(choices.values()))))
         update()
         controls.pack(side="top", fill="x", padx=12, pady=(3, 0))
 

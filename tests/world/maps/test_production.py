@@ -1,11 +1,14 @@
+import tkinter as tk
 import unittest
 from dataclasses import replace
 from math import sqrt
+from tkinter import ttk
 
 from world.capitals.resources import CapitalResources
 from world.maps.hexes import Tile
 from world.maps.model import Player, WorldState
 from world.maps.production import unit_capacity
+from world.screens.unit_controls import build_unit_controls
 
 
 class ProductionTests(unittest.TestCase):
@@ -21,6 +24,56 @@ class ProductionTests(unittest.TestCase):
         self.world = WorldState(
             [self.home, self.enemy, self.sea, self.land], (self.human, self.computer)
         )
+
+    def test_production_menu_keeps_tank_order_when_visiting_another_province(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"Tk display unavailable: {error}")
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        panel = tk.Frame(root)
+        orders, deployments = [], []
+        refresh = build_unit_controls(panel, orders.append, deployments.append)
+
+        def widgets(parent):
+            for child in parent.winfo_children():
+                yield child
+                yield from widgets(child)
+
+        selector = next(w for w in widgets(panel) if isinstance(w, ttk.Combobox))
+        buttons = {w["text"]: w for w in widgets(panel) if isinstance(w, ttk.Button)}
+        world = self.world
+        for tile in (self.home, self.land):
+            province = replace(
+                world.province_at(tile),
+                owner_id="human",
+                resources=CapitalResources(2000, 2000, 4000, 40),
+            )
+            world = world.with_province(tile, province)
+        world = world.produce(self.home, "infantry")
+        refresh(world, self.home)
+        selector.set("[land] Tank Division")
+        selector.event_generate("<<ComboboxSelected>>")
+        buttons["Produce"].invoke()
+        self.assertEqual(orders, ["tank"])
+        world = world.produce(self.home, orders[0])
+        refresh(world, self.home)
+        refresh(world, self.land)
+        selector.set("[land] Infantry Division")
+        selector.event_generate("<<ComboboxSelected>>")
+        world = world.next_round()
+        refresh(world, self.home)
+        self.assertEqual(selector.get(), "[land] Tank Division")
+        buttons["Deploy"].invoke()
+        self.assertEqual(deployments, ["tank"])
+        refresh(world, self.home, True)
+        self.assertTrue(selector.instate(["disabled"]))
+        world = world.deploy(self.home, deployments[0], 3)
+        self.assertEqual(world.unit_at(self.land).kind, "tank")
+        refresh(world, self.home)
+        self.assertEqual(selector.get(), "[land] Infantry Division")
+        self.assertTrue(selector.instate(["readonly"]))
 
     def test_orders_reserve_capacity_until_next_round_and_deploy_once(self):
         queued = self.world.produce(self.home, "infantry")
@@ -123,6 +176,6 @@ class ProductionTests(unittest.TestCase):
             self.assertTrue(world.can_produce(self.home, "infantry"))
             for kind in ("artillery", "transport"):
                 self.assertEqual(world.can_produce(self.home, kind), number >= 5)
-            for kind in ("tank", "destroyer"):
-                self.assertEqual(world.can_produce(self.home, kind), number >= 15)
+            self.assertEqual(world.can_produce(self.home, "tank"), number >= 8)
+            self.assertEqual(world.can_produce(self.home, "destroyer"), number >= 15)
             world = world.next_round()

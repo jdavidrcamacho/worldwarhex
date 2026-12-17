@@ -68,7 +68,7 @@ def landing_tiles(world: "WorldState", tile: Tile) -> set[int]:
 def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
     """Return legal enemy targets for the selected unit.
 
-    Direct attacks need an unobstructed approach. Artillery can target land
+    Direct land attacks require adjacency. Ships need an open approach. Artillery can target land
     units within its firing range, including across occupied hexes.
     """
     attacker = world.unit_at(tile)
@@ -81,6 +81,8 @@ def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
     spec = attacker.spec
     if spec.fire_range:
         targets = world.graph.reachable(attacker.tile_index, spec.fire_range)
+    elif spec.terrain == "Land":
+        targets = world.graph.neighbors[attacker.tile_index]
     else:
         approaches = world.graph.reachable(
             attacker.tile_index,
@@ -115,7 +117,9 @@ def attack(
         return world, None
     attacker = world.unit_at(tile)
     defender = world.unit_at(world.tiles[destination])
-    exchange = resolve_exchange(attacker, defender, roll, world.tiles[destination])
+    exchange = resolve_exchange(
+        attacker, defender, roll, world.tiles[destination], world=world
+    )
     indirect = (
         attacker.spec.fire_range
         and destination not in world.graph.neighbors[attacker.tile_index]
@@ -133,7 +137,7 @@ def attack(
         attacker.use_action("attack", world.round_number),
         health=attacker_health,
         experience=min(10, attacker.experience + 1),
-        attack=max(0, attacker.attack - 10),
+        attack=max(0, attacker.attack - (20 if indirect else 10)),
         tile_index=destination if advances else attacker.tile_index,
         last_moved_round=world.round_number if advances else attacker.last_moved_round,
     )

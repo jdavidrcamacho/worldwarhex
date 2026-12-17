@@ -3,6 +3,7 @@
 import tkinter as tk
 from typing import Callable, Optional
 
+from ..maps.combat import territory_penalty
 from ..maps.model import WorldState
 from ..maps.unit_markers import marker_ink
 from ..maps.units import STAT_ACTIONS, MapUnit
@@ -171,6 +172,12 @@ def build_unit_panel(
             message += ("\n" if message else "") + "Consecutive entrenchment +15"
         if not unit.attack and not unit.recovery:
             message += ("\n" if message else "") + "Resupply before attacking"
+        penalty = territory_penalty(world, unit)
+        if penalty:
+            attack_penalty = territory_penalty(world, unit, attacking=True)
+            message += (
+                "\n" if message else ""
+            ) + f"Attack −{attack_penalty:g}% · Defence −{penalty:g}%"
         if not world.supplied(unit):
             message += ("\n" if message else "") + "Out of supply"
         status.configure(text=message)

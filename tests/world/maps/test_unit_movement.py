@@ -17,6 +17,14 @@ class UnitMovementTests(unittest.TestCase):
         self.assertIsNot(expanded.graph, world.graph)
         self.assertEqual(expanded.graph.neighbors[-1], (4,))
 
+    def test_tanks_can_move_two_hexes_but_only_attack_adjacent_enemies(self):
+        world = self.make_world(
+            "Land", "tank", MapUnit("infantry", 2, controller="computer")
+        )
+        self.assertFalse(world.attack_tiles(world.tiles[0]))
+        world = world.move(world.tiles[0], 1).next_round()
+        self.assertEqual(world.attack_tiles(world.tiles[1]), {2})
+
     def test_depleted_artillery_can_move_but_cannot_fire(self):
         world = self.make_world(
             "Land", "artillery", MapUnit("infantry", 2, controller="computer")
@@ -43,7 +51,7 @@ class UnitMovementTests(unittest.TestCase):
         self.assertEqual((exchange.attacker_damage, exchange.defender_damage), (0, 20))
         self.assertIsNone(fired.unit_at(world.tiles[2]))
         self.assertEqual(fired.unit_at(origin).health, 60)
-        self.assertEqual(fired.unit_at(origin).attack, 80)
+        self.assertEqual(fired.unit_at(origin).attack, 70)
         self.assertEqual(fired.movement_tiles(origin), set())
         self.assertEqual(fired.attack_tiles(origin), set())
 

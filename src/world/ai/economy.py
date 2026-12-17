@@ -1,5 +1,6 @@
 """Resource development and production for computer-controlled provinces."""
 
+from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -41,10 +42,39 @@ def free_transport_slot(
     return world
 
 
+def land_priorities(army: Counter, enemies: list) -> list[str]:
+    """Rank reinforcements by the gap from the desired mix after the next order."""
+    defended = any(unit.defence >= 60 for unit in enemies)
+    shares = (
+        {"infantry": 55, "tank": 30, "artillery": 15}
+        if defended
+        else {"infantry": 60, "tank": 20, "artillery": 20}
+    )
+    size = 1 + sum(army[kind] for kind in shares)
+
+    def priority(kind: str) -> tuple[bool, int]:
+        gap = shares[kind] * size - 100 * army[kind]
+        return (kind == "tank" and bool(enemies) and gap >= shares[kind], gap)
+
+    return sorted(shares, key=priority, reverse=True)
+
+
 def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
     """Develop controlled provinces, deploy ready units, and queue affordable reinforcements."""
     player = next(player for player in world.players if player.player_id == player_key)
     indices = [world.graph.index(tile) for tile in world.controlled_tiles(player)]
+    if not indices:
+        return world
+    # Develop the closest industrial site before spending the shared round budget.
+    tank = UNIT_TYPES["tank"]
+    industry = min(
+        indices,
+        key=lambda i: world.provinces[i].resources.development_rounds(
+            tank.manpower_cost, tank.factory_cost
+        ),
+    )
+    indices.remove(industry)
+    indices.insert(0, industry)
     # Once the island is ours, develop the most promising port first.
     ports = [i for i in indices if world.supports_unit(world.tiles[i], "transport")]
     island = bool(ports) and not any(
@@ -66,6 +96,12 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
         indices.remove(port)
         indices.insert(0, port)
     slots = world.unit_limit(player) - world.unit_count(player)
+    # Deployment moves units between these groups without changing the total.
+    army = Counter(u.kind for u in world.units if u.controller == player_key)
+    for index in indices:
+        queue = world.production_at(world.tiles[index])
+        army.update(queue.pending)
+        army.update(queue.ready)
     remaining = world.remaining_increases(player_key)
     for index in indices:
         for resource in ("food", "energy", "manpower", "factories"):
@@ -108,23 +144,27 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
         # Keep the last coastal slot available for crossing water.
         if not enemies and (island or (ports and slots == 1)):
             choices = ("transport",)
-        elif any(unit.spec.terrain == "Sea" for unit in enemies):
-            choices = ("destroyer", "transport", "tank", "artillery", "infantry")
-        elif any(unit.defence >= 60 for unit in enemies):
-            choices = ("artillery", "tank", "infantry", "transport")
-        elif enemies:
-            choices = ("tank", "artillery", "infantry", "transport")
-        elif nearby_land:
-            choices = ("infantry", "tank", "artillery", "transport")
         else:
-            choices = ("transport", "tank", "artillery", "infantry")
+            land = land_priorities(army, enemies)
+            if any(unit.spec.terrain == "Sea" for unit in enemies):
+                choices = ("destroyer", "transport", *land)
+            elif not enemies and not nearby_land:
+                choices = ("transport", *land)
+            else:
+                choices = (*land, "transport")
         # Do not pile up orders behind a blocked deployment of the same terrain.
         waiting = {UNIT_TYPES[k].terrain for k in world.production_at(site).ready}
         for kind in choices:
+            # Allow one early battery, then require three front-line units per battery.
+            if kind == "artillery" and army[kind] >= max(
+                1, (army["infantry"] + army["tank"]) // 3
+            ):
+                continue
             if UNIT_TYPES[kind].terrain in waiting:
                 continue
             if world.can_produce(site, kind):
                 world = world.produce(site, kind)
+                army[kind] += 1
                 slots -= 1
                 break
     return world

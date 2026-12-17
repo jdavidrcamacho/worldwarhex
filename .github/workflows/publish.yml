@@ -3,7 +3,7 @@ name: Publish World War Hex to PyPI
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 0 17 12 *'
+    - cron: '0 0 18 12 *'
       timezone: Europe/Lisbon
 
 permissions: {}
@@ -23,7 +23,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
-          elif [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$(date +%F)" = "2026-12-17" ]; then
+          elif [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$(date +%F)" = "2026-12-18" ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi

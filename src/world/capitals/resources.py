@@ -21,6 +21,8 @@ class CapitalResources:
         """Reject negative or non-integer resources and enforce food and energy capacity."""
         if any(type(value) is not int or value < 0 for value in vars(self).values()):
             raise ValueError("Capital resources must be nonnegative whole numbers.")
+        if any(getattr(self, name) > limit for name, limit in RESOURCE_CAPS.items()):
+            raise ValueError("Capital resources exceed province caps.")
         if (
             self.manpower > self.food
             or self.factories * ENERGY_PER_FACTORY > self.energy

@@ -148,6 +148,22 @@ class SaveFileTests(unittest.TestCase):
         self.path = Path(directory.name) / "world.json"
         self.world = generate_world(Random(42))
 
+    def test_rejects_dead_units_and_over_capacity_provinces(self):
+        player = self.world.active_player
+        index = self.world.graph.index(player.start)
+        unit = MapUnit("infantry", index, controller=player.player_id)
+        save_world(self.path, replace(self.world, units=(unit,)))
+        payload = json.loads(self.path.read_text())
+        payload["units"][0]["health"] = 0
+        self.path.write_text(json.dumps(payload))
+        with self.assertRaises(ValueError):
+            load_world(self.path)
+        payload["units"][0]["health"] = unit.health
+        payload["provinces"][index]["resources"]["food"] = 5001
+        self.path.write_text(json.dumps(payload))
+        with self.assertRaises(ValueError):
+            load_world(self.path)
+
     def test_legacy_recovery_cannot_stack_with_other_orders(self):
         world = self.world
         tile = next(

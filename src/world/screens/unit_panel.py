@@ -1,9 +1,9 @@
 """Right-side details and actions for a selected unit."""
 
 import tkinter as tk
-from typing import Callable
+from typing import Callable, Optional
 
-from ..maps.model import Player
+from ..maps.model import WorldState
 from ..maps.unit_markers import marker_ink
 from ..maps.units import STAT_ACTIONS, MapUnit
 from .theme import INK, MUTED, PANEL, action_button
@@ -19,9 +19,7 @@ def build_unit_panel(
     on_order: Callable[[str], None],
 ) -> tuple[
     tk.Frame,
-    Callable[
-        [MapUnit, Player, int, bool, bool, int, bool, bool, str, bool, bool], None
-    ],
+    Callable[[WorldState, MapUnit, Optional[str], str], frozenset[int]],
 ]:
     """Build the unit details panel and return a callback for rendering the selected unit."""
     panel = tk.Frame(parent, bg=PANEL, padx=12, pady=10)
@@ -49,11 +47,19 @@ def build_unit_panel(
     tk.Label(
         orders, text="Actions", bg=PANEL, fg=INK, font=("TkDefaultFont", 10, "bold")
     ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
-    move = action_button(orders, text="Move", width=9, command=on_move)
+    # Register once. Each configure(command=...) would allocate a new Tcl callback.
+    pending = False
+    action = None
+    move = action_button(
+        orders,
+        text="Move",
+        width=9,
+        command=lambda: on_cancel() if pending else on_move(),
+    )
     move.grid(row=1, column=0, pady=(0, 6))
     delete = action_button(orders, text="Delete", width=9, command=on_delete)
     delete.grid(row=1, column=1, pady=(0, 6))
-    secondary = action_button(orders, width=9)
+    secondary = action_button(orders, width=9, command=lambda: on_order(action))
     secondary.grid(row=2, column=0)
     attack = action_button(
         orders, text="Attack", width=9, command=lambda: on_order("attack")
@@ -67,32 +73,42 @@ def build_unit_panel(
         panel, text="Statistics", bg=PANEL, fg=INK, font=("TkDefaultFont", 10, "bold")
     ).grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 4))
     fields = {}
-    for row, (stat, action) in enumerate(STAT_ACTIONS.items(), start=6):
+    for row, (stat, label) in enumerate(STAT_ACTIONS.items(), start=6):
         tk.Label(panel, text=stat.title(), bg=PANEL, fg=INK).grid(
             row=row, column=0, sticky="w"
         )
         value = tk.Label(panel, bg=PANEL, fg=INK)
         value.grid(row=row, column=1, sticky="e", padx=8)
         button = action_button(
-            panel, text=action, width=9, command=lambda key=stat: on_recover(key)
+            panel, text=label, width=9, command=lambda key=stat: on_recover(key)
         )
         button.grid(row=row, column=2, sticky="ew", pady=3)
         fields[stat] = (value, button)
 
     def refresh(
-        unit: MapUnit,
-        owner: Player,
-        player_number: int,
-        can_move: bool,
-        choosing_destination: bool,
-        round_number: int,
-        can_use_secondary: bool,
-        can_attack: bool,
-        combat_feedback: str,
-        supplied: bool,
-        editable: bool,
-    ) -> None:
-        """Render unit stats and orders, disabling controls when editing is unavailable."""
+        world: WorldState, unit: MapUnit, targeting: Optional[str], combat_feedback: str
+    ) -> frozenset[int]:
+        """Render the unit and return the destinations of its selected order."""
+        nonlocal pending, action
+        tile = world.tiles[unit.tile_index]
+        player_number, owner = next(
+            (i, p)
+            for i, p in enumerate(world.players, 1)
+            if p.player_id == unit.controller
+        )
+        round_number = world.round_number
+        editable = world.can_issue_orders and owner is world.active_player
+        choosing_destination = targeting is not None
+        options = {
+            "move": world.movement_tiles(tile),
+            "attack": world.attack_tiles(tile),
+            "deploy": world.landing_tiles(tile),
+        }
+        can_use_secondary = (
+            world.can_conquer(tile)
+            if unit.spec.can_conquer
+            else bool(options["deploy"])
+        )
         title.configure(
             text=unit.spec.name
             + (f" · XP {unit.experience}" if unit.experience else "")
@@ -106,9 +122,8 @@ def build_unit_panel(
         pending = bool(unit.recovery or "conquer" in unit.used_actions)
         move.configure(
             text="Cancel" if pending else "Move",
-            command=on_cancel if pending else on_move,
             state=tk.NORMAL
-            if editable and (pending or can_move) and not choosing_destination
+            if editable and (pending or options["move"]) and not choosing_destination
             else tk.DISABLED,
         )
         delete.configure(state=tk.NORMAL if editable else tk.DISABLED)
@@ -120,7 +135,7 @@ def build_unit_panel(
         attack.configure(
             text="Fire" if unit.spec.fire_range else "Attack",
             state=tk.NORMAL
-            if editable and not choosing_destination and can_attack
+            if editable and not choosing_destination and options["attack"]
             else tk.DISABLED,
         )
         action = unit.secondary_action
@@ -130,7 +145,6 @@ def build_unit_panel(
             secondary.grid()
             secondary.configure(
                 text=action.title(),
-                command=lambda: on_order(action),
                 state=tk.NORMAL
                 if editable and can_use_secondary and not choosing_destination
                 else tk.DISABLED,
@@ -155,7 +169,9 @@ def build_unit_panel(
             and not choosing_destination
         ):
             message += ("\n" if message else "") + "Consecutive entrenchment +15"
-        if not supplied:
+        if not unit.attack and not unit.recovery:
+            message += ("\n" if message else "") + "Resupply before attacking"
+        if not world.supplied(unit):
             message += ("\n" if message else "") + "Out of supply"
         status.configure(text=message)
         for stat, (value, button) in fields.items():
@@ -165,12 +181,13 @@ def build_unit_panel(
                     state=tk.NORMAL
                     if editable
                     and not choosing_destination
-                    and (stat == "defence" or supplied)
-                    and unit.can_recover(stat, round_number)
+                    and world.can_recover(unit, stat)
                     else tk.DISABLED
                 )
                 button.grid()
             else:
                 button.grid_remove()
+
+        return frozenset(options.get(targeting, ()))
 
     return panel, refresh

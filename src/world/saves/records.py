@@ -64,14 +64,16 @@ def load_units(
             or record.keys() != MapUnit.__dataclass_fields__.keys()
         ):
             raise ValueError("The save file has an invalid unit record.")
-        record = dict(record)
         kind = record.get("kind")
         if not isinstance(kind, str) or kind not in UNIT_TYPES:
             raise ValueError("The save file has an invalid unit type.")
         spec = UNIT_TYPES[kind]
         for stat in STAT_ACTIONS:
             value = record.get(stat)
-            if type(value) is not int or not 0 <= value <= getattr(spec, f"max_{stat}"):
+            minimum = 1 if stat == "health" else 0
+            if type(value) is not int or not minimum <= value <= getattr(
+                spec, f"max_{stat}"
+            ):
                 raise ValueError("The save file has invalid unit statistics.")
         recovery = record.get("recovery")
         if (

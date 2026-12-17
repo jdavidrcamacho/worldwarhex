@@ -6,8 +6,8 @@ from typing import Optional
 from .unit_types import UNIT_TYPES, UnitType
 
 STAT_ACTIONS = {"health": "Repair", "attack": "Resupply", "defence": "Entrench"}
-ROUND_ACTIONS = ("rename", "attack", "deploy", "conquer")
 TACTICAL_ACTIONS = ("attack", "deploy", "conquer")
+ROUND_ACTIONS = ("rename", *TACTICAL_ACTIONS)
 
 
 def validate_unit_name(name: str) -> str:
@@ -96,7 +96,9 @@ class MapUnit:
     def can_use_action(self, action: str, round_number: int) -> bool:
         """Check the named round action and the shared limit on tactical orders."""
         return (
-            action in ("rename", "attack", self.secondary_action)
+            action in ROUND_ACTIONS
+            and action in ("rename", "attack", self.secondary_action)
+            and (action != "attack" or self.attack > 0)
             and action not in self.used_actions
             and (action == "rename" or self.can_move(round_number))
         )

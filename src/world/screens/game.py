@@ -82,9 +82,6 @@ def show_game(
     destinations = frozenset()
     tile_items = {}
     viewport = MapViewport(world.tiles)
-    player_numbers = {
-        player.player_id: number for number, player in enumerate(world.players, 1)
-    }
     combat_flash = CombatFlash(canvas, viewport)
 
     baseline = world.statistics
@@ -183,34 +180,9 @@ def show_game(
         if unit_selected:
             unit = world.unit_at(selected_tile)
             if unit is not None:
-                number = player_numbers[unit.controller]
-                available_moves = world.movement_tiles(selected_tile)
-                landing_tiles = world.landing_tiles(selected_tile)
-                attack_tiles = world.attack_tiles(selected_tile)
-                if unit_destination_order == "move":
-                    destinations = frozenset(available_moves)
-                elif unit_destination_order == "deploy":
-                    destinations = frozenset(landing_tiles)
-                elif unit_destination_order == "attack":
-                    destinations = frozenset(attack_tiles)
-                else:
-                    destinations = frozenset()
                 province.pack_forget()
-                refresh_unit(
-                    unit,
-                    world.players[number - 1],
-                    number,
-                    bool(available_moves),
-                    unit_destination_order is not None,
-                    world.round_number,
-                    world.can_conquer(selected_tile)
-                    if unit.spec.can_conquer
-                    else bool(landing_tiles),
-                    bool(attack_tiles),
-                    combat_feedback,
-                    world.supplied(unit),
-                    world.can_issue_orders
-                    and unit.controller == world.active_player.player_id,
+                destinations = refresh_unit(
+                    world, unit, unit_destination_order, combat_feedback
                 )
                 unit_panel.pack(fill="both", expand=True)
                 return

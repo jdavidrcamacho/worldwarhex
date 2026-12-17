@@ -168,12 +168,38 @@ class ComputerTurnTests(unittest.TestCase):
         self.assertEqual(
             (origin, impact, exchange.defender_damage), (source, target, 35)
         )
+        depleted = world.update_unit(replace(attacker, attack=0))
+        supplied = play_computer_turn(depleted, "computer")
+        self.assertEqual(supplied.unit_at(source).recovery, ("attack",))
+
         fragile = world.update_unit(replace(attacker, health=10))
         rested = play_computer_turn(
             fragile, "computer", roll=lambda: self.fail("Fragile unit attacked")
         )
         self.assertEqual(rested.unit_at(target).health, 45)
         self.assertIn("health", rested.unit_at(source).recovery)
+
+    def test_healthy_infantry_can_break_a_deadlock_with_only_retreat_available(self):
+        tiles = [Tile(0, i * sqrt(3), "Land") for i in range(4)]
+        players = (
+            Player("Human", "human", "#d64545", tiles[3], "Home", "human"),
+            Player("Computer", "computer", "#348ce0", tiles[0], "Base", "computer"),
+        )
+        world = WorldState(
+            tiles,
+            players,
+            units=(
+                MapUnit("infantry", 1, controller="computer"),
+                MapUnit("infantry", 2),
+            ),
+        )
+        for i, owner in ((1, "computer"), (2, "human")):
+            world = world.with_province(
+                tiles[i], replace(world.provinces[i], owner_id=owner)
+            )
+        fought = play_computer_turn(world, "computer", roll=lambda: 0.99)
+        self.assertEqual(fought.unit_at(tiles[1]).health, 65)
+        self.assertEqual(fought.unit_at(tiles[2]).health, 90)
 
     def test_computer_moves_towards_and_conquers_enemy_capital(self):
         tiles = [Tile(0, i * sqrt(3), "Land") for i in range(4)]

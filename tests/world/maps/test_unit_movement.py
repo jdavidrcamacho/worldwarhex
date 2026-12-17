@@ -17,6 +17,18 @@ class UnitMovementTests(unittest.TestCase):
         self.assertIsNot(expanded.graph, world.graph)
         self.assertEqual(expanded.graph.neighbors[-1], (4,))
 
+    def test_depleted_artillery_can_move_but_cannot_fire(self):
+        world = self.make_world(
+            "Land", "artillery", MapUnit("infantry", 2, controller="computer")
+        )
+        world = world.update_unit(replace(world.units[0], attack=0))
+        origin = world.tiles[0]
+        self.assertFalse(world.attack_tiles(origin))
+        unchanged, exchange = world.attack(origin, 2, 0.0)
+        self.assertIsNone(exchange)
+        self.assertIs(unchanged, world)
+        self.assertIn(1, world.movement_tiles(origin))
+
     def test_artillery_fires_over_friendly_units_without_advancing(self):
         world = self.make_world(
             "Land",

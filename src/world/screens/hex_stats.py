@@ -35,7 +35,7 @@ def build_hex_stats(
         font=("TkDefaultFont", 10, "bold"),
     ).grid(row=0, column=0, sticky="w", pady=(1, 2))
     for row, resource in enumerate(RESOURCE_FIELDS, start=1):
-        gap = (0, 1)
+        gap = (0, 0)
         icon = make_icon(stats, resource)
         name = tk.Label(
             stats,
@@ -52,13 +52,13 @@ def build_hex_stats(
             sticky="w",
             pady=gap,
         )
-        value = tk.Label(stats, bg=background, fg=INK)
-        value.grid(row=row, column=1, sticky="e", padx=(4, 8), pady=gap)
+        value = tk.Label(stats, bg=background, fg=INK, font=("TkDefaultFont", 9))
+        value.grid(row=row, column=1, sticky="e", padx=(1, 3), pady=gap)
         values[resource] = value
         button = action_button(
             stats,
             text="Increase",
-            width=9,
+            width=8,
             compact=True,
             command=lambda name=resource: on_increase((name,)),
         )
@@ -69,10 +69,13 @@ def build_hex_stats(
     increase_all = action_button(
         stats,
         text="Increase all",
+        width=0,
         compact=True,
         command=lambda: on_increase(("food", "energy", "manpower", "factories")),
     )
-    increase_all.grid(row=len(RESOURCE_FIELDS) + 1, column=2, sticky="ew", pady=(2, 2))
+    increase_all.grid(
+        row=len(RESOURCE_FIELDS) + 1, column=1, columnspan=2, sticky="e", pady=(2, 2)
+    )
     budget = tk.Label(stats, bg=background, fg=MUTED, anchor="e")
     budget.grid(row=0, column=1, columnspan=2, sticky="e")
 
@@ -105,7 +108,12 @@ def build_hex_stats(
                     and resources.can_increase(resource)
                 )
                 can_increase_any |= can_increase
-                button.configure(state=tk.NORMAL if can_increase else tk.DISABLED)
+                button.configure(
+                    text=f"+{resources.increase_amount(resource)}"
+                    if can_increase
+                    else "Increase",
+                    state=tk.NORMAL if can_increase else tk.DISABLED,
+                )
                 button.grid()
             else:
                 button.grid_remove()

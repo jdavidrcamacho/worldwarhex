@@ -28,12 +28,12 @@ class PlayerRosterTests(unittest.TestCase):
         world = generate_world(
             Random(42), roster=ROSTER, first_seat=1
         ).increase_resource("food")
-        self.assertEqual(world.resources_at(world.active_player.start).food, 1001)
+        self.assertEqual(world.resources_at(world.active_player.start).food, 1100)
         world = world.next_turn()
         self.assertEqual((world.active_player.name, world.round_number), ("Grace", 1))
         world = world.increase_resource("food")
-        self.assertEqual(world.resources_at(world.players[1].start).food, 1001)
-        self.assertEqual(world.resources_at(world.players[3].start).food, 1001)
+        self.assertEqual(world.resources_at(world.players[1].start).food, 1100)
+        self.assertEqual(world.resources_at(world.players[3].start).food, 1100)
         world = world.next_turn()
         self.assertEqual((world.active_player.name, world.round_number), ("Lin", 1))
         world = world.next_turn()
@@ -47,15 +47,15 @@ class PlayerRosterTests(unittest.TestCase):
         self.assertEqual(world.active_player.name, "Lin")
         world = world.next_turn()
         self.assertEqual((world.active_player.name, world.round_number), ("Ada", 1))
-        self.assertEqual(world.resources_at(world.players[0].start).food, 1001)
+        self.assertEqual(world.resources_at(world.players[0].start).food, 1100)
         world = world.next_turn()
         self.assertEqual((world.active_player.name, world.round_number), ("Grace", 2))
-        self.assertEqual(world.resources_at(world.players[2].start).food, 1001)
+        self.assertEqual(world.resources_at(world.players[2].start).food, 1100)
 
     def test_selected_computer_acts_before_first_human(self):
         world = generate_world(Random(42), roster=ROSTER, first_seat=2)
         self.assertEqual((world.active_player.name, world.round_number), ("Grace", 1))
-        self.assertEqual(world.resources_at(world.players[2].start).food, 1001)
+        self.assertEqual(world.resources_at(world.players[2].start).food, 1100)
         self.assertEqual(world.resources_at(world.players[0].start).food, 1000)
 
     def test_computer_only_game_starts_in_spectator_mode_before_any_turns(self):
@@ -68,7 +68,7 @@ class PlayerRosterTests(unittest.TestCase):
         advanced = world.next_turn()
         self.assertEqual(advanced.round_number, 2)
         for player in advanced.players:
-            self.assertEqual(advanced.resources_at(player.start).food, 1001)
+            self.assertEqual(advanced.resources_at(player.start).food, 1100)
 
     def test_roster_limit_and_unique_colors(self):
         with self.assertRaisesRegex(ValueError, "between two and five"):

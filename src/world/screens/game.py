@@ -422,6 +422,7 @@ def show_game(
             replace(unit.use_action("rename", world.round_number), name=name)
         )
         refresh_selection()
+        redraw()
 
     def start_move() -> None:
         """Enter movement targeting and highlight the selected unit's destinations."""

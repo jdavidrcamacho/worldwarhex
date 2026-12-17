@@ -52,7 +52,7 @@ class RoundIncreaseTests(unittest.TestCase):
         self.assertIs(after_food.increase_resource("food"), after_food)
 
         updated = after_food.increase_resource("energy")
-        self.assertEqual(updated.resources_at(world.active_player.start).energy, 1010)
+        self.assertEqual(updated.resources_at(world.active_player.start).energy, 1200)
         self.assertEqual(updated.remaining_increases(world.active_player.player_id), 8)
         self.assertEqual(
             updated.increases_at(world.active_player.start), {"food", "energy"}
@@ -66,7 +66,7 @@ class RoundIncreaseTests(unittest.TestCase):
             next_round.increase_resource("food")
             .resources_at(world.active_player.start)
             .food,
-            1002,
+            1200,
         )
 
     def test_capacity_block_does_not_use_the_increase(self):
@@ -75,7 +75,7 @@ class RoundIncreaseTests(unittest.TestCase):
         self.assertIs(world.increase_resource("factories"), world)
 
         updated = world.increase_resource("food").increase_resource("manpower")
-        self.assertEqual(updated.resources_at(updated.players[0].start).manpower, 1001)
+        self.assertEqual(updated.resources_at(updated.players[0].start).manpower, 1100)
         self.assertEqual(
             updated.increases_at(world.active_player.start), {"food", "manpower"}
         )

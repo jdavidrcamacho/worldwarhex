@@ -119,7 +119,7 @@ class ComputerTurnTests(unittest.TestCase):
         self.assertEqual(second_human.production_at(home).pending, ("infantry",))
         ready = second_human.next_turn()
         self.assertEqual(ready.production_at(home).ready, ("infantry",))
-        self.assertEqual(ready.resources_at(ready.players[1].start).food, 1001)
+        self.assertEqual(ready.resources_at(ready.players[1].start).food, 1100)
         self.assertEqual(ready.resources_at(ready.players[0].start).food, 1000)
         deployed = ready.next_turn().next_turn()
         self.assertEqual(len(deployed.units), 1)

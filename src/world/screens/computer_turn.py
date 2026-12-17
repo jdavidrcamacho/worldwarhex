@@ -131,11 +131,11 @@ class ComputerTurn:
             pending_conquests=world.pending_conquests,
         )
         radius, left, top = view.layout(width, height)
-        delay = 600
+        delay = 450
         if step.exchange:
             self.flash.show(world.tiles[source], world.tiles[target], step.exchange)
             self.flash.draw()
-            delay = 900
+            delay = 700
         elif step.captures or (source is not None and source == target):
             for i in step.captures or (target,):
                 tile = world.tiles[i]
@@ -149,7 +149,7 @@ class ComputerTurn:
                     width=3,
                     tags="capture",
                 )
-            delay = 1000 if step.captures else 650
+            delay = 750 if step.captures else 500
         elif source is not None:
             path = movement_path(world, source, target)
             if path:
@@ -181,8 +181,8 @@ class ComputerTurn:
             self.canvas.move("moving", nx - x, ny - y)
             x, y = nx, ny
             if frame == frames * (len(points) - 1):
-                self.timer = self.canvas.after(200, self._next)
+                self.timer = self.canvas.after(150, self._next)
             else:
-                self.timer = self.canvas.after(25, tick, frame + 1)
+                self.timer = self.canvas.after(19, tick, frame + 1)
 
-        self.timer = self.canvas.after(25, tick, 1)
+        self.timer = self.canvas.after(19, tick, 1)

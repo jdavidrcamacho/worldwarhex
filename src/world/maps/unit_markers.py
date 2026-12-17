@@ -27,6 +27,7 @@ def draw_unit_marker(
     color: str,
     *,
     player_number: int,
+    name: str = "",
     selected: bool = False,
     idle: bool = False,
     health: float = 1,
@@ -36,7 +37,7 @@ def draw_unit_marker(
     Size is the marker's half-width. A selected marker gets a white outline.
     """
     ink = marker_ink(color)
-    tags = ("map-unit",)
+    tags = ("map-unit", "unit-square")
     items = [
         canvas.create_rectangle(
             x - size,
@@ -105,7 +106,7 @@ def draw_unit_marker(
                 dy + dot,
                 fill="#7fffab",
                 outline="#123934",
-                tags=("map-unit", "idle-unit"),
+                tags=(*tags, "idle-unit"),
             )
         )
     if size >= 6.5:
@@ -155,6 +156,10 @@ def draw_unit_marker(
                 outline="",
                 tags=tags,
             )
+        )
+    if name:
+        items.extend(
+            _name_label(canvas, x, y, size + 2, name, color, ("map-unit", "unit-name"))
         )
     return items
 
@@ -208,33 +213,50 @@ def draw_capital_marker(
         ),
     ]
     if radius >= 13:
-        text = canvas.create_text(
-            x,
-            y - size - 5,
-            text=name,
-            fill="#fff6de",
-            anchor="s",
-            font=("TkDefaultFont", -11, "bold"),
-            width=122,
-            justify="center",
+        items.extend(_name_label(canvas, x, y, size, name, color, tags))
+    return items
+
+
+def _name_label(
+    canvas: tk.Canvas,
+    x: float,
+    y: float,
+    size: float,
+    name: str,
+    color: str,
+    tags: tuple[str, ...],
+) -> list[int]:
+    """Keep the clickable label inside the canvas and clear of the marker."""
+    items = []
+    text = canvas.create_text(
+        x,
+        y - size - 5,
+        text=name,
+        fill="#fff6de",
+        anchor="s",
+        font=("TkDefaultFont", -11, "bold"),
+        width=122,
+        justify="center",
+        tags=tags,
+    )
+    box = canvas.bbox(text)
+    if box:
+        left, top, right, bottom = box
+        dx = max(0, 5 - left) - max(0, right - canvas.winfo_width() + 5)
+        dy = max(0, 5 - top)
+        if top < 3 and "unit-name" in tags:
+            dy = y + size + 7 - top
+        canvas.move(text, dx, dy)
+        label = canvas.create_rectangle(
+            left + dx - 3,
+            top + dy - 1,
+            right + dx + 3,
+            bottom + dy + 1,
+            fill="#23363a",
+            outline=color,
             tags=tags,
         )
-        box = canvas.bbox(text)
-        if box:
-            left, top, right, bottom = box
-            dx = max(0, 5 - left) - max(0, right - canvas.winfo_width() + 5)
-            dy = max(0, 5 - top)
-            canvas.move(text, dx, dy)
-            label = canvas.create_rectangle(
-                left + dx - 3,
-                top + dy - 1,
-                right + dx + 3,
-                bottom + dy + 1,
-                fill="#23363a",
-                outline=color,
-                tags=tags,
-            )
-            canvas.tag_lower(label, text)
-            items.append(label)
-        items.append(text)
+        canvas.tag_lower(label, text)
+        items.append(label)
+    items.append(text)
     return items

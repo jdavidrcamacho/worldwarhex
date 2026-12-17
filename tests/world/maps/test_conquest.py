@@ -58,7 +58,7 @@ class ConquestTests(unittest.TestCase):
         self.assertEqual(raised.increases_at(self.home), frozenset())
         producing = raised.produce(target, "infantry")
         self.assertEqual(producing.production_at(target).pending, ("infantry",))
-        self.assertEqual(producing.available_production(target), (0, 0))
+        self.assertEqual(producing.available_production(target), (99, 1))
         self.assertEqual(producing.available_production(self.home), (1000, 10))
         self.assertTrue(producing.can_produce(self.home, "infantry"))
         ready = producing.next_round()

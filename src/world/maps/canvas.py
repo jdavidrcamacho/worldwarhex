@@ -201,9 +201,12 @@ def draw_map(
                 max(4, radius * 0.52),
                 unit_colors[unit.controller],
                 player_number=player_numbers[unit.controller],
+                name=unit.name,
                 idle=unit.tile_index in idle_tiles,
                 selected=unit_selected and tile is selected_tile,
                 health=unit.health / unit.spec.max_health,
             ):
                 tile_items[item] = tile
+    # Keep every unit selectable even where nearby name labels overlap.
+    canvas.tag_raise("unit-square")
     return tile_items

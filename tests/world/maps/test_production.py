@@ -112,3 +112,17 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(deleted.production_at(self.home).ready, ("infantry",))
         self.assertEqual(deleted.player_unit_count, 1)
         self.assertTrue(deleted.can_produce(self.home, "infantry"))
+
+    def test_coastal_capital_development_matches_production_estimate(self):
+        world = self.world
+        for number in range(1, 16):
+            resources = world.resources_at(self.home)
+            self.assertEqual(resources.development_rounds(500, 40), 16 - number)
+            for resource in ("food", "energy", "manpower", "factories"):
+                world = world.increase_resource(resource, self.home)
+            self.assertTrue(world.can_produce(self.home, "infantry"))
+            for kind in ("artillery", "transport"):
+                self.assertEqual(world.can_produce(self.home, kind), number >= 5)
+            for kind in ("tank", "destroyer"):
+                self.assertEqual(world.can_produce(self.home, kind), number >= 15)
+            world = world.next_round()

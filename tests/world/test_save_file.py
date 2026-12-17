@@ -229,7 +229,7 @@ class SaveFileTests(unittest.TestCase):
             .increase_resource("food")
             .resources_at(loaded.players[0].start)
             .food,
-            1002,
+            1200,
         )
 
     def test_unit_orders_survive_loading(self):
@@ -297,7 +297,7 @@ class SaveFileTests(unittest.TestCase):
         queued = ready.deploy(home, "infantry", index).next_round().conquer(tile)
         captured = queued.next_round().increase_resource("food", tile)
         self.assertEqual(
-            captured.resources_at(tile).food, queued.resources_at(tile).food + 1
+            captured.resources_at(tile).food, queued.resources_at(tile).food + 100
         )
         for state in (queued, captured):
             with self.subTest(state=state.round_number):

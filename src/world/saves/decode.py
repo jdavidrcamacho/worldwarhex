@@ -6,7 +6,13 @@ from dataclasses import fields, replace
 from ..capitals.names import validate_city_name
 from ..maps.hexes import CAPITAL_CITY
 from ..maps.model import Player, WorldState
-from ..maps.player_setup import CONTROLLERS, MAX_PLAYERS, MIN_PLAYERS, PERSONALITIES
+from ..maps.player_setup import (
+    CONTROLLERS,
+    MAX_PLAYERS,
+    MIN_PLAYERS,
+    PERSONALITIES,
+    validate_player_name,
+)
 from ..maps.statistics import PlayerStatistics
 from .province_state import decode_provinces
 from .records import load_tiles, load_units
@@ -51,7 +57,6 @@ def decode_world(data: dict) -> WorldState:
                 or not isinstance(player_id, str)
                 or not re.fullmatch(r"player-[1-5]", player_id)
                 or not isinstance(record["name"], str)
-                or not record["name"].strip()
                 or not re.fullmatch(r"#[a-fA-F0-9]{6}", record["color"])
             ):
                 raise ValueError("The save file has an invalid player.")
@@ -60,7 +65,7 @@ def decode_world(data: dict) -> WorldState:
                 raise ValueError("The save file has an invalid capital name.")
             players.append(
                 Player(
-                    record["name"],
+                    validate_player_name(record["name"]),
                     controller,
                     record["color"],
                     tiles[start],

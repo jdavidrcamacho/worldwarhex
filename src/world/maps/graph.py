@@ -1,6 +1,7 @@
 """Reusable tile indices and neighbor lookups for one map."""
 
 from collections import defaultdict
+from functools import cached_property
 from math import floor
 from typing import AbstractSet, Optional
 
@@ -11,15 +12,13 @@ class TileGraph:
     """Keep immutable map geometry separate from changing units and ownership."""
 
     def __init__(self, tiles: list[Tile]) -> None:
-        """Index the map tiles and precompute their neighbors using spatial buckets."""
+        """Precompute tile neighbors using spatial buckets."""
         self.tiles = tiles
-        self.indices = {}
         buckets = defaultdict(list)
         neighbors = [[] for _ in tiles]
         # A shared edge puts centers sqrt(3) apart, within one 2-unit bucket.
         # Compare only with earlier tiles and record both directions at once.
         for index, tile in enumerate(tiles):
-            self.indices.setdefault(tile, index)
             x, y = floor(tile.x / 2), floor(tile.y / 2)
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
@@ -29,6 +28,14 @@ class TileGraph:
                             neighbors[other].append(index)
             buckets[x, y].append(index)
         self.neighbors = tuple(tuple(sorted(row)) for row in neighbors)
+
+    @cached_property
+    def indices(self) -> dict[Tile, int]:
+        """Index the final tiles after generation has placed capitals and terrain."""
+        indices = {}
+        for index, tile in enumerate(self.tiles):
+            indices.setdefault(tile, index)
+        return indices
 
     def index(self, tile: Tile) -> int:
         """Find the tile index, preserving the lookup error for unknown tiles."""

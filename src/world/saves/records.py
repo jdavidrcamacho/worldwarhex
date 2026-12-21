@@ -119,7 +119,7 @@ def load_units(
             raise ValueError("The save file has invalid unit placement or movement.")
         occupied.add(unit.tile_index)
         if unit.name:
-            validate_unit_name(unit.name)
+            unit = replace(unit, name=validate_unit_name(unit.name))
         tactical = set(unit.used_actions).intersection(TACTICAL_ACTIONS)
         # Before 1.2.3 a victorious attacker could advance in the same order.
         if len(tactical) > 1 or (

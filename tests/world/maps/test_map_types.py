@@ -36,6 +36,12 @@ def terrain_components(tiles, terrain="Land"):
 
 
 class MapTypeTests(unittest.TestCase):
+    def test_graph_indexes_final_terrain_and_capitals(self):
+        world = generate_world(Random(42), map_type=LAND_ONLY, size=(28, 18))
+        self.assertEqual(
+            world.graph.indices, {tile: i for i, tile in enumerate(world.tiles)}
+        )
+
     def test_random_rolls_each_hex_independently(self):
         world = generate_world(Random(42), map_type=RANDOM)
         rng = Random(42)

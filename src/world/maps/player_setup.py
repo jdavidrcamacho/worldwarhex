@@ -18,6 +18,14 @@ PLAYER_COLORS = {
 }
 
 
+def validate_player_name(name: str) -> str:
+    """Keep player names safe to include in saved combat reports."""
+    name = name.strip()
+    if not 1 <= len(name) <= 32 or not name.isprintable():
+        raise ValueError("Enter each player name using 1–32 printable characters.")
+    return name
+
+
 @dataclass(frozen=True)
 class PlayerSetup:
     """Describe one new-game roster entry using a named palette color and controller."""
@@ -29,9 +37,7 @@ class PlayerSetup:
 
     def __post_init__(self) -> None:
         """Trim and validate the player name, palette color, and controller."""
-        name = self.name.strip()
-        if not 1 <= len(name) <= 32 or not name.isprintable():
-            raise ValueError("Enter each player name using 1–32 printable characters.")
+        name = validate_player_name(self.name)
         if self.color not in PLAYER_COLORS:
             raise ValueError("Choose a color for each player.")
         if self.controller not in CONTROLLERS:

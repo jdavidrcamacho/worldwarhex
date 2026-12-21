@@ -129,7 +129,11 @@ def generate_world(
             )
         )
     world = WorldState(
-        tiles, tuple(players), active_seat=first_seat, first_seat=first_seat
+        tiles,
+        tuple(players),
+        active_seat=first_seat,
+        first_seat=first_seat,
+        _graph=graph,
     )
     world = replace(
         world,

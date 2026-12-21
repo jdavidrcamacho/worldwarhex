@@ -14,6 +14,7 @@ from .territory import approach, targets
 
 if TYPE_CHECKING:
     from ..maps.model import WorldState
+    from ..maps.units import MapUnit
 
 ActionObserver = Callable[
     ["WorldState", str, Optional[int], Optional[int], Optional[CombatExchange]], None
@@ -26,6 +27,52 @@ MIN_ATTACK_CHANCE = {
     "defensive": 0.70,
 }
 BLOCKED_ATTACK_CHANCE = 0.30
+
+
+def _attack_target(
+    world: "WorldState",
+    unit: "MapUnit",
+    targets_in_range: set[int],
+    home: int,
+    threshold: float,
+) -> Optional[int]:
+    """Rank legal shots, checking retreat options at most once per attacker."""
+    attacks = []
+    blocked = None
+    for target in targets_in_range:
+        defender = world.unit_at(world.tiles[target])
+        preview = preview_exchange(unit, defender, world=world)
+        finish = defender.health <= LIGHT_DAMAGE[0]
+        if target != home and not preview.indirect:
+            if unit.health <= LIGHT_DAMAGE[1]:
+                continue
+            if preview.chance < threshold and not finish:
+                # A blocked unit can risk a low-odds attack if it can survive a loss.
+                if (
+                    unit.health <= HEAVY_DAMAGE[1]
+                    or preview.chance < BLOCKED_ATTACK_CHANCE
+                ):
+                    continue
+                if blocked is None:
+                    blocked = all(
+                        world.provinces[i]
+                        and world.provinces[i].owner_id == unit.controller
+                        for i in world.movement_tiles(world.tiles[unit.tile_index])
+                    )
+                if not blocked:
+                    continue
+        attacks.append(
+            (
+                target == home,
+                preview.indirect,
+                finish,
+                preview.adjacent_enemies,
+                preview.chance,
+                -defender.health,
+                -target,
+            )
+        )
+    return -max(attacks)[-1] if attacks else None
 
 
 def manage_military(
@@ -66,43 +113,8 @@ def manage_military(
                 on_action(world, player_key, position, position, None)
             continue
 
-        attacks = []
-        for target in targets_in_range:
-            defender = world.unit_at(world.tiles[target])
-            if defender is not None:
-                preview = preview_exchange(unit, defender, world=world)
-                chance = preview.chance
-                # Break a blocked front only when even a lost exchange is survivable.
-                breakthrough = (
-                    unit.health > HEAVY_DAMAGE[1]
-                    and BLOCKED_ATTACK_CHANCE <= chance < threshold
-                    and all(
-                        world.provinces[i] and world.provinces[i].owner_id == player_key
-                        for i in world.movement_tiles(tile)
-                    )
-                )
-                if (
-                    target == home
-                    or preview.indirect
-                    or breakthrough
-                    or (
-                        unit.health > LIGHT_DAMAGE[1]
-                        and (chance >= threshold or defender.health <= LIGHT_DAMAGE[0])
-                    )
-                ):
-                    attacks.append(
-                        (
-                            target == home,
-                            preview.indirect,
-                            defender.health <= LIGHT_DAMAGE[0],
-                            preview.adjacent_enemies,
-                            chance,
-                            -defender.health,
-                            -target,
-                        )
-                    )
-        if attacks:
-            target = -max(attacks)[-1]
+        target = _attack_target(world, unit, targets_in_range, home, threshold)
+        if target is not None:
             world, exchange = world.attack(tile, target, roll())
             if on_action:
                 on_action(world, player_key, position, target, exchange)
@@ -127,18 +139,14 @@ def manage_military(
         waiting.append(position)
 
     # Give units whose routes were blocked one more chance after allies move.
-    objectives = targets(world, player_key)
+    objectives = targets(world, player_key) if waiting else {}
     for _ in range(2):
         blocked = []
         for position in waiting:
             tile = world.tiles[position]
             unit = world.unit_at(tile)
             destinations = world.movement_tiles(tile)
-            destination = (
-                approach(world, unit, destinations, objectives)
-                if destinations
-                else position
-            )
+            destination = approach(world, unit, destinations, objectives)
             if destination == position:
                 blocked.append(position)
             else:

@@ -171,8 +171,9 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
                 continue
             if UNIT_TYPES[kind].terrain in waiting:
                 continue
-            if world.can_produce(site, kind):
-                world = world.produce(site, kind)
+            updated = world.produce(site, kind)
+            if updated is not world:
+                world = updated
                 army[kind] += 1
                 slots -= 1
                 break

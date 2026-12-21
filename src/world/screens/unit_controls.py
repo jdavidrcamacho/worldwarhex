@@ -71,9 +71,10 @@ def build_unit_controls(
         preferences[world.active_player.player_id, tile] = kind
         spec = UNIT_TYPES[kind]
         queue = world.production_at(tile)
-        heading.configure(
-            text=f"Production · {world.player_unit_count}/{world.unit_limit(world.active_player)} units"
-        )
+        count = world.player_unit_count
+        limit = world.unit_limit(world.active_player)
+        can_produce = world.can_produce(tile, kind)
+        heading.configure(text=f"Production · {count}/{limit} units")
         manpower, factories = world.available_production(tile)
         resources = world.resources_at(tile)
         rounds = resources.development_rounds(spec.manpower_cost, spec.factory_cost)
@@ -87,9 +88,9 @@ def build_unit_controls(
             status = "Production blocked by occupation"
         elif rounds:
             status = f"Need {' and '.join(missing)}\nMin. development: {rounds} round{'s' if rounds != 1 else ''}"
-        elif world.player_unit_count >= world.unit_limit(world.active_player):
+        elif count >= limit:
             status = "Unit limit reached"
-        elif not world.can_produce(tile, kind):
+        elif not can_produce:
             status = "Capacity reserved until next round"
         else:
             status = "Ready to produce"
@@ -101,9 +102,7 @@ def build_unit_controls(
             )
         )
         produce.configure(
-            state=tk.NORMAL
-            if not deploying and world.can_produce(tile, kind)
-            else tk.DISABLED
+            state=tk.NORMAL if not deploying and can_produce else tk.DISABLED
         )
         deploy.configure(
             state=tk.NORMAL

@@ -27,8 +27,7 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
             increases = record["increases"]
             resources = record["resources"]
             if (
-                owner is not None
-                and owner not in survivors
+                (owner is not None and owner not in survivors)
                 or not isinstance(resources, dict)
                 or resources.keys() != set(RESOURCE_FIELDS)
                 or not isinstance(increases, list)
@@ -62,6 +61,8 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
             raise ValueError("The save file has an invalid game result.")
         pending = []
         seen = set()
+        if not isinstance(data["pending_conquests"], list):
+            raise ValueError("The save file has invalid pending conquests.")
         for index, owner in data["pending_conquests"]:
             if (
                 type(index) is not int
@@ -85,6 +86,12 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
             raise ValueError("The save file contains units of an eliminated player.")
         if surviving_claims(world) != world.pending_conquests:
             raise ValueError("The save file has a conquest without its occupying unit.")
+        # A decisive round clears claims but keeps the final unit actions.
+        if result is None and any(
+            "conquer" in unit.used_actions and unit.tile_index not in seen
+            for unit in world.units
+        ):
+            raise ValueError("The save file has a conquest order without a claim.")
         for player in world.players:
             owner = world.province_at(player.start).owner_id
             if (owner == player.player_id) == player.eliminated:

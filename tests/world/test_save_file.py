@@ -197,6 +197,31 @@ class SaveFileTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_world(self.path)
 
+    def test_reject_names_that_would_corrupt_combat_history(self):
+        save_world(self.path, self.world)
+        payload = json.loads(self.path.read_text())
+        for name in ("Broken\nName", "A" * 513):
+            payload["players"][0]["name"] = name
+            self.path.write_text(json.dumps(payload))
+            with self.assertRaises(ValueError):
+                load_world(self.path)
+
+    def test_active_conquest_order_requires_matching_claim(self):
+        tile = next(
+            t
+            for t in self.world.tiles
+            if t.terrain == "Land" and not self.world.owner(t)
+        )
+        unit = MapUnit(
+            "infantry",
+            self.world.graph.index(tile),
+            controller=self.world.active_player.player_id,
+        )
+        world = replace(self.world, units=(unit,)).conquer(tile)
+        save_world(self.path, replace(world, pending_conquests=()))
+        with self.assertRaisesRegex(ValueError, "without a claim"):
+            load_world(self.path)
+
     def test_legacy_recovery_cannot_stack_with_other_orders(self):
         world = self.world
         tile = next(

@@ -89,6 +89,14 @@ class TacticalTests(unittest.TestCase):
         self.assertFalse(liberated.pending_conquests)
         self.assertIsNone(liberated.unit_at(occupied.tiles[0]))
 
+    def test_route_search_keeps_distant_goals_and_prefers_nearer_ties(self):
+        world = position([(0, i) for i in range(7)], (computer(2),), (1, 2, 3))
+        unit = world.units[0]
+        moves = world.movement_tiles(world.tiles[2])
+        self.assertEqual(approach(world, unit, moves, {1: 1, 6: 5}), 3)
+        self.assertEqual(approach(world, unit, moves, {1: 1, 6: 4}), 1)
+        self.assertEqual(approach(world, unit, moves, {}), 2)
+
     def test_infantry_prefers_cover_but_avoids_isolation(self):
         world = position([(0, 0), (0, 1), (1, 0), (1, 1), (1, 2)], (computer(2),))
         tiles = world.tiles.copy()

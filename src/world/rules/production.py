@@ -53,16 +53,15 @@ def supports_unit(world: "WorldState", tile: Tile, unit: str) -> bool:
 
 def can_produce(world: "WorldState", tile: Tile, unit: str) -> bool:
     """Check province access, unit capacity, terrain, and unreserved resources."""
-    owner = world.owner(tile)
-    if (
-        not world.can_manage(tile)
-        or world.unit_count(owner) >= world.unit_limit(owner)
-        or not world.supports_unit(tile, unit)
-    ):
+    if not world.supports_unit(tile, unit) or not world.can_manage(tile):
         return False
     manpower, factories = world.available_production(tile)
     spec = UNIT_TYPES[unit]
-    return manpower >= spec.manpower_cost and factories >= spec.factory_cost
+    # Check local resources before scanning the entire map for player capacity.
+    if manpower < spec.manpower_cost or factories < spec.factory_cost:
+        return False
+    owner = world.owner(tile)
+    return world.unit_count(owner) < world.unit_limit(owner)
 
 
 def deployment_tiles(world: "WorldState", tile: Tile, kind: str) -> set[int]:

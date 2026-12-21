@@ -32,22 +32,12 @@ def targets(world: "WorldState", player_key: str) -> dict[int, int]:
     }
 
 
-def approach(
-    world: "WorldState",
-    unit: "MapUnit",
-    destinations: set[int],
-    objectives: dict[int, int],
-) -> int:
-    """Return a legal move toward the best reachable objective, or the current tile.
-
-    Search connected terrain. Allied units can be crossed in the planned route
-    after this turn's move. Transports route to sea tiles beside land objectives.
-    """
+def _objectives(
+    world: "WorldState", unit: "MapUnit", objectives: dict[int, int]
+) -> dict[int, int]:
+    """Translate strategic objectives into unoccupied destinations for this unit."""
     terrain = unit.spec.terrain
     blocked = {other.tile_index for other in world.units}
-    enemies = {
-        other.tile_index for other in world.units if other.controller != unit.controller
-    }
     objective_tiles = {
         index: score for index, score in objectives.items() if index not in blocked
     }
@@ -73,6 +63,30 @@ def approach(
                     score = 8 + objectives.get(enemy.tile_index, 0)
                     objective_tiles[index] = max(score, objective_tiles.get(index, 0))
 
+    return objective_tiles
+
+
+def approach(
+    world: "WorldState",
+    unit: "MapUnit",
+    destinations: set[int],
+    objectives: dict[int, int],
+) -> int:
+    """Return a legal move toward the best reachable objective, or the current tile.
+
+    Search connected terrain. Allied units can be crossed in the planned route
+    after this turn's move. Transports route to sea tiles beside land objectives.
+    """
+    if not destinations:
+        return unit.tile_index
+    objective_tiles = _objectives(world, unit, objectives)
+    if not objective_tiles:
+        return unit.tile_index
+    terrain = unit.spec.terrain
+    adjacent = world.graph.neighbors
+    enemies = {
+        other.tile_index for other in world.units if other.controller != unit.controller
+    }
     # Rate the actual first move, even when the objective is several turns away.
     # Ships must be free to cross open water between islands.
     adjustment = {}
@@ -87,13 +101,22 @@ def approach(
 
     frontier = deque([(unit.tile_index, 0, unit.tile_index)])
     seen = {unit.tile_index}
-    choices = []
+    best = None
+    ceiling = max(objective_tiles.values()) + max(adjustment.values())
     while frontier:
         index, distance, step = frontier.popleft()
+        # Breadth-first distances never decrease. Even the best remaining
+        # objective and first step cannot beat a strictly higher score.
+        if best is not None and ceiling - distance < best[0]:
+            break
         if index in objective_tiles and step in destinations:
-            choices.append(
-                (objective_tiles[index] - distance + adjustment[step], -distance, -step)
+            choice = (
+                objective_tiles[index] - distance + adjustment[step],
+                -distance,
+                -step,
             )
+            if best is None or choice > best:
+                best = choice
         for neighbor in adjacent[index]:
             if (
                 neighbor in seen
@@ -114,4 +137,4 @@ def approach(
                     else step,
                 )
             )
-    return -max(choices)[2] if choices else unit.tile_index
+    return -best[2] if best is not None else unit.tile_index

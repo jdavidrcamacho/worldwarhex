@@ -35,7 +35,7 @@ jobs:
         if: steps.date.outputs.build == 'true'
         with:
           python-version: '3.14'
-      - name: Build and verify 1.2.3
+      - name: Build and verify 1.2.4
         if: steps.date.outputs.build == 'true'
         run: |
           python - <<'PY'
@@ -43,8 +43,8 @@ jobs:
           from pathlib import Path
 
           project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
-          if (project["name"], project["version"]) != ("world-war-hex", "1.2.3"):
-              raise SystemExit("Expected world-war-hex 1.2.3 for the scheduled release.")
+          if (project["name"], project["version"]) != ("world-war-hex", "1.2.4"):
+              raise SystemExit("Expected world-war-hex 1.2.4 for the scheduled release.")
           PY
           python -m pip install 'poetry==2.4.3' 'twine>=6,<7'
           poetry check --lock
@@ -83,15 +83,15 @@ jobs:
         with:
           name: python-distributions
           path: dist/
-      - name: Create GitHub release v1.2.3
+      - name: Create GitHub release v1.2.4
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_COMMIT: ${{ github.sha }}
         run: |
-          gh release create v1.2.3 \
-            dist/world_war_hex-1.2.3-py3-none-any.whl \
-            dist/world_war_hex-1.2.3.tar.gz \
+          gh release create v1.2.4 \
+            dist/world_war_hex-1.2.4-py3-none-any.whl \
+            dist/world_war_hex-1.2.4.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --target "$RELEASE_COMMIT" \
-            --title "World War Hex 1.2.3" \
+            --title "World War Hex 1.2.4" \
             --generate-notes

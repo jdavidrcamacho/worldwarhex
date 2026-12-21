@@ -2,12 +2,22 @@ import unittest
 from dataclasses import replace
 from math import sqrt
 
-from world.maps.hexes import Tile
+from world.maps.graph import TileGraph
+from world.maps.hexes import Tile, are_adjacent, hex_centers
 from world.maps.model import Player, WorldState
 from world.maps.units import MapUnit
 
 
 class UnitMovementTests(unittest.TestCase):
+    def test_graph_matches_ordered_neighbors_across_bucket_boundaries(self):
+        tiles = [Tile(x - 5, y - 4, "Land") for x, y in hex_centers(7, 6)]
+        graph = TileGraph(tiles)
+        for index, tile in enumerate(tiles):
+            expected = tuple(
+                i for i, other in enumerate(tiles) if are_adjacent(tile, other)
+            )
+            self.assertEqual(graph.neighbors[index], expected)
+
     def test_map_graph_is_reused_by_orders_and_rebuilt_for_different_tiles(self):
         world = self.make_world("Land", "infantry")
         moved = world.move(world.tiles[0], 1)
@@ -36,6 +46,20 @@ class UnitMovementTests(unittest.TestCase):
         self.assertIsNone(exchange)
         self.assertIs(unchanged, world)
         self.assertIn(1, world.movement_tiles(origin))
+
+    def test_close_range_kill_keeps_attacker_on_original_tile(self):
+        world = self.make_world(
+            "Land", "infantry", MapUnit("infantry", 1, health=1, controller="computer")
+        )
+        origin, target = world.tiles[:2]
+        fired, _ = world.attack(origin, 1, 0.0)
+        self.assertIsNone(fired.unit_at(target))
+        attacker = fired.unit_at(origin)
+        self.assertIsNotNone(attacker)
+        self.assertEqual(
+            attacker.last_moved_round, world.unit_at(origin).last_moved_round
+        )
+        self.assertFalse(fired.movement_tiles(origin))
 
     def test_artillery_fires_over_friendly_units_without_advancing(self):
         world = self.make_world(
@@ -69,6 +93,31 @@ class UnitMovementTests(unittest.TestCase):
         return WorldState(
             tiles, (human, computer), units=(MapUnit(kind, 0), *other_units)
         )
+
+    def test_equal_tiles_resolve_the_same_units_and_capitals(self):
+        world = self.make_world("Land", "infantry")
+        origin = replace(world.tiles[0])
+        self.assertIs(world.unit_at(origin), world.units[0])
+        self.assertIs(
+            world.capital_player(replace(world.players[0].start)), world.players[0]
+        )
+        moved = world.move(origin, 1)
+        self.assertIsNone(moved.unit_at(world.tiles[0]))
+        self.assertEqual(moved.units[0].tile_index, 1)
+
+    def test_transport_can_land_from_an_equal_tile(self):
+        world = self.make_world("Sea", "transport", barrier=1)
+        landed = world.land_fleet(replace(world.tiles[0]), 1)
+        self.assertEqual(landed.units[0].kind, "infantry")
+        self.assertEqual(landed.units[0].tile_index, 1)
+
+    def test_copied_tile_cannot_bypass_enemy_occupation(self):
+        world = self.make_world("Land", "infantry")
+        tile = world.tiles[0]
+        province = replace(world.province_at(tile), owner_id="computer")
+        occupied = world.with_province(tile, province)
+        self.assertFalse(occupied.can_manage(tile))
+        self.assertFalse(occupied.can_manage(replace(tile)))
 
     def test_land_moves_one_hex_once_per_round(self):
         world = self.make_world("Land", "infantry")

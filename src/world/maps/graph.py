@@ -1,7 +1,7 @@
 """Reusable tile indices and neighbor lookups for one map."""
 
 from collections import defaultdict
-from math import floor, sqrt
+from math import floor
 from typing import AbstractSet, Optional
 
 from .hexes import Tile, are_adjacent
@@ -15,25 +15,20 @@ class TileGraph:
         self.tiles = tiles
         self.indices = {}
         buckets = defaultdict(list)
-        cell_width = 2 * sqrt(3)
-        cells = [
-            (floor(tile.x / cell_width), floor(tile.y / cell_width)) for tile in tiles
-        ]
-        for index, (tile, cell) in enumerate(zip(tiles, cells)):
+        neighbors = [[] for _ in tiles]
+        # A shared edge puts centers sqrt(3) apart, within one 2-unit bucket.
+        # Compare only with earlier tiles and record both directions at once.
+        for index, tile in enumerate(tiles):
             self.indices.setdefault(tile, index)
-            buckets[cell].append(index)
-        self.neighbors = tuple(
-            tuple(
-                sorted(
-                    neighbor
-                    for dx in (-1, 0, 1)
-                    for dy in (-1, 0, 1)
-                    for neighbor in buckets.get((x + dx, y + dy), ())
-                    if are_adjacent(tiles[index], tiles[neighbor])
-                )
-            )
-            for index, (x, y) in enumerate(cells)
-        )
+            x, y = floor(tile.x / 2), floor(tile.y / 2)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for other in buckets.get((x + dx, y + dy), ()):
+                        if are_adjacent(tile, tiles[other]):
+                            neighbors[index].append(other)
+                            neighbors[other].append(index)
+            buckets[x, y].append(index)
+        self.neighbors = tuple(tuple(sorted(row)) for row in neighbors)
 
     def index(self, tile: Tile) -> int:
         """Find the tile index, preserving the lookup error for unknown tiles."""

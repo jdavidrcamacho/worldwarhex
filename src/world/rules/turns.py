@@ -131,8 +131,8 @@ def resolve_round(world: "WorldState") -> "WorldState":
                 production=province.production.advance(),
                 increases=frozenset(),
             )
-            if province is not None
-            else None
+            if province and (province.production.pending or province.increases)
+            else province
             for province in world.provinces
         ),
         units=tuple(

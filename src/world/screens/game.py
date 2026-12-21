@@ -225,8 +225,7 @@ def show_game(
         if exchange.attacker_damage == attacker.health:
             combat_feedback += "\nYour unit was destroyed"
             unit_selected = False
-            return selected_tile
-        return target if world.unit_at(selected_tile) is None else selected_tile
+        return selected_tile
 
     def select_tile(event: tk.Event) -> None:
         """Handle a map click as either an order destination or a new selection."""

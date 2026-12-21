@@ -121,7 +121,7 @@ def load_units(
         if unit.name:
             validate_unit_name(unit.name)
         tactical = set(unit.used_actions).intersection(TACTICAL_ACTIONS)
-        # A victorious attacker can advance as part of the same order.
+        # Before 1.2.3 a victorious attacker could advance in the same order.
         if len(tactical) > 1 or (
             tactical
             and (

@@ -47,7 +47,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
                 "controller": p.controller,
                 "player_id": p.player_id,
                 "color": p.color,
-                "start": tiles.index(p.start),
+                "start": world.graph.index(p.start),
                 "capital_name": p.capital_name,
                 "eliminated": p.eliminated,
             }
@@ -61,7 +61,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
             mode="w", encoding="utf-8", dir=path.parent, delete=False
         ) as temporary:
             temporary_path = Path(temporary.name)
-            json.dump(data, temporary)
+            temporary.write(json.dumps(data))
         if overwrite:
             temporary_path.replace(path)
         else:

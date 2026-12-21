@@ -133,7 +133,7 @@ class WorldState:
 
     def capital_player(self, tile: Tile) -> Optional[Player]:
         """Return the player who founded this capital, regardless of current ownership."""
-        return next((player for player in self.players if player.start is tile), None)
+        return next((player for player in self.players if player.start == tile), None)
 
     def controlled_tiles(self, player: Player) -> tuple[Tile, ...]:
         """Return the map tiles currently owned by the player."""
@@ -219,9 +219,8 @@ class WorldState:
 
     def unit_at(self, tile: Tile) -> Optional[MapUnit]:
         """Return the unit occupying this map tile, if any."""
-        return next(
-            (unit for unit in self.units if self.tiles[unit.tile_index] is tile), None
-        )
+        index = self.graph.indices.get(tile)
+        return next((unit for unit in self.units if unit.tile_index == index), None)
 
     def update_unit(self, unit: MapUnit) -> "WorldState":
         """Replace the unit at the supplied position during an active game."""

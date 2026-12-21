@@ -110,8 +110,8 @@ def attack(
 ) -> tuple["WorldState", Optional[CombatExchange]]:
     """Resolve a legal attack and return the updated world and combat exchange.
 
-    A surviving attacker advances after a close-range kill. Indirect fire
-    deals reduced damage without retaliation or movement. Remove interrupted claims.
+    Attacks leave surviving units in place. Indirect fire deals reduced
+    damage without retaliation. Remove interrupted claims.
     """
     if destination not in world.attack_tiles(tile):
         return world, None
@@ -132,14 +132,11 @@ def attack(
         )
     attacker_health = attacker.health - exchange.attacker_damage
     defender_health = defender.health - exchange.defender_damage
-    advances = not defender_health and not indirect
     updated_attacker = replace(
         attacker.use_action("attack", world.round_number),
         health=attacker_health,
         experience=min(10, attacker.experience + 1),
         attack=max(0, attacker.attack - (20 if indirect else 10)),
-        tile_index=destination if advances else attacker.tile_index,
-        last_moved_round=world.round_number if advances else attacker.last_moved_round,
     )
     updated_defender = replace(
         defender, health=defender_health, experience=min(10, defender.experience + 1)
@@ -187,6 +184,7 @@ def land_fleet(world: "WorldState", tile: Tile, destination: int) -> "WorldState
     """
     if destination not in world.landing_tiles(tile):
         return world
+    origin = world.graph.index(tile)
     return replace(
         world,
         units=tuple(
@@ -211,7 +209,7 @@ def land_fleet(world: "WorldState", tile: Tile, destination: int) -> "WorldState
                 tile_index=destination,
                 last_moved_round=world.round_number,
             )
-            if world.tiles[unit.tile_index] is tile
+            if unit.tile_index == origin
             else unit
             for unit in world.units
         ),
@@ -222,6 +220,7 @@ def move(world: "WorldState", tile: Tile, destination: int) -> "WorldState":
     """Move to a legal destination, spend the tactical action, and deduct 50 defence."""
     if destination not in world.movement_tiles(tile):
         return world
+    origin = world.graph.index(tile)
     return replace(
         world,
         units=tuple(
@@ -231,7 +230,7 @@ def move(world: "WorldState", tile: Tile, destination: int) -> "WorldState":
                 last_moved_round=world.round_number,
                 defence=max(0, unit.defence - 50),
             )
-            if world.tiles[unit.tile_index] is tile
+            if unit.tile_index == origin
             else unit
             for unit in world.units
         ),

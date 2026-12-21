@@ -75,7 +75,7 @@ def build_player_roster(
         if len(rows) < MAX_PLAYERS:
             used = {color.get() for _, _, color, _ in rows}
             color = next(choice for choice in PLAYER_COLORS if choice not in used)
-            add_row(PlayerSetup(f"Player {len(rows) + 1}", color))
+            add_row(PlayerSetup(f"Player {len(rows) + 1}", color, "computer"))
 
     def remove_player() -> None:
         """Remove the last editable player row if the minimum roster size is preserved."""

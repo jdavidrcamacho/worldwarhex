@@ -2,7 +2,13 @@
 
 from typing import TYPE_CHECKING, Callable, Optional
 
-from ..maps.combat import CombatExchange, CombatObserver, attacker_win_chance
+from ..maps.combat import (
+    HEAVY_DAMAGE,
+    LIGHT_DAMAGE,
+    CombatExchange,
+    CombatObserver,
+    preview_exchange,
+)
 from .territory import approach, targets
 
 if TYPE_CHECKING:
@@ -52,16 +58,11 @@ def manage_military(
         for target in world.attack_tiles(tile):
             defender = world.unit_at(world.tiles[target])
             if defender is not None:
-                chance = attacker_win_chance(
-                    unit, defender, world.tiles[target], world=world
-                )
-                indirect = (
-                    unit.spec.fire_range
-                    and target not in world.graph.neighbors[position]
-                )
+                preview = preview_exchange(unit, defender, world=world)
+                chance = preview.chance
                 # Break a blocked front only when even a lost exchange is survivable.
                 breakthrough = (
-                    unit.health > 35
+                    unit.health > HEAVY_DAMAGE[1]
                     and BLOCKED_ATTACK_CHANCE <= chance < MIN_ATTACK_CHANCE
                     and all(
                         world.provinces[i] and world.provinces[i].owner_id == player_key
@@ -69,14 +70,19 @@ def manage_military(
                     )
                 )
                 if (
-                    indirect
+                    preview.indirect
                     or breakthrough
                     or (
-                        unit.health > 10
-                        and (chance >= MIN_ATTACK_CHANCE or defender.health <= 10)
+                        unit.health > LIGHT_DAMAGE[1]
+                        and (
+                            chance >= MIN_ATTACK_CHANCE
+                            or defender.health <= LIGHT_DAMAGE[0]
+                        )
                     )
                 ):
-                    attacks.append((bool(indirect), chance, -defender.health, -target))
+                    attacks.append(
+                        (preview.indirect, chance, -defender.health, -target)
+                    )
         if attacks:
             _, _, _, target = max(attacks)
             world, exchange = world.attack(tile, -target, roll())

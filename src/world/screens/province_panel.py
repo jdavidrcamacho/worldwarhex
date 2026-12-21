@@ -26,6 +26,7 @@ def build_province_panel(
     title_text.pack(side="left", fill="x", expand=True, anchor="n")
     title = tk.Label(title_text, bg=PANEL, fg=INK, font=("TkDefaultFont", 11, "bold"))
     title.pack(fill="x")
+    bonuses = tk.Label(title_text, bg=PANEL, fg=INK)
     owner_label = tk.Label(title_text, bg=PANEL, fg=MUTED)
     status = tk.Label(province, bg=PANEL, fg=INK, justify="left", wraplength=300)
     rename = action_button(title_row, text="Rename", command=on_rename, width=9)
@@ -96,7 +97,14 @@ def build_province_panel(
         hide_full_name()
         captions[title] = capital.capital_name if capital else tile.terrain
         if tile.feature:
-            captions[title] = f"{tile.feature} · +{DEFENCE_BONUS[tile.feature]} defence"
+            cover = DEFENCE_BONUS[tile.feature]
+            captions[title] = f"{tile.feature} · Defence bonus"
+            bonuses.configure(
+                text=f"Infantry +{cover['infantry']} · Tank +{cover['tank']} · Artillery +{cover['artillery']}"
+            )
+            bonuses.pack(fill="x", after=title)
+        else:
+            bonuses.pack_forget()
         captions[owner_label] = f"({owner.name})" if owner else ""
         if owner:
             owner_label.pack(fill="x")

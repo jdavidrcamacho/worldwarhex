@@ -1,13 +1,28 @@
 """Map unit positions and terrain-limited paths."""
 
 from dataclasses import dataclass, replace
-from typing import Optional
+from enum import Enum
+from typing import Optional, Union
 
 from .unit_types import UNIT_TYPES, UnitType
 
 STAT_ACTIONS = {"health": "Repair", "attack": "Resupply", "defence": "Entrench"}
 TACTICAL_ACTIONS = ("attack", "deploy", "conquer")
 ROUND_ACTIONS = ("rename", *TACTICAL_ACTIONS)
+
+
+class Supply(Enum):
+    """Supply location and the points restored by repair and resupply orders."""
+
+    ISOLATED = ("Out of supply", 0, 0)
+    ADJACENT = ("Adjacent to friendly land", 10, 20)
+    FRIENDLY = ("Friendly territory", 20, 30)
+    CAPITAL = ("Friendly capital", 30, 40)
+
+    def __init__(self, label: str, repair: int, resupply: int):
+        self.label = label
+        self.repair = repair
+        self.resupply = resupply
 
 
 def validate_unit_name(name: str) -> str:
@@ -109,18 +124,39 @@ class MapUnit:
             return self
         return replace(self, used_actions=(*self.used_actions, action))
 
-    def recover(self, round_number: int, *, supplied: bool = True) -> "MapUnit":
-        """Apply queued recovery, restore stationary naval defence, and clear round orders."""
-        updated = {
-            stat: min(self.stat_limit(stat), getattr(self, stat) + 10)
-            for stat in self.recovery
-            if self.has_recovery_action(stat) and (supplied or stat == "defence")
-        }
-        entrenched = "defence" in updated
-        if entrenched and self.entrenched:
-            updated["defence"] = min(self.spec.max_defence, self.defence + 15)
+    def recovery_amount(self, stat: str, supply: Supply) -> int:
+        """Return the capped gain for a recovery order at the current supply level."""
+        if not self.has_recovery_action(stat):
+            return 0
+        if stat == "defence":
+            amount = 15 if self.entrenched else 10
+            if self.kind == "infantry":
+                amount *= 2
+        else:
+            amount = supply.repair if stat == "health" else supply.resupply
+        return min(amount, self.stat_limit(stat) - getattr(self, stat))
+
+    def recover(
+        self, round_number: int, *, supplied: Union[Supply, bool] = True
+    ) -> "MapUnit":
+        """Resolve one order or passive rest, then clear the round's actions."""
+        # Calls without world context use the basic adjacent supply rate.
+        if isinstance(supplied, bool):
+            supplied = Supply.ADJACENT if supplied else Supply.ISOLATED
+        updated = {}
+        if self.recovery:
+            stat = self.recovery[0]
+            updated[stat] = getattr(self, stat) + self.recovery_amount(stat, supplied)
+        elif self.can_move(round_number):
+            for stat in STAT_ACTIONS:
+                if stat == "defence" or supplied is not Supply.ISOLATED:
+                    updated[stat] = min(self.stat_limit(stat), getattr(self, stat) + 5)
         if self.spec.terrain == "Sea" and self.last_moved_round != round_number:
             updated["defence"] = min(self.spec.max_defence, self.defence + 10)
         return replace(
-            self, recovery=(), used_actions=(), entrenched=entrenched, **updated
+            self,
+            recovery=(),
+            used_actions=(),
+            entrenched="defence" in self.recovery,
+            **updated,
         )

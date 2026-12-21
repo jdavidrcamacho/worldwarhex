@@ -124,7 +124,10 @@ class SaveFileTests(unittest.TestCase):
         save_world(self.path, updated)
         loaded = load_world(self.path)
         self.assertEqual(loaded, updated)
-        self.assertEqual([unit.health for unit in loaded.units], [90, 65])
+        self.assertEqual(
+            [unit.health for unit in loaded.units],
+            [100 - exchange.attacker_damage, 100 - exchange.defender_damage],
+        )
         self.assertFalse(loaded.attack_tiles(loaded.tiles[destination]))
 
     def test_landed_fleet_loads_as_a_division_with_its_round_action_spent(self):
@@ -311,7 +314,7 @@ class SaveFileTests(unittest.TestCase):
         save_world(self.path, ready.update_unit(queued))
         loaded = load_world(self.path)
         self.assertFalse(loaded.units[0].can_move(loaded.round_number))
-        self.assertEqual(loaded.next_round().units[0].defence, 60)
+        self.assertEqual(loaded.next_round().units[0].defence, 70)
 
     def test_ownership_and_province_orders_survive_loading(self):
         home = self.world.players[0].start

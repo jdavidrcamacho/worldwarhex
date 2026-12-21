@@ -29,10 +29,10 @@ class StrategyTests(unittest.TestCase):
     def test_entrenchment_grows_consecutively_and_resets(self):
         first = self.unit.queue_recovery("defence", 1).recover(1)
         second = first.queue_recovery("defence", 2).recover(2)
-        self.assertEqual((first.defence, second.defence), (30, 45))
+        self.assertEqual((first.defence, second.defence), (40, 70))
         rested = second.recover(3)
         self.assertFalse(rested.entrenched)
-        self.assertEqual(rested.queue_recovery("defence", 4).recover(4).defence, 55)
+        self.assertEqual(rested.queue_recovery("defence", 4).recover(4).defence, 95)
         self.assertEqual(
             replace(second, defence=95).queue_recovery("defence", 3).recover(3).defence,
             100,
@@ -53,7 +53,7 @@ class StrategyTests(unittest.TestCase):
             )
             self.assertEqual(
                 getattr(supplied.update_unit(queued).next_round().units[0], stat),
-                getattr(self.unit, stat) + 10,
+                getattr(self.unit, stat) + (10 if stat == "health" else 20),
             )
         self.assertTrue(isolated.can_recover(self.unit, "defence"))
 

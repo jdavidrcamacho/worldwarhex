@@ -10,7 +10,6 @@ from typing import Callable, Optional
 from .. import GAME_NAME
 from ..capitals.names import validate_city_name
 from ..maps.canvas import draw_map
-from ..maps.combat import attacker_win_chance
 from ..maps.combat_overlay import CombatFlash
 from ..maps.hexes import Tile
 from ..maps.model import Player, WorldState
@@ -18,6 +17,7 @@ from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import MapUnit, validate_unit_name
 from ..maps.viewport import MapViewport
 from ..save_file import autosave, save_world
+from .combat_preview import combat_prompt
 from .computer_turn import ComputerTurn, Step
 from .map_navigation import bind_map_navigation
 from .minimap import Minimap
@@ -203,11 +203,9 @@ def show_game(
         nonlocal world, unit_selected, combat_feedback
         attacker = world.unit_at(selected_tile)
         defender = world.unit_at(target)
-        chance = attacker_win_chance(attacker, defender, target, world=world)
         if not messagebox.askyesno(
             "Combat preview",
-            f"{attacker.display_name} vs {defender.display_name}\n"
-            f"Chance to win the exchange: {chance:.1%}\n\nAttack now?",
+            combat_prompt(world, attacker, defender),
             parent=screen,
             default=messagebox.NO,
         ):

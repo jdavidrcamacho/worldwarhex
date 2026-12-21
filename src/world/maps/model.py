@@ -11,7 +11,7 @@ from .hexes import Tile
 from .production import Production, unit_capacity
 from .provinces import Province
 from .statistics import PlayerStatistics
-from .units import MapUnit
+from .units import MapUnit, Supply
 
 
 @dataclass(frozen=True)
@@ -187,12 +187,20 @@ class WorldState:
         """Check whether a ready unit has a legal deployment destination."""
         return bool(self.deployment_tiles(tile, unit))
 
+    def supply_level(self, unit: MapUnit) -> Supply:
+        """Classify supply by current ownership, including captured capitals."""
+        province = self.provinces[unit.tile_index]
+        if province and province.owner_id == unit.controller:
+            return Supply.CAPITAL if province.capital_of else Supply.FRIENDLY
+        for index in self.graph.neighbors[unit.tile_index]:
+            neighbor = self.provinces[index]
+            if neighbor and neighbor.owner_id == unit.controller:
+                return Supply.ADJACENT
+        return Supply.ISOLATED
+
     def supplied(self, unit: MapUnit) -> bool:
         """Friendly land supplies units on the province or one hex away."""
-        return any(
-            self.provinces[i] and self.provinces[i].owner_id == unit.controller
-            for i in (unit.tile_index, *self.graph.neighbors[unit.tile_index])
-        )
+        return self.supply_level(unit) is not Supply.ISOLATED
 
     def can_recover(self, unit: MapUnit, stat: str) -> bool:
         return (

@@ -136,7 +136,7 @@ def resolve_round(world: "WorldState") -> "WorldState":
             for province in world.provinces
         ),
         units=tuple(
-            unit.recover(world.round_number, supplied=world.supplied(unit))
+            unit.recover(world.round_number, supplied=world.supply_level(unit))
             for unit in world.units
         ),
     )

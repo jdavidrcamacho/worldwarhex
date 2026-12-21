@@ -2,15 +2,21 @@ import unittest
 from dataclasses import replace
 from math import sqrt
 
-from world.maps.combat import attacker_win_chance, resolve_exchange, territory_penalty
+from world.maps.combat import (
+    attacker_win_chance,
+    preview_exchange,
+    resolve_exchange,
+    territory_penalty,
+)
 from world.maps.hexes import Tile
 from world.maps.model import Player, WorldState
 from world.maps.units import MapUnit
+from world.screens.combat_preview import combat_prompt
 
 
 class CombatTests(unittest.TestCase):
     def world(self, attacker, defender, *additional):
-        terrain = "Land" if attacker.kind == "infantry" else "Sea"
+        terrain = attacker.spec.terrain
         tiles = [Tile(0, i * sqrt(3), terrain) for i in range(5)]
         players = (
             Player("Player", "human", "#d64545", Tile(-3, 0, "Land"), "Home", "human"),
@@ -71,10 +77,10 @@ class CombatTests(unittest.TestCase):
         enemy = MapUnit("infantry", 1, controller="computer")
         for feature, attack, cover in (
             (None, 110, 0),
-            ("Hills", 95, 5),
-            ("Forest", 90, 10),
-            ("Mountain", 80, 20),
-            ("River", 85, 15),
+            ("Hills", 95, 10),
+            ("Forest", 85, 20),
+            ("Mountain", 70, 30),
+            ("River", 80, 15),
         ):
             with self.subTest(feature=feature):
                 target = Tile(0, sqrt(3), "Land", feature=feature)
@@ -95,3 +101,93 @@ class CombatTests(unittest.TestCase):
         self.assertAlmostEqual(attacker_win_chance(weakest, strongest), 1 / 9)
         self.assertTrue(resolve_exchange(weakest, strongest, 0.10).attacker_won)
         self.assertFalse(resolve_exchange(weakest, strongest, 0.12).attacker_won)
+
+    def test_infantry_attack_and_unit_specific_cover(self):
+        for feature, modifier, bonuses in (
+            (None, 0, (0, 0, 0)),
+            ("Hills", 5, (10, 5, 5)),
+            ("Forest", 10, (20, 5, 10)),
+            ("River", -10, (15, 5, 10)),
+            ("Mountain", 15, (30, 5, 15)),
+        ):
+            target = Tile(0, sqrt(3), "Land", feature=feature)
+            for kind, bonus in zip(("infantry", "tank", "artillery"), bonuses):
+                defender = MapUnit(kind, 1, controller="computer")
+                preview = preview_exchange(MapUnit("infantry", 0), defender, target)
+                self.assertAlmostEqual(preview.attack, 50 * (100 + modifier) / 100)
+                self.assertEqual(preview.defence, defender.defence + bonus)
+                self.assertEqual(
+                    preview_exchange(MapUnit("artillery", 0), defender, target).attack,
+                    90,
+                )
+
+    def test_flanking_applies_after_territory_and_cover(self):
+        attacker = MapUnit("tank", 1)
+        defender = MapUnit("infantry", 0, controller="computer")
+        tiles = [Tile(0, 0, "Land", feature="Mountain")]
+        tiles.extend(
+            Tile(x, y, "Land")
+            for x, y in (
+                (0, sqrt(3)),
+                (0, -sqrt(3)),
+                (1.5, sqrt(3) / 2),
+                (1.5, -sqrt(3) / 2),
+                (-1.5, sqrt(3) / 2),
+                (-1.5, -sqrt(3) / 2),
+            )
+        )
+        players = self.world(attacker, defender).players
+        for n, penalty in enumerate((0, 5, 10, 15, 20, 30), 1):
+            units = (
+                defender,
+                attacker,
+                *(
+                    MapUnit("infantry", i, controller="human" if i <= n else "computer")
+                    for i in range(2, 7)
+                ),
+            )
+            world = WorldState(tiles, players, units=units)
+            preview = preview_exchange(attacker, defender, world=world)
+            self.assertEqual(preview.adjacent_enemies, n)
+            self.assertAlmostEqual(preview.defence, (95 + 30) * (100 - penalty) / 100)
+            self.assertAlmostEqual(preview.attack, 68.25)
+            prompt = combat_prompt(world, attacker, defender)
+            self.assertIn(f"{preview.chance:.1%}", prompt)
+            self.assertIn(f"Defence 100 → {preview.defence:.2f}", prompt)
+            for roll, won in ((preview.chance - 1e-6, True), (preview.chance, False)):
+                _, exchange = world.attack(tiles[1], 0, roll)
+                self.assertEqual(exchange.attacker_won, won)
+
+    def test_direct_damage_spans_both_ranges_and_caps_at_remaining_health(self):
+        attacker = MapUnit("infantry", 0)
+        defender = MapUnit("tank", 1, controller="computer")
+        chance = attacker_win_chance(attacker, defender)
+        for low, high, won in ((0, chance, True), (chance, 1, False)):
+            pairs = set()
+            for i in range(121):
+                roll = low + (high - low) * (i + 0.5) / 121
+                exchange = resolve_exchange(attacker, defender, roll)
+                self.assertEqual(exchange.attacker_won, won)
+                pair = exchange.attacker_damage, exchange.defender_damage
+                pairs.add(pair if won else pair[::-1])
+            self.assertEqual(
+                pairs, {(a, b) for a in range(5, 16) for b in range(30, 41)}
+            )
+        exchange = resolve_exchange(
+            replace(attacker, health=2), replace(defender, health=3), 0
+        )
+        self.assertEqual((exchange.attacker_damage, exchange.defender_damage), (2, 3))
+
+    def test_indirect_fire_is_not_an_adjacent_flanker(self):
+        attacker = MapUnit("artillery", 0)
+        defender = MapUnit("infantry", 2, controller="computer")
+        world = self.world(attacker, defender, MapUnit("infantry", 1))
+        preview = preview_exchange(attacker, defender, world=world)
+        self.assertEqual(preview.adjacent_enemies, 1)
+        self.assertIn("No retaliation", combat_prompt(world, attacker, defender))
+        for roll, damage in ((0, 20), (1, 5)):
+            updated, exchange = world.attack(world.tiles[0], 2, roll)
+            self.assertEqual(
+                (exchange.attacker_damage, exchange.defender_damage), (0, damage)
+            )
+            self.assertEqual(updated.units[0].attack, 70)

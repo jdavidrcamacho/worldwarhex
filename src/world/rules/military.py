@@ -120,23 +120,13 @@ def attack(
     exchange = resolve_exchange(
         attacker, defender, roll, world.tiles[destination], world=world
     )
-    indirect = (
-        attacker.spec.fire_range
-        and destination not in world.graph.neighbors[attacker.tile_index]
-    )
-    if indirect:
-        exchange = CombatExchange(
-            exchange.attacker_won,
-            0,
-            min(defender.health, 20 if exchange.attacker_won else 5),
-        )
     attacker_health = attacker.health - exchange.attacker_damage
     defender_health = defender.health - exchange.defender_damage
     updated_attacker = replace(
         attacker.use_action("attack", world.round_number),
         health=attacker_health,
         experience=min(10, attacker.experience + 1),
-        attack=max(0, attacker.attack - (20 if indirect else 10)),
+        attack=max(0, attacker.attack - (20 if exchange.indirect else 10)),
     )
     updated_defender = replace(
         defender, health=defender_health, experience=min(10, defender.experience + 1)
@@ -217,7 +207,7 @@ def land_fleet(world: "WorldState", tile: Tile, destination: int) -> "WorldState
 
 
 def move(world: "WorldState", tile: Tile, destination: int) -> "WorldState":
-    """Move to a legal destination, spend the tactical action, and deduct 50 defence."""
+    """Move to a legal destination, spend the tactical action, and deduct half maximum defence."""
     if destination not in world.movement_tiles(tile):
         return world
     origin = world.graph.index(tile)
@@ -228,7 +218,7 @@ def move(world: "WorldState", tile: Tile, destination: int) -> "WorldState":
                 unit,
                 tile_index=destination,
                 last_moved_round=world.round_number,
-                defence=max(0, unit.defence - 50),
+                defence=max(0, unit.defence - unit.spec.max_defence // 2),
             )
             if unit.tile_index == origin
             else unit

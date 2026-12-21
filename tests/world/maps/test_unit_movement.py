@@ -132,7 +132,7 @@ class UnitMovementTests(unittest.TestCase):
         world = self.make_world("Sea", "transport")
         self.assertEqual(world.movement_tiles(world.tiles[0]), {1, 2, 3})
         moved = world.move(world.tiles[0], 3)
-        self.assertEqual(moved.units[0], MapUnit("transport", 3, 1, defence=0))
+        self.assertEqual(moved.units[0], MapUnit("transport", 3, 1, defence=15))
         self.assertIs(moved.move(world.tiles[3], 4), moved)
         blocked = self.make_world("Sea", "transport", MapUnit("transport", 2))
         self.assertEqual(blocked.movement_tiles(blocked.tiles[0]), {1})
@@ -170,13 +170,13 @@ class UnitMovementTests(unittest.TestCase):
         self.assertEqual(unit.defence, 50)
         self.assertFalse(ready.update_unit(unit).movement_tiles(ready.tiles[1]))
         advanced = ready.update_unit(unit).next_round()
-        self.assertEqual(advanced.units[0].defence, 60)
+        self.assertEqual(advanced.units[0].defence, 70)
         self.assertEqual(advanced.units[0].recovery, ())
         moved_again = advanced.move(world.tiles[1], 2).next_round()
         self.assertEqual(moved_again.move(world.tiles[2], 3).units[0].defence, 0)
 
     def test_recovery_and_tactical_orders_share_one_decision(self):
-        unit = MapUnit("infantry", 0, health=80, attack=30, defence=50)
+        unit = MapUnit("infantry", 0, health=80, attack=20, defence=50)
         stats = ("health", "attack", "defence")
         for stat in stats:
             queued = unit.queue_recovery(stat, 1)
@@ -205,8 +205,8 @@ class UnitMovementTests(unittest.TestCase):
         fleet = moved.units[0]
         self.assertIs(fleet.queue_recovery("defence", moved.round_number), fleet)
         after_movement_round = moved.next_round()
-        self.assertEqual(after_movement_round.units[0].defence, 0)
-        self.assertEqual(after_movement_round.next_round().units[0].defence, 10)
+        self.assertEqual(after_movement_round.units[0].defence, 15)
+        self.assertEqual(after_movement_round.next_round().units[0].defence, 25)
         near_full = MapUnit("transport", 0, defence=25)
         self.assertEqual(near_full.recover(1).defence, 30)
 

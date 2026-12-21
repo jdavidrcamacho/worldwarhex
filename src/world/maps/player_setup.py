@@ -5,6 +5,7 @@ from dataclasses import dataclass
 MIN_PLAYERS = 2
 MAX_PLAYERS = 5
 CONTROLLERS = ("human", "computer")
+PERSONALITIES = ("balanced", "aggressive", "defensive", "industrial")
 
 PLAYER_COLORS = {
     "Red": "#d64545",
@@ -24,6 +25,7 @@ class PlayerSetup:
     name: str
     color: str
     controller: str = "human"
+    personality: str = "balanced"
 
     def __post_init__(self) -> None:
         """Trim and validate the player name, palette color, and controller."""
@@ -34,6 +36,8 @@ class PlayerSetup:
             raise ValueError("Choose a color for each player.")
         if self.controller not in CONTROLLERS:
             raise ValueError("Choose Human or Computer for each player.")
+        if self.personality not in PERSONALITIES:
+            raise ValueError("Choose a valid computer personality.")
         object.__setattr__(self, "name", name)
 
 

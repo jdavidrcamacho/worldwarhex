@@ -2,14 +2,14 @@
 
 import tkinter as tk
 from tkinter import ttk
-from typing import Callable, Optional
+from typing import Callable
 
 from ..maps.player_setup import (
-    CONTROLLERS,
     DEFAULT_COMPUTER,
     DEFAULT_PLAYER,
     MAX_PLAYERS,
     MIN_PLAYERS,
+    PERSONALITIES,
     PLAYER_COLORS,
     PlayerSetup,
 )
@@ -18,8 +18,11 @@ from .theme import INK, PANEL, action_button
 
 def build_player_roster(
     parent: tk.Frame,
-) -> Callable[[], tuple[tuple[PlayerSetup, ...], Optional[int]]]:
-    """Build editable roster rows and return a callback that reads players and the opener."""
+) -> Callable[[], tuple[PlayerSetup, ...]]:
+    """Build editable roster rows and return a callback that reads players."""
+    choices = {"Human": ("human", "balanced")}
+    for style in PERSONALITIES:
+        choices[f"Computer · {style.title()}"] = ("computer", style)
     table = tk.Frame(parent, bg=PANEL)
     table.pack(fill="x")
     for column, title in enumerate(("#", "Name", "Color", "Controller")):
@@ -29,19 +32,13 @@ def build_player_roster(
     rows = []
 
     def update_buttons() -> None:
-        """Refresh roster size limits and keep the opening-seat choice valid."""
+        """Refresh the buttons for the current roster size."""
         add_button.configure(
             state=tk.NORMAL if len(rows) < MAX_PLAYERS else tk.DISABLED
         )
         remove_button.configure(
             state=tk.NORMAL if len(rows) > MIN_PLAYERS else tk.DISABLED
         )
-
-        selected = first.current()
-        first.configure(
-            values=("Random", *(f"Player {i}" for i in range(1, len(rows) + 1)))
-        )
-        first.current(selected if 0 <= selected <= len(rows) else 0)
 
     def add_row(defaults: PlayerSetup) -> None:
         """Create and display one player row using the supplied defaults."""
@@ -54,11 +51,15 @@ def build_player_roster(
         color.set(defaults.color)
         controller = ttk.Combobox(
             table,
-            values=tuple(kind.title() for kind in CONTROLLERS),
+            values=tuple(choices),
             state="readonly",
-            width=10,
+            width=22,
         )
-        controller.set(defaults.controller.title())
+        controller.set(
+            "Human"
+            if defaults.controller == "human"
+            else f"Computer · {defaults.personality.title()}"
+        )
         fields = (
             tk.Label(table, text=str(row), bg=PANEL, fg=INK),
             name,
@@ -90,22 +91,14 @@ def build_player_roster(
     add_button.pack(side="left", padx=(0, 6))
     remove_button = action_button(actions, text="Remove last", command=remove_player)
     remove_button.pack(side="left")
-    tk.Label(actions, text="Goes first", bg=PANEL, fg=INK).pack(
-        side="left", padx=(14, 6)
-    )
-    first = ttk.Combobox(actions, state="readonly", width=10)
-    first.pack(side="left")
     for defaults in (DEFAULT_PLAYER, DEFAULT_COMPUTER):
         add_row(defaults)
 
-    def read_roster() -> tuple[tuple[PlayerSetup, ...], Optional[int]]:
-        """Return validated players and the opening seat as an index or None for Random."""
-        roster = tuple(
-            PlayerSetup(name.get(), color.get(), controller.get().lower())
+    def read_roster() -> tuple[PlayerSetup, ...]:
+        """Return validated players in roster order."""
+        return tuple(
+            PlayerSetup(name.get(), color.get(), *choices[controller.get()])
             for _, name, color, controller in rows
         )
-
-        selected = first.current()
-        return roster, selected - 1 if selected > 0 else None
 
     return read_roster

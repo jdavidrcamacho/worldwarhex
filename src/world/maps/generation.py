@@ -125,6 +125,7 @@ def generate_world(
                 tiles[index],
                 capital,
                 player_id=f"player-{seat}",
+                personality=setup.personality,
             )
         )
     world = WorldState(

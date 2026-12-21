@@ -88,7 +88,7 @@ def show_new_game(
 
     def build_world() -> WorldState:
         """Use identical settings for the preview and the initial save."""
-        roster, first_seat = read_roster()
+        roster = read_roster()
         value = seed.get().strip()
         if not value:
             value = str(randbits(32))
@@ -104,9 +104,7 @@ def show_new_game(
             map_type=map_type.get(),
             land_percent=int(percent.get()) if map_type.get() == CUSTOM else 50,
             size=sizes[map_size.get()],
-            first_seat=Random(number).randrange(len(roster))
-            if first_seat is None
-            else first_seat,
+            first_seat=Random(number).randrange(len(roster)),
         )
 
     def preview() -> None:

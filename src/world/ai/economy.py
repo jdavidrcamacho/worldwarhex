@@ -103,14 +103,23 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
         army.update(queue.pending)
         army.update(queue.ready)
     remaining = world.remaining_increases(player_key)
-    for index in indices:
-        for resource in ("food", "energy", "manpower", "factories"):
+
+    def develop(index: int, resources: tuple[str, ...]) -> None:
+        nonlocal world, remaining
+        for resource in resources:
             if not remaining:
                 break
             updated = world.increase_resource(resource, world.tiles[index])
             if updated is not world:
                 world = updated
                 remaining -= 1
+
+    if player.personality == "industrial":
+        # Improve three factory sites first, leaving room for food and manpower.
+        for index in indices[:3]:
+            develop(index, ("energy", "factories"))
+    for index in indices:
+        develop(index, ("food", "energy", "manpower", "factories"))
         site = world.tiles[index]
         for kind in world.production_at(site).ready:
             destinations = world.deployment_tiles(site, kind)

@@ -25,6 +25,7 @@ class Player:
     capital_name: str
     player_id: str
     eliminated: bool = False
+    personality: str = "balanced"
 
 
 @dataclass(frozen=True)

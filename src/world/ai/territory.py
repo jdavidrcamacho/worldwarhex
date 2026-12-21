@@ -1,7 +1,10 @@
 """Rank conquest objectives and route units through connected terrain."""
 
 from collections import deque
+from dataclasses import replace
 from typing import TYPE_CHECKING
+
+from .tactics import cover
 
 if TYPE_CHECKING:
     from ..maps.model import WorldState
@@ -11,6 +14,8 @@ if TYPE_CHECKING:
 def targets(world: "WorldState", player_key: str) -> dict[int, int]:
     """Score unreserved land objectives by ownership, capital status, and factories."""
     reserved = {index for index, _ in world.pending_conquests}
+    player = next(p for p in world.players if p.player_id == player_key)
+    factory_weight = 2 if player.personality == "industrial" else 4
     return {
         index: (
             (
@@ -20,7 +25,7 @@ def targets(world: "WorldState", player_key: str) -> dict[int, int]:
                 if province.owner_id
                 else 0
             )
-            + province.resources.factories // 4
+            + province.resources.factories // factory_weight
         )
         for index, province in enumerate(world.provinces)
         if province and province.owner_id != player_key and index not in reserved
@@ -68,13 +73,27 @@ def approach(
                     score = 8 + objectives.get(enemy.tile_index, 0)
                     objective_tiles[index] = max(score, objective_tiles.get(index, 0))
 
+    # Rate the actual first move, even when the objective is several turns away.
+    # Ships must be free to cross open water between islands.
+    adjustment = {}
+    for step in destinations:
+        score = 0
+        if terrain == "Land":
+            if not world.supplied(replace(unit, tile_index=step)):
+                score -= 5
+            if unit.kind == "infantry":
+                score += cover(world, step, unit.kind) // 10
+        adjustment[step] = score
+
     frontier = deque([(unit.tile_index, 0, unit.tile_index)])
     seen = {unit.tile_index}
     choices = []
     while frontier:
         index, distance, step = frontier.popleft()
         if index in objective_tiles and step in destinations:
-            choices.append((objective_tiles[index] - distance, -distance, -step))
+            choices.append(
+                (objective_tiles[index] - distance + adjustment[step], -distance, -step)
+            )
         for neighbor in adjacent[index]:
             if (
                 neighbor in seen

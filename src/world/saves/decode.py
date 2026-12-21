@@ -6,7 +6,7 @@ from dataclasses import fields, replace
 from ..capitals.names import validate_city_name
 from ..maps.hexes import CAPITAL_CITY
 from ..maps.model import Player, WorldState
-from ..maps.player_setup import CONTROLLERS, MAX_PLAYERS, MIN_PLAYERS
+from ..maps.player_setup import CONTROLLERS, MAX_PLAYERS, MIN_PLAYERS, PERSONALITIES
 from ..maps.statistics import PlayerStatistics
 from .province_state import decode_provinces
 from .records import load_tiles, load_units
@@ -40,12 +40,14 @@ def decode_world(data: dict) -> WorldState:
             start = record["start"]
             controller = record["controller"]
             player_id = record["player_id"]
+            personality = record.get("personality", "balanced")
             if (
                 type(start) is not int
                 or not 0 <= start < len(tiles)
                 or tiles[start].terrain != "Land"
                 or tiles[start].structure != CAPITAL_CITY
                 or controller not in CONTROLLERS
+                or personality not in PERSONALITIES
                 or not isinstance(player_id, str)
                 or not re.fullmatch(r"player-[1-5]", player_id)
                 or not isinstance(record["name"], str)
@@ -65,6 +67,7 @@ def decode_world(data: dict) -> WorldState:
                     validate_city_name(capital_name),
                     player_id=player_id,
                     eliminated=record["eliminated"],
+                    personality=personality,
                 )
             )
             if type(players[-1].eliminated) is not bool:

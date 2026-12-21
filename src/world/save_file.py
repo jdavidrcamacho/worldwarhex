@@ -45,6 +45,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
             {
                 "name": p.name,
                 "controller": p.controller,
+                "personality": p.personality,
                 "player_id": p.player_id,
                 "color": p.color,
                 "start": world.graph.index(p.start),

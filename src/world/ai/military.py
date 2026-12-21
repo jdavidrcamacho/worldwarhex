@@ -9,6 +9,7 @@ from ..maps.combat import (
     CombatObserver,
     preview_exchange,
 )
+from .tactics import prepare_front
 from .territory import approach, targets
 
 if TYPE_CHECKING:
@@ -18,7 +19,12 @@ ActionObserver = Callable[
     ["WorldState", str, Optional[int], Optional[int], Optional[CombatExchange]], None
 ]
 
-MIN_ATTACK_CHANCE = 0.60
+MIN_ATTACK_CHANCE = {
+    "aggressive": 0.48,
+    "balanced": 0.60,
+    "industrial": 0.60,
+    "defensive": 0.70,
+}
 BLOCKED_ATTACK_CHANCE = 0.30
 
 
@@ -33,29 +39,35 @@ def manage_military(
     if on_action:
         # The opening view includes newly deployed units, even on quiet turns.
         on_action(world, player_key, None, None, None)
-    positions = [
-        unit.tile_index for unit in world.units if unit.controller == player_key
-    ]
+    player = next(p for p in world.players if p.player_id == player_key)
+    home = world.graph.index(player.start)
+    threshold = MIN_ATTACK_CHANCE[player.personality]
+    world, guard = prepare_front(world, player, on_action)
+    # Fire batteries first. Later attacks see the actual damage and new odds.
+    ready = sorted(
+        (
+            u
+            for u in world.units
+            if u.controller == player_key and u.can_move(world.round_number)
+        ),
+        key=lambda u: (not u.spec.fire_range, -u.attack),
+    )
     waiting = []
-    for position in positions:
+    held = []
+    for unit in ready:
+        position = unit.tile_index
         tile = world.tiles[position]
-        unit = world.unit_at(tile)
-        if unit is None or unit.controller != player_key:
-            continue
-        if world.can_conquer(tile):
+        targets_in_range = world.attack_tiles(tile)
+        if world.can_conquer(tile) and (
+            home not in targets_in_range or world.provinces[position].capital_of
+        ):
             world = world.conquer(tile)
             if on_action:
                 on_action(world, player_key, position, position, None)
             continue
 
-        if not unit.can_move(world.round_number):
-            continue
-        if not unit.attack and world.can_recover(unit, "attack"):
-            world = world.update_unit(unit.queue_recovery("attack", world.round_number))
-            continue
-
         attacks = []
-        for target in world.attack_tiles(tile):
+        for target in targets_in_range:
             defender = world.unit_at(world.tiles[target])
             if defender is not None:
                 preview = preview_exchange(unit, defender, world=world)
@@ -63,35 +75,44 @@ def manage_military(
                 # Break a blocked front only when even a lost exchange is survivable.
                 breakthrough = (
                     unit.health > HEAVY_DAMAGE[1]
-                    and BLOCKED_ATTACK_CHANCE <= chance < MIN_ATTACK_CHANCE
+                    and BLOCKED_ATTACK_CHANCE <= chance < threshold
                     and all(
                         world.provinces[i] and world.provinces[i].owner_id == player_key
                         for i in world.movement_tiles(tile)
                     )
                 )
                 if (
-                    preview.indirect
+                    target == home
+                    or preview.indirect
                     or breakthrough
                     or (
                         unit.health > LIGHT_DAMAGE[1]
-                        and (
-                            chance >= MIN_ATTACK_CHANCE
-                            or defender.health <= LIGHT_DAMAGE[0]
-                        )
+                        and (chance >= threshold or defender.health <= LIGHT_DAMAGE[0])
                     )
                 ):
                     attacks.append(
-                        (preview.indirect, chance, -defender.health, -target)
+                        (
+                            target == home,
+                            preview.indirect,
+                            defender.health <= LIGHT_DAMAGE[0],
+                            preview.adjacent_enemies,
+                            chance,
+                            -defender.health,
+                            -target,
+                        )
                     )
         if attacks:
-            _, _, _, target = max(attacks)
-            world, exchange = world.attack(tile, -target, roll())
+            target = -max(attacks)[-1]
+            world, exchange = world.attack(tile, target, roll())
             if on_action:
-                on_action(world, player_key, position, -target, exchange)
+                on_action(world, player_key, position, target, exchange)
             if on_combat is not None and exchange is not None:
-                on_combat(tile, world.tiles[-target], exchange)
+                on_combat(tile, world.tiles[target], exchange)
             continue
 
+        if position == guard:
+            held.append(position)
+            continue
         if not unit.spec.can_deploy:
             waiting.append(position)
             continue
@@ -129,7 +150,7 @@ def manage_military(
         waiting = blocked
 
     # Only units that stayed idle can spend their order on recovery.
-    for position in blocked:
+    for position in held + blocked:
         unit = world.unit_at(world.tiles[position])
         for stat in ("health", "attack", "defence"):
             if world.can_recover(unit, stat):

@@ -43,6 +43,28 @@ class SaveFileTests(unittest.TestCase):
         save_world(self.path, world)
         self.assertEqual(load_world(self.path).tiles, world.tiles)
 
+    def test_computer_personalities_persist_and_old_saves_default_to_balanced(self):
+        styles = ("aggressive", "defensive", "industrial", "balanced")
+        roster = tuple(
+            PlayerSetup(color, color, "computer", style)
+            for color, style in zip(("Blue", "Red", "Orange", "Green"), styles)
+        )
+        world = generate_world(Random(42), roster=roster, size=(28, 18))
+        save_world(self.path, world)
+        loaded = load_world(self.path)
+        self.assertEqual(tuple(p.personality for p in loaded.players), styles)
+        payload = json.loads(self.path.read_text())
+        for player in payload["players"]:
+            player.pop("personality")
+        self.path.write_text(json.dumps(payload))
+        self.assertTrue(
+            all(p.personality == "balanced" for p in load_world(self.path).players)
+        )
+        payload["players"][0]["personality"] = "unknown"
+        self.path.write_text(json.dumps(payload))
+        with self.assertRaises(ValueError):
+            load_world(self.path)
+
     def test_computer_only_match_reloads_and_advances(self):
         world = generate_world(
             Random(42),

@@ -71,6 +71,7 @@ class CombatTests(unittest.TestCase):
         enemy = MapUnit("infantry", 1, controller="computer")
         for feature, attack, cover in (
             (None, 110, 0),
+            ("Hills", 95, 5),
             ("Forest", 90, 10),
             ("Mountain", 80, 20),
             ("River", 85, 15),

@@ -11,7 +11,7 @@ COLUMNS, ROWS = 39, 25
 MAP_SIZES = ((28, 18), (COLUMNS, ROWS), (56, 36), (78, 50))
 SUPPORTED_MAP_SIZES = (*MAP_SIZES, (20, 20), (50, 50), (80, 80))
 LAND_RESOURCE_LIMIT = 1000
-DEFENCE_BONUS = {"Forest": 10, "Mountain": 20, "River": 15}
+DEFENCE_BONUS = {"Hills": 5, "Forest": 10, "Mountain": 20, "River": 15}
 CAPITAL_CITY = "Capital City"
 CORNERS = tuple((cos(pi * i / 3), sin(pi * i / 3)) for i in range(6))
 

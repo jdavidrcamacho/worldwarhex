@@ -35,6 +35,14 @@ class SaveFileTests(unittest.TestCase):
         self.assertEqual(legacy.statistics[0].units_built, 0)
         self.assertEqual(legacy.units, deployed.units)
 
+    def test_generated_hills_survive_reload(self):
+        world = generate_world(Random(42), map_type="Land")
+        hills = [tile for tile in world.tiles if tile.feature == "Hills"]
+        self.assertTrue(hills)
+        self.assertTrue(all(tile.structure is None for tile in hills))
+        save_world(self.path, world)
+        self.assertEqual(load_world(self.path).tiles, world.tiles)
+
     def test_computer_only_match_reloads_and_advances(self):
         world = generate_world(
             Random(42),

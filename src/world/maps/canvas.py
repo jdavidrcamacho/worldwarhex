@@ -125,6 +125,7 @@ def draw_map(
         tile_items[item] = tile
         if tile.feature and radius >= 5:
             symbol, ink = {
+                "Hills": ("∩", "#74421e"),
                 "Forest": ("♠", "#145638"),
                 "Mountain": ("▲", "#534a45"),
                 "River": ("≈", "#18568b"),

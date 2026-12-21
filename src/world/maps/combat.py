@@ -10,7 +10,13 @@ if TYPE_CHECKING:
     from .model import WorldState
 
 
-TANK_ATTACK_MODIFIER = {None: 10, "Forest": -10, "Mountain": -20, "River": -15}
+TANK_ATTACK_MODIFIER = {
+    None: 10,
+    "Hills": -5,
+    "Forest": -10,
+    "Mountain": -20,
+    "River": -15,
+}
 
 
 @dataclass(frozen=True)

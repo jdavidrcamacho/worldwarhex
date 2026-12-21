@@ -98,7 +98,7 @@ def generate_world(
         index: generate_land_resources(rng) for index in land if index not in starts
     }
     # Keep starting provinces clear and the first ring equally productive in competitive games.
-    features = (None, "Forest", "Mountain", "River")
+    features = (None, "Hills", "Forest", "Mountain", "River")
     if map_type == SYMMETRICAL:
         shared = generate_land_resources(rng)
         for index in resources:
@@ -110,7 +110,7 @@ def generate_world(
                 resources[neighbor] = shared
     else:
         for index in resources:
-            feature = rng.choices(features, weights=(72, 14, 7, 7))[0]
+            feature = rng.choices(features, weights=(65, 7, 14, 7, 7))[0]
             if feature:
                 tiles[index] = replace(tiles[index], feature=feature)
     players = []

@@ -22,6 +22,9 @@ world-war-hex
 
 - Click a hex to inspect the province, or click a unit marker to give it orders.
 
+- **Hills** (∩) add 5 defence and reduce the attack strength of tanks attacking
+  the hex by 5%. A tank stops when it enters hills.
+
 - **Next turn** passes control to the next human and runs any intervening computer turns.
 
 - Losing your capital eliminates you. The last surviving player wins, and

@@ -94,7 +94,6 @@ def show_game(
             before, after, baseline
         )
         baseline = after.statistics
-        summary_button.configure(state=tk.NORMAL)
 
     def select_idle() -> None:
         """Cycle through actionable units and bring the selection into view."""
@@ -122,16 +121,13 @@ def show_game(
 
     idle_button = action_button(tools, compact=True, command=select_idle)
     idle_button.pack(side="left", padx=(0, 5))
-    summary_button = action_button(
+    statistics_button = action_button(
         tools,
         compact=True,
-        text="Round recap",
-        state=tk.DISABLED,
-        command=lambda: messagebox.showinfo(
-            summary_button.cget("text"), summary, parent=screen
-        ),
+        text="Statistics",
+        command=lambda: show_match_results(screen, world, "Statistics", summary),
     )
-    summary_button.pack(side="left")
+    statistics_button.pack(side="left")
 
     def redraw(_event=None) -> None:
         """Render the current map and rebuild the canvas hit-test lookup."""
@@ -531,7 +527,7 @@ def show_game(
             playing = playback
             hide_panel()
             idle_button.configure(state=tk.DISABLED)
-            summary_button.configure(state=tk.DISABLED)
+            statistics_button.configure(state=tk.DISABLED)
             for button in footer.winfo_children():
                 if button.cget("text") != "Exit":
                     button.configure(state=tk.DISABLED)
@@ -563,7 +559,7 @@ def show_game(
             playing = None
             for button in footer.winfo_children():
                 button.configure(state=tk.NORMAL)
-            summary_button.configure(state=tk.NORMAL if summary else tk.DISABLED)
+            statistics_button.configure(state=tk.NORMAL)
             if selected_tile is not None:
                 show_panel()
             canvas.focus_set()
@@ -596,9 +592,6 @@ def show_game(
             except OSError as error:
                 messagebox.showerror("Could not save game", str(error), parent=screen)
 
-    def show_players() -> None:
-        show_match_results(screen, world, "Players")
-
     next_button = action_button(
         header, text="Next round", command=next_turn, primary=True
     )
@@ -607,9 +600,6 @@ def show_game(
     refresh_turn()
     action_button(footer, text="Exit", width=4, command=on_exit).pack(side="right")
     action_button(footer, text="Save game", command=save_game).pack(
-        side="right", padx=(0, 8)
-    )
-    action_button(footer, text="Players", width=7, command=show_players).pack(
         side="right", padx=(0, 8)
     )
     action_button(panel, text="Close", command=close_panel).pack(
@@ -638,8 +628,8 @@ def show_game(
     for key, command in (
         ("n", select_idle),
         ("m", minimap.toggle),
-        ("p", show_players),
-        ("r", summary_button.invoke),
+        ("p", statistics_button.invoke),
+        ("r", statistics_button.invoke),
         ("Control-s", save_game),
         ("Control-Return", next_button.invoke),
     ):

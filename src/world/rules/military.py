@@ -231,11 +231,16 @@ def idle_units(world: "WorldState") -> tuple["MapUnit", ...]:
     """List active units with a legal tactical or recovery choice."""
     if not world.can_issue_orders:
         return ()
+    return actionable_units(world, world.active_player.player_id)
+
+
+def actionable_units(world: "WorldState", player_id: str) -> tuple["MapUnit", ...]:
+    """Find units with a remaining legal decision for any human or computer seat."""
+    if world.result:
+        return ()
     idle = []
     for unit in world.units:
-        if unit.controller != world.active_player.player_id or not unit.can_move(
-            world.round_number
-        ):
+        if unit.controller != player_id or not unit.can_move(world.round_number):
             continue
         tile = world.tiles[unit.tile_index]
         if (

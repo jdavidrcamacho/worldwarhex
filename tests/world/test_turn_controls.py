@@ -52,6 +52,9 @@ class TurnControlTests(unittest.TestCase):
         world = world.with_province(
             world.tiles[151], replace(world.provinces[151], owner_id="player-1")
         )
+        world = world.with_province(
+            world.tiles[152], replace(world.provinces[152], owner_id="player-1")
+        )
         world = world.conquer(self.tile).produce(world.players[0].start, "infantry")
         reports = []
 

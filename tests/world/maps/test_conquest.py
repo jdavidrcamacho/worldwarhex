@@ -43,7 +43,7 @@ class ConquestTests(unittest.TestCase):
         self.assertFalse(queued.units[0].can_use_action("attack", queued.round_number))
         captured = queued.next_round()
         self.assertIs(captured.owner(self.target), captured.players[0])
-        self.assertEqual(captured.unit_limit(captured.players[0]), 4)
+        self.assertEqual(captured.unit_limit(captured.players[0]), 2)
         self.assertFalse(captured.can_conquer(self.target))
 
         self.assertFalse(captured.can_produce(self.target, "infantry"))
@@ -60,7 +60,7 @@ class ConquestTests(unittest.TestCase):
         self.assertEqual(producing.production_at(target).pending, ("infantry",))
         self.assertEqual(producing.available_production(target), (99, 1))
         self.assertEqual(producing.available_production(self.home), (1000, 10))
-        self.assertTrue(producing.can_produce(self.home, "infantry"))
+        self.assertFalse(producing.can_produce(self.home, "infantry"))
         ready = producing.next_round()
         self.assertFalse(ready.increases_at(target))
         self.assertFalse(ready.can_deploy(self.home, "infantry"))

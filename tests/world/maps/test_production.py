@@ -89,7 +89,7 @@ class ProductionTests(unittest.TestCase):
         self.assertIs(deployed.deploy(self.home, "infantry", 3), deployed)
 
     def test_deploy_requires_an_empty_adjacent_hex_of_the_right_terrain(self):
-        ready = self.world.produce(self.home, "infantry").next_round()
+        ready = self.with_second_tile().produce(self.home, "infantry").next_round()
         self.assertEqual(ready.deployment_tiles(self.home, "infantry"), {3})
         self.assertIs(ready.deploy(self.home, "infantry", 2), ready)
         self.assertIs(ready.deploy(self.home, "infantry", 1), ready)
@@ -123,18 +123,23 @@ class ProductionTests(unittest.TestCase):
         self.assertFalse(inland.supports_unit(self.home, "transport"))
         self.assertTrue(inland.can_produce(self.home, "infantry"))
 
-    def test_capacity_is_two_per_controlled_tile_up_to_twenty(self):
-        self.assertEqual(self.world.unit_limit(self.human), 2)
-        self.assertEqual(self.world.unit_limit(self.computer), 2)
+    def test_capacity_is_one_per_controlled_tile_up_to_twenty(self):
+        self.assertEqual(self.world.unit_limit(self.human), 1)
+        self.assertEqual(self.world.unit_limit(self.computer), 1)
         self.assertEqual(
-            [unit_capacity(tiles) for tiles in (0, 3, 10, 11)], [0, 6, 20, 20]
+            [unit_capacity(tiles) for tiles in (0, 3, 10, 20, 21)], [0, 3, 10, 20, 20]
+        )
+
+    def with_second_tile(self):
+        return self.world.with_province(
+            self.land, replace(self.world.province_at(self.land), owner_id="human")
         )
 
     def test_divisions_and_fleets_share_capacity_through_production_and_deployment(
         self,
     ):
         rich = CapitalResources(manpower=3000, food=3000, energy=3000, factories=30)
-        world = self.world.with_province(
+        world = self.with_second_tile().with_province(
             self.home, replace(self.world.province_at(self.home), resources=rich)
         )
         queued = (
@@ -153,7 +158,7 @@ class ProductionTests(unittest.TestCase):
         self.assertIs(deployed.produce(self.home, "infantry"), deployed)
 
     def test_deleting_a_unit_frees_its_slot_without_removing_ready_orders(self):
-        ready = self.world.produce(self.home, "infantry").next_round()
+        ready = self.with_second_tile().produce(self.home, "infantry").next_round()
         deployed = ready.deploy(self.home, "infantry", 3)
         self.assertIsNone(deployed.delete_unit(self.land).unit_at(self.land))
 

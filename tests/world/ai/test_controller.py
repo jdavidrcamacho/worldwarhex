@@ -43,7 +43,7 @@ class ComputerTurnTests(unittest.TestCase):
         )
         world = WorldState(tiles, players)
         port = tiles[0]
-        world = world.with_production(port, Production(ready=("infantry", "infantry")))
+        world = world.with_production(port, Production(ready=("infantry",)))
         waiting = play_computer_turn(world, "computer")
         self.assertEqual(waiting.production_at(port), world.production_at(port))
         world = world.with_province(
@@ -56,9 +56,9 @@ class ComputerTurnTests(unittest.TestCase):
         updated = play_computer_turn(world, "computer")
         self.assertEqual(
             updated.production_at(port),
-            Production(ready=("infantry",), pending=("transport",)),
+            Production(pending=("transport",)),
         )
-        self.assertEqual(updated.unit_count(players[1]), 2)
+        self.assertEqual(updated.unit_count(players[1]), 1)
 
     def test_industry_receives_increases_before_less_developed_provinces(self):
         tiles = [Tile(0, i * sqrt(3), "Land") for i in range(5)]
@@ -81,6 +81,7 @@ class ComputerTurnTests(unittest.TestCase):
 
     def test_computer_counts_artillery_orders_across_provinces(self):
         tiles = [Tile(0, i * sqrt(3), "Land") for i in range(4)]
+        tiles.extend(Tile(0, -i * sqrt(3), "Land") for i in (1, 2))
         players = (
             Player("Human", "human", "#d64545", tiles[3], "Home", "human"),
             Player("AI", "computer", "#348ce0", tiles[0], "Base", "computer"),
@@ -94,6 +95,10 @@ class ComputerTurnTests(unittest.TestCase):
                 MapUnit("infantry", 2),
             ),
         )
+        for tile in tiles[4:]:
+            world = world.with_province(
+                tile, replace(world.province_at(tile), owner_id="computer")
+            )
         for tile in tiles[:2]:
             world = world.with_province(
                 tile,

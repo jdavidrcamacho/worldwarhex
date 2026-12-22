@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 
 from .unit_types import UNIT_TYPES
 
-UNITS_PER_CONTROLLED_TILE = 2
+UNITS_PER_CONTROLLED_TILE = 1
 MAX_UNITS_PER_PLAYER = 20
 
 

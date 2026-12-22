@@ -46,8 +46,8 @@ class TerritoryTests(unittest.TestCase):
         self.assertEqual(captured.owner(self.target).player_id, "human")
         self.assertEqual(captured.resources_at(self.target), CapitalResources())
         self.assertEqual(captured.production_at(self.target), Production())
-        self.assertEqual(captured.unit_limit(captured.players[0]), 4)
-        self.assertEqual(captured.unit_limit(captured.players[1]), 2)
+        self.assertEqual(captured.unit_limit(captured.players[0]), 2)
+        self.assertEqual(captured.unit_limit(captured.players[1]), 1)
         self.assertIn(guard, captured.units)
         self.assertTrue(captured.can_produce(self.target, "infantry"))
 

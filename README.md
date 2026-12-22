@@ -30,6 +30,7 @@ world-war-hex
 
 - Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
 Coastal provinces can also build **Transports** and **Destroyers**.
+Each controlled tile adds one unit slot, up to 20 per player. Land and naval units share this limit.
 
 ## Map keyboard shortcuts
 

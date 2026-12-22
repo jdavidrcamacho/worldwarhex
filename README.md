@@ -17,7 +17,8 @@ world-war-hex
 
 ## How to play
 
-- **New game** lets you name the world, choose a map type and size, and set each
+- Choose **Skirmish** to start a **New Game** or use **Load Game** to resume a save.
+  In a new game, name the world, choose a map type and size, and set each
   player's name, color, and controller.
 
 - Click a hex to inspect the province, or click a unit marker to give it orders.

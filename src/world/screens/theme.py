@@ -1,10 +1,8 @@
 """Shared colors and Tkinter styling for World."""
 
 import tkinter as tk
+from importlib.resources import as_file, files
 from tkinter import ttk
-from typing import Optional
-
-from ..maps.hexes import CORNERS
 
 BACKGROUND = "#e8f4f3"
 PANEL = "#f8fcfb"
@@ -71,9 +69,13 @@ def action_button(
     return ttk.Button(parent, style=name, **options)
 
 
-def menu_card(
-    parent: tk.Misc, title: str, *, artwork: Optional[tk.PhotoImage] = None
-) -> tk.Frame:
+def load_banner(parent: tk.Misc, filename: str) -> tk.PhotoImage:
+    """Load menu artwork from the installed game assets."""
+    with as_file(files("world").joinpath("assets").joinpath(filename)) as path:
+        return tk.PhotoImage(master=parent, file=str(path))
+
+
+def menu_card(parent: tk.Misc, title: str, *, artwork: tk.PhotoImage) -> tk.Frame:
     """Create the menu surface with a small hex-map illustration."""
     card = tk.Frame(
         parent,
@@ -83,27 +85,9 @@ def menu_card(
         highlightthickness=1,
         highlightbackground="#bdddd9",
     )
-    if artwork is not None:
-        image_label = tk.Label(card, image=artwork, bg=PANEL, borderwidth=0)
-        image_label.image = artwork
-        image_label.pack(pady=(0, 14))
-    else:
-        art = tk.Canvas(card, width=320, height=32, bg="#caeae5", highlightthickness=0)
-        art.pack(fill="x", pady=(0, 14))
-        for column in range(10):
-            for row in range(3):
-                x = 97 + 14 * column
-                y = -4 + 16 * row + 8 * (column % 2)
-                land = (column - 4) ** 2 + (row - 1) ** 2 * 4 <= 9
-                color = "#f3d9a0" if land else "#8dccca"
-                if (column, row) in ((3, 1), (6, 1)):
-                    color = "#e67d61"
-                points = [
-                    coordinate
-                    for dx, dy in CORNERS
-                    for coordinate in (x + dx * 9, y + dy * 9)
-                ]
-                art.create_polygon(points, fill=color, outline="#add7cf")
+    image_label = tk.Label(card, image=artwork, bg=PANEL, borderwidth=0)
+    image_label.image = artwork
+    image_label.pack(pady=(0, 14))
     tk.Label(
         card, text=title, bg=PANEL, fg=INK, font=("TkDefaultFont", 26, "bold")
     ).pack(pady=(0, 14))

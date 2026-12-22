@@ -15,7 +15,7 @@ from ..maps.model import WorldState
 from ..maps.terrain import CUSTOM, MAP_TYPES, PANGAEA
 from ..save_file import save_world
 from .player_roster import build_player_roster
-from .theme import INK, PANEL, action_button, menu_card
+from .theme import INK, PANEL, action_button, load_banner, menu_card
 
 
 def new_save_path(folder: Path, name: str) -> Path:
@@ -39,7 +39,7 @@ def show_new_game(
     on_back: Callable[[], None],
 ) -> None:
     """Show the form and open the map only after the first save succeeds."""
-    form = menu_card(root, "Name your world")
+    form = menu_card(root, "Name your world", artwork=load_banner(root, "new-game.png"))
     form.place(relx=0.5, rely=0.5, anchor="center")
     entry = tk.Entry(form, width=32, fg=INK, insertbackground=INK)
     entry.pack(fill="x", pady=(0, 10))
@@ -155,7 +155,7 @@ def show_new_game(
             on_start(world, path)
 
     def back() -> None:
-        """Close the setup form and return to the main menu."""
+        """Close the setup form and return to the skirmish menu."""
         form.destroy()
         on_back()
 

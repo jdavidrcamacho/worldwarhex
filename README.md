@@ -32,10 +32,7 @@ world-war-hex
 Coastal provinces can also build **Transports** and **Destroyers**.
 Each controlled tile adds one unit slot, up to 20 per player. Land and naval units share this limit.
 
-- Open **Statistics** to compare every human and computer player. Available units
-  can still act this round. Built, destroyed and lost counts accumulate across rounds.
-  Production shows queued and ready units. The Resources tab excludes reserved manpower
-  and factories. History includes the last round recap when available.
+- Open **Statistics** to compare players.
 
 ## Map keyboard shortcuts
 

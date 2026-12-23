@@ -262,7 +262,7 @@ def draw_map(
                     else 0,
                 ),
                 veteran=unit.experience > 0,
-                entrenched=unit.entrenched,
+                show_sandbags=unit.spec.can_entrench and unit.defence > 0,
                 show_health=display.health,
                 player_number=player_numbers[unit.controller],
                 name=unit.name,

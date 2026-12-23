@@ -33,7 +33,7 @@ def draw_unit_marker(
     health: float = 1,
     show_health: bool = True,
     veteran: bool = False,
-    entrenched: bool = False,
+    show_sandbags: bool = False,
 ) -> list[int]:
     """Draw the unit at a canvas pixel position and return its tagged item IDs.
 
@@ -158,7 +158,7 @@ def draw_unit_marker(
                 tags=tags,
             )
         )
-    if entrenched:
+    if show_sandbags:
         items.append(
             canvas.create_line(
                 x - size,
@@ -172,7 +172,7 @@ def draw_unit_marker(
                 fill="#ffe1a3",
                 width=3,
                 dash=(4, 1),
-                tags=tags,
+                tags=(*tags, "sandbags"),
             )
         )
     if show_health and (selected or health < 1):

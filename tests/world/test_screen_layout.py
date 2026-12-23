@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from tkinter import ttk
 from unittest.mock import patch
 
+from world.maps.canvas import draw_map
 from world.maps.generation import generate_world
 from world.maps.player_setup import PlayerSetup
 from world.maps.units import MapUnit
@@ -108,6 +109,24 @@ class ScreenLayoutTests(unittest.TestCase):
             controls["Next turn"].invoke()
             prompt.assert_not_called()
             self.assertEqual(save.call_args.args[1], world.next_turn())
+
+    def test_sandbags_follow_remaining_land_defence(self):
+        world = generate_world(Random(42), size=(28, 18))
+        player = world.active_player
+        home = world.graph.index(player.start)
+        canvas = tk.Canvas(self.root)
+        canvas.pack()
+        self.root.update()
+        for kind, defence, expected in (
+            ("infantry", 1, True),
+            ("tank", 60, True),
+            ("artillery", 0, False),
+            ("destroyer", 80, False),
+        ):
+            with self.subTest(kind=kind, defence=defence):
+                unit = MapUnit(kind, home, controller=player.player_id, defence=defence)
+                draw_map(canvas, world, None, units=(unit,))
+                self.assertEqual(bool(canvas.find_withtag("sandbags")), expected)
 
     def test_orders_scroll_when_space_runs_out(self):
         panel = tk.Frame(self.root)

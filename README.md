@@ -66,6 +66,6 @@ targeting or close the selection.
 
 - Open **Settings** from the main menu or a match. Preferences last until the app closes. Turning off battle animations also stops the menu simulation and skips computer playback.
 - Use the view selector above the map. **Threat** shows where opposing units can attack this round. **Supply** shows the active player's repair coverage. **Economic** uses provincial stocks. **Infrastructure** highlights industrial centres and coastal access. **Terrain** hides armies, ownership and capitals.
-- Zoom in for terrain and settlement details. A gold chevron marks experience, a dashed line marks entrenchment and dimmed counters indicate spent actions. Hover a legal target to preview an order.
+- Zoom in for terrain and settlement details. A gold chevron marks experience, sandbags mark land units with defence above zero and dimmed counters indicate spent actions. Hover a legal target to preview an order.
 - Press **M** to toggle the minimap. Click or drag to navigate, scroll over it to resize and right-click to switch between terrain and political colours.
 - Press **P** and open **Trends & replay** to compare armies, territory and available resources. In **Built vs lost**, solid lines show completed units and dashed lines show losses. Choose **Map replay** to scrub or play territory changes. Round snapshots begin when the match opens and are discarded on exit. Save format 6 is unchanged.

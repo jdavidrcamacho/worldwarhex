@@ -24,7 +24,7 @@ from .icons import make_icon
 from .map_navigation import bind_map_navigation
 from .minimap import Minimap
 from .panel_resize import DEFAULT_PANEL_WIDTH, build_panel_body, build_panel_divider
-from .preferences import apply_theme, preferences, settings, tip
+from .preferences import apply_theme, preferences, settings
 from .province_panel import build_province_panel
 from .results import show_match_results
 from .round_summary import round_summary
@@ -55,7 +55,6 @@ def show_game(
         )
         label.image = icon
         label.pack(side="left", expand=True)
-        tip(label, field.title() + " available · change since previous round")
         totals.append(label)
 
     last_totals = None
@@ -637,14 +636,6 @@ def show_game(
         if playing:
             playing.finish()
             return
-        remaining = len(world.idle_units())
-        if remaining and not messagebox.askyesno(
-            "End turn?",
-            f"{remaining} idle unit{'s' if remaining != 1 else ''} can still act. End your turn?",
-            parent=screen,
-            default=messagebox.NO,
-        ):
-            return
         combat_feedback = ""
         previous_player = world.active_player
         combat_flash.clear()
@@ -793,15 +784,4 @@ def show_game(
     for button, icon in ((idle_button, "division"), (statistics_button, "factories")):
         button.image = make_icon(button, icon)
         button.configure(image=button.image, compound="left", width=0)
-    tip(mode, "Choose a map overlay")
-    tip(speed_button, "Change computer playback speed")
-    tip(idle_button, "N · select the next available unit")
-    tip(statistics_button, "P · compare players and replay territory changes")
-    tip(next_button, "Ctrl + Enter · end turn")
-    for button in footer.winfo_children():
-        if button["text"] == "Minimap":
-            tip(
-                button,
-                "M · toggle overview. Scroll to resize, right-click for politics.",
-            )
     apply_theme(screen)

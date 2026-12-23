@@ -34,6 +34,7 @@ class CombatPreview:
     defence: float
     chance: float
     fire_damage: Optional[tuple[int, int]]
+    can_retaliate: bool
     win_damage: tuple[int, int] = HEAVY_DAMAGE
 
     @property
@@ -120,6 +121,8 @@ def preview_exchange(
         defence,
         chance,
         fire_damage,
+        not indirect
+        and (not attacker.spec.fire_range or bool(defender.spec.fire_range)),
         ANTI_TRANSPORT_DAMAGE
         if attacker.kind == "destroyer" and defender.kind == "transport"
         else HEAVY_DAMAGE,
@@ -167,6 +170,8 @@ def resolve_exchange(
     heavy += heavy_min
     return CombatExchange(
         attacker_won=won,
-        attacker_damage=min(attacker.health, light if won else heavy),
+        attacker_damage=min(attacker.health, light if won else heavy)
+        if preview.can_retaliate
+        else 0,
         defender_damage=min(defender.health, heavy if won else light),
     )

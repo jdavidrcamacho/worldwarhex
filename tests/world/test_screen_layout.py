@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from world.maps.generation import generate_world
 from world.maps.player_setup import PlayerSetup
+from world.maps.units import MapUnit
 from world.maps.viewport import MapViewport
 from world.save_file import load_world
 from world.screens.game import show_game
@@ -70,6 +71,43 @@ class ScreenLayoutTests(unittest.TestCase):
                         self.assertGreaterEqual(
                             w.winfo_width(), w.winfo_reqwidth(), w["text"]
                         )
+
+    def test_idle_units_do_not_block_turn_and_buttons_have_no_hover_text(self):
+        world = generate_world(
+            Random(42),
+            roster=(PlayerSetup("One", "Red"), PlayerSetup("Two", "Blue")),
+            size=(28, 18),
+        )
+        player = world.active_player
+        unit = MapUnit(
+            "infantry", world.graph.index(player.start), controller=player.player_id
+        )
+        world = replace(world, units=(unit,))
+        self.assertTrue(world.idle_units())
+        screen = tk.Frame(self.root)
+        screen.pack()
+        with (
+            TemporaryDirectory() as folder,
+            patch(
+                "world.screens.game.messagebox.askyesno", return_value=False
+            ) as prompt,
+            patch("world.screens.game.autosave") as save,
+        ):
+            show_game(screen, world, self.root.destroy, Path(folder) / "game.json")
+            self.root.update()
+
+            def buttons(parent):
+                for child in parent.winfo_children():
+                    if isinstance(child, ttk.Button):
+                        yield child
+                    yield from buttons(child)
+
+            controls = {b["text"]: b for b in buttons(screen)}
+            for button in controls.values():
+                self.assertFalse(button.bind("<Enter>"))
+            controls["Next turn"].invoke()
+            prompt.assert_not_called()
+            self.assertEqual(save.call_args.args[1], world.next_turn())
 
     def test_orders_scroll_when_space_runs_out(self):
         panel = tk.Frame(self.root)

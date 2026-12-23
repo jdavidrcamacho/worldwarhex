@@ -108,27 +108,3 @@ def preferences(parent, changed):
     )
     win.bind("<Escape>", lambda _: win.destroy())
     win.grab_set()
-
-
-def tip(widget, message):
-    bubble = None
-
-    def hide(_):
-        nonlocal bubble
-        if bubble:
-            bubble.destroy()
-        bubble = None
-
-    def show(event):
-        nonlocal bubble
-        hide(event)
-        bubble = tk.Toplevel(widget)
-        bubble.overrideredirect(True)
-        tk.Label(bubble, text=message, bg="#173438", fg="white", padx=9, pady=5).pack()
-        bubble.update_idletasks()
-        x = min(event.x_root, widget.winfo_screenwidth() - bubble.winfo_reqwidth() - 10)
-        bubble.geometry(f"+{max(0, x)}+{max(0, event.y_root - 40)}")
-
-    widget.bind("<Enter>", show, add="+")
-    for event in ("<Leave>", "<ButtonPress>", "<Unmap>"):
-        widget.bind(event, hide, add="+")

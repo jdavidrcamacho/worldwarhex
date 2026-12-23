@@ -260,6 +260,22 @@ class CombatTests(unittest.TestCase):
         blocked = self.world(ship, enemy, MapUnit("transport", 1))
         self.assertFalse(blocked.attack_tiles(blocked.tiles[0]))
 
+    def test_ranged_weapons_take_no_return_damage_from_non_ranged_units(self):
+        for kind, enemy, distance in (
+            ("destroyer", "transport", 3),
+            ("artillery", "infantry", 1),
+            ("artillery", "tank", 1),
+        ):
+            attacker = MapUnit(kind, 0, health=1)
+            defender = MapUnit(enemy, distance, controller="computer")
+            world = self.world(attacker, defender)
+            self.assertIn("No retaliation", combat_prompt(world, attacker, defender))
+            for roll in (0, 1):
+                updated, exchange = world.attack(world.tiles[0], distance, roll)
+                self.assertEqual(exchange.attacker_damage, 0)
+                self.assertEqual(updated.unit_at(world.tiles[0]).health, 1)
+                self.assertFalse(updated.attack_tiles(world.tiles[0]))
+
     def test_destroyer_can_sink_a_full_transport_on_half_its_wins(self):
         attacker = MapUnit("destroyer", 0)
         defender = MapUnit("transport", 1, controller="computer")
@@ -280,7 +296,7 @@ class CombatTests(unittest.TestCase):
             self.assertEqual(updated.statistics[0].units_destroyed, int(damage == 100))
             self.assertEqual(updated.statistics[1].units_lost, int(damage == 100))
             self.assertEqual(updated.unit_at(world.tiles[1]) is None, damage == 100)
-            self.assertLessEqual(exchange.attacker_damage, 15 if roll < chance else 40)
+            self.assertEqual(exchange.attacker_damage, 0)
         self.assertEqual(resolve_exchange(defender, attacker, 0).defender_damage, 30)
         self.assertEqual(
             resolve_exchange(

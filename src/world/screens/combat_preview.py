@@ -15,22 +15,22 @@ def combat_prompt(world: WorldState, attacker: MapUnit, defender: MapUnit) -> st
         damage = f"Indirect fire deals {hit} HP on a win or {miss} HP on a loss. No retaliation."
         if defender.entrenched:
             damage = "Entrenchment reduces damage.\n" + damage
-    elif preview.win_damage != HEAVY_DAMAGE:
-
-        def lethal(bounds: tuple[int, int]) -> float:
-            low, high = bounds
-            return max(0, high - max(low, defender.health) + 1) / (high - low + 1)
-
-        sink = preview.chance * lethal(preview.win_damage) + (
-            1 - preview.chance
-        ) * lethal(LIGHT_DAMAGE)
+    elif not preview.can_retaliate:
         damage = (
-            f"Chance to sink transport: {sink:.1%}\n"
-            f"On a win, the destroyer deals {preview.win_damage[0]}–{preview.win_damage[1]} HP "
-            f"and loses {LIGHT_DAMAGE[0]}–{LIGHT_DAMAGE[1]} HP.\n"
-            f"On a loss, it deals {LIGHT_DAMAGE[0]}–{LIGHT_DAMAGE[1]} HP "
-            f"and loses {HEAVY_DAMAGE[0]}–{HEAVY_DAMAGE[1]} HP."
+            f"On a win, deal {preview.win_damage[0]}–{preview.win_damage[1]} HP.\n"
+            f"On a loss, deal {LIGHT_DAMAGE[0]}–{LIGHT_DAMAGE[1]} HP.\n"
+            "No retaliation."
         )
+        if preview.win_damage != HEAVY_DAMAGE:
+
+            def lethal(bounds: tuple[int, int]) -> float:
+                low, high = bounds
+                return max(0, high - max(low, defender.health) + 1) / (high - low + 1)
+
+            sink = preview.chance * lethal(preview.win_damage) + (
+                1 - preview.chance
+            ) * lethal(LIGHT_DAMAGE)
+            damage = f"Chance to sink transport: {sink:.1%}\n" + damage
     else:
         damage = (
             f"Winner loses {LIGHT_DAMAGE[0]}–{LIGHT_DAMAGE[1]} HP.\n"

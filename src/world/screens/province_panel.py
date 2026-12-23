@@ -34,7 +34,6 @@ def build_province_panel(
     refresh_units = build_unit_controls(province, on_produce, on_deploy)
     captions = {title: "", owner_label: ""}
     fonts = {label: font.Font(font=label.cget("font")) for label in captions}
-    tooltip = None
 
     def fit_title(_event=None) -> None:
         """Keep names on one line so they cannot push orders out of the panel."""
@@ -46,42 +45,7 @@ def build_province_panel(
                 shortened = shortened[:-2].rstrip() + "…" if len(shortened) > 1 else ""
             label.configure(text=shortened)
 
-    def hide_full_name(_event=None) -> None:
-        """Dismiss the name tooltip when the pointer leaves or the province changes."""
-        nonlocal tooltip
-        if tooltip is not None:
-            tooltip.destroy()
-            tooltip = None
-
-    def show_full_name(event: tk.Event) -> None:
-        """Show the full caption when the panel has shortened the hovered label."""
-        nonlocal tooltip
-        label = event.widget
-        caption = captions[label]
-        if caption == label.cget("text"):
-            return
-        hide_full_name()
-        tooltip = tk.Toplevel(province)
-        tooltip.overrideredirect(True)
-        tooltip.geometry(
-            f"+{label.winfo_rootx()}+{label.winfo_rooty() + label.winfo_height()}"
-        )
-        tk.Label(
-            tooltip,
-            text=caption,
-            fg=PANEL,
-            bg=INK,
-            padx=6,
-            pady=3,
-            justify="left",
-            wraplength=250,
-        ).pack()
-
     title_text.bind("<Configure>", fit_title)
-    for label in captions:
-        label.bind("<Enter>", show_full_name)
-        label.bind("<Leave>", hide_full_name)
-        label.bind("<Unmap>", hide_full_name)
 
     def refresh(
         world: WorldState, tile: Tile, message: str, deploying: bool = False
@@ -94,7 +58,6 @@ def build_province_panel(
             and owner is world.active_player
             and world.can_manage(tile)
         )
-        hide_full_name()
         captions[title] = capital.capital_name if capital else tile.terrain
         if tile.feature:
             cover = DEFENCE_BONUS[tile.feature]

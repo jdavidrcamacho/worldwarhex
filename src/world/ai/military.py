@@ -45,7 +45,7 @@ def _attack_target(
         finish = defender.health <= (
             preview.fire_damage[1] if preview.fire_damage else LIGHT_DAMAGE[0]
         )
-        if target != home and not preview.indirect:
+        if target != home and preview.can_retaliate:
             if unit.health <= LIGHT_DAMAGE[1]:
                 continue
             if preview.chance < threshold and not finish:
@@ -66,7 +66,7 @@ def _attack_target(
         attacks.append(
             (
                 target == home,
-                preview.indirect,
+                not preview.can_retaliate,
                 finish,
                 preview.fire_damage or (0, 0),
                 preview.adjacent_enemies,

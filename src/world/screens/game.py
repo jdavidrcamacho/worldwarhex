@@ -637,7 +637,7 @@ def show_game(
     canvas.bind("<Button-1>", select_tile)
     canvas.bind("<Escape>", cancel_selection)
     bind_map_navigation(canvas, footer, viewport, redraw)
-    action_button(footer, text="Minimap", width=7, command=minimap.toggle).pack(
+    action_button(footer, text="Minimap", width=-8, command=minimap.toggle).pack(
         side="left", padx=4
     )
     for key, command in (

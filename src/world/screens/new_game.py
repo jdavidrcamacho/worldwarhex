@@ -14,6 +14,7 @@ from ..maps.hexes import COLUMNS, MAP_SIZES, ROWS
 from ..maps.model import WorldState
 from ..maps.terrain import CUSTOM, MAP_TYPES, PANGAEA
 from ..save_file import save_world
+from .atmosphere import loading
 from .player_roster import build_player_roster
 from .theme import INK, PANEL, action_button, load_banner, menu_card
 
@@ -137,6 +138,7 @@ def show_new_game(
 
     def start() -> None:
         """Validate the form, generate and save the world, then open the game."""
+        hint = loading(root)
         try:
             path = new_save_path(folder, entry.get())
             world = build_world()
@@ -153,6 +155,8 @@ def show_new_game(
         else:
             form.destroy()
             on_start(world, path)
+        finally:
+            hint.destroy()
 
     def back() -> None:
         """Close the setup form and return to the skirmish menu."""

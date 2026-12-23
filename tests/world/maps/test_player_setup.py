@@ -2,7 +2,7 @@ import unittest
 from random import Random
 from unittest.mock import Mock
 
-from world.maps.canvas import LAND, LAND_SHADES, SEA, SHALLOWS, blend, draw_map
+from world.maps.canvas import LAND, LAND_SHADES, SEA, SHALLOWS, SHELF, blend, draw_map
 from world.maps.generation import generate_world
 from world.maps.player_setup import PLAYER_COLORS, PlayerSetup
 
@@ -40,7 +40,9 @@ class PlayerSetupTests(unittest.TestCase):
             if owner:
                 palette = {blend(shade, owner.color, 0.38) for shade in LAND_SHADES}
             else:
-                palette = LAND_SHADES if tile.terrain == "Land" else (SEA, SHALLOWS)
+                palette = (
+                    LAND_SHADES if tile.terrain == "Land" else (SEA, SHELF, SHALLOWS)
+                )
             self.assertIn(fill, palette)
 
     def test_both_players_cannot_select_the_same_color(self):

@@ -4,6 +4,7 @@ import tkinter as tk
 from math import sin
 from typing import Optional
 
+from .display import Display, details, overlay, threats
 from .hatching import CONQUEST_BANDS
 from .hexes import CORNERS, Tile
 from .model import WorldState
@@ -12,6 +13,7 @@ from .units import MapUnit
 from .viewport import MapViewport
 
 SEA = "#2d647a"
+SHELF = "#397e91"
 SHALLOWS = "#519b9a"
 LAND = "#c8bf90"
 LAND_SHADES = ("#b8b68d", "#c1ba8d", LAND, "#d0c595", "#d9cda0")
@@ -44,9 +46,14 @@ def draw_map(
     unit_selected: bool = False,
     idle_tiles: frozenset[int] = frozenset(),
     pending_conquests: tuple[tuple[int, str], ...] = (),
+    display: Optional[Display] = None,
     targeting: str = "move",
 ) -> dict[int, Tile]:
     """Layer terrain, borders, orders, and units while keeping them clickable."""
+    display = display or Display()
+    mode = display.mode
+    physical = mode == "Terrain"
+    danger = threats(world) if mode == "Threat" else set()
     tiles, players = world.tiles, world.players
     canvas.delete("all")
     tile_items = {}
@@ -59,12 +66,15 @@ def draw_map(
     owners = tuple(
         province.owner_id if province else None for province in world.provinces
     )
-    unit_colors = {player.player_id: player.color for player in players}
+    unit_colors = display.colors(players)
+    tint = {"Political": 0.72, "Terrain": 0, "Military": 0.16}.get(
+        mode, display.tint / 100
+    )
     player_numbers = {
         player.player_id: number for number, player in enumerate(players, 1)
     }
     shades = {
-        owner: tuple(blend(shade, color, 0.38) for shade in LAND_SHADES)
+        owner: tuple(blend(shade, color, tint) for shade in LAND_SHADES)
         for owner, color in unit_colors.items()
     }
     borders = {
@@ -73,12 +83,15 @@ def draw_map(
     conquest_colors = {
         index: borders[controller] for index, controller in pending_conquests
     }
-    grid_strength = min(0.20, max(0.0, (radius - 7) * 0.014))
+    grid_strength = min(0.14, max(0.0, (radius - 7) * 0.014))
+    if not display.grid:
+        grid_strength = 0
     fill_outlines = {
         color: blend(color, "#274751", grid_strength)
-        for colors in (*shades.values(), LAND_SHADES, (SEA, SHALLOWS))
+        for colors in (*shades.values(), LAND_SHADES, (SEA, SHALLOWS, SHELF))
         for color in colors
     }
+    piers = []
     edges = []
     overlays = []
 
@@ -91,20 +104,33 @@ def draw_map(
         owner = owners[index]
         if tile.terrain == "Sea":
             fill = (
-                SHALLOWS if any(tiles[i].terrain == "Land" for i in adjacent) else SEA
+                SHALLOWS
+                if index in world.graph.coasts
+                else SHELF
+                if any(n in world.graph.coasts for n in adjacent)
+                else SEA
             )
         else:
             texture = sin(tile.x * 0.41 + tile.y * 0.22) + sin(
                 tile.y * 0.64 - tile.x * 0.18
             )
             fill = shades.get(owner, LAND_SHADES)[round(texture + 2)]
+            if (
+                owner
+                and radius >= 21
+                and index in world.graph.coasts
+                and mode in ("Standard", "Infrastructure")
+            ):
+                sea = next(tiles[n] for n in adjacent if tiles[n].terrain == "Sea")
+                dx, dy = (sea.x - tile.x) * radius, (sea.y - tile.y) * radius
+                piers.append((tile, x, y, dx, dy))
             edge_neighbors = world.graph.edge_neighbors[index]
             for edge, neighbor in edge_neighbors.items():
                 if tiles[neighbor].terrain == "Sea":
                     edges.append(
                         (tile, vertices[edge], vertices[(edge + 1) % 6], COAST, False)
                     )
-            if owner:
+            if owner and not physical:
                 for edge in range(6):
                     neighbor = edge_neighbors.get(edge)
                     if neighbor is None or owners[neighbor] != owner:
@@ -114,11 +140,27 @@ def draw_map(
                         )
                         edges.append((tile, first, second, borders[owner], True))
 
+        if mode in ("Economic", "Infrastructure", "Threat", "Supply"):
+            fill = overlay(world, index, mode, danger) or fill
         item = canvas.create_polygon(
-            vertices, fill=fill, outline=fill_outlines[fill], tags=("terrain",)
+            vertices,
+            fill=fill,
+            outline=fill_outlines.get(fill, fill),
+            tags=("terrain",),
         )
         tile_items[item] = tile
-        if tile.feature and radius >= 5:
+        if radius >= 21 and mode in ("Standard", "Terrain", "Infrastructure"):
+            details(
+                canvas,
+                tile,
+                x,
+                y,
+                radius,
+                index,
+                None if physical else world.provinces[index],
+                tile.terrain == "Land" and texture > 0.85,
+            )
+        if tile.feature and radius >= 5 and mode not in ("Military", "Political"):
             symbol, ink = {
                 "Hills": ("∩", "#74421e"),
                 "Forest": ("♠", "#145638"),
@@ -135,7 +177,7 @@ def draw_map(
                     tags=("feature",),
                 )
             ] = tile
-        if index in conquest_colors:
+        if index in conquest_colors and not physical:
             for band in CONQUEST_BANDS:
                 if band:
                     stripe = [(x + dx * radius, y + dy * radius) for dx, dy in band]
@@ -157,11 +199,22 @@ def draw_map(
             *first,
             *second,
             fill=color,
-            width=max(1, min(3, radius * (0.18 if territory else 0.11))),
+            width=max(1, min(4, radius * (0.21 if territory else 0.11))),
             capstyle="round",
             tags=("territory-border" if territory else "coast",),
         )
         tile_items[item] = tile
+    for tile, x, y, dx, dy in piers:
+        # Draw after the sea hex so that it cannot hide the end of the pier.
+        a, b = x + 0.67 * dx, y + 0.67 * dy
+        for line in (
+            (x + 0.31 * dx, y + 0.31 * dy, a, b),
+            (a - 0.1 * dy, b + 0.1 * dx, a + 0.1 * dy, b - 0.1 * dx),
+        ):
+            item = canvas.create_line(
+                *line, width=max(2, radius * 0.12), fill="#714d36", tags="pier"
+            )
+            tile_items[item] = tile
     for tile, vertices, halo, ink, dash in overlays:
         for color, stroke, pattern in ((halo, 4, ()), (ink, 2, dash)):
             item = canvas.create_polygon(
@@ -174,6 +227,8 @@ def draw_map(
             )
             tile_items[item] = tile
 
+    if physical:
+        return tile_items
     for player in players:
         tile = player.start
         x, y = left + tile.x * radius, top + tile.y * radius
@@ -183,7 +238,9 @@ def draw_map(
             name = player.capital_name
             if owner in player_numbers:
                 name = f"{player_numbers[owner]} · {name}"
-            for item in draw_capital_marker(canvas, x, y, radius, name, color):
+            for item in draw_capital_marker(
+                canvas, x, y, radius, name if display.names else "", color
+            ):
                 tile_items[item] = tile
     for unit in units:
         tile = tiles[unit.tile_index]
@@ -195,7 +252,18 @@ def draw_map(
                 x,
                 y,
                 max(4, radius * 0.52),
-                unit_colors[unit.controller],
+                blend(
+                    unit_colors[unit.controller],
+                    "#384c52",
+                    (1 - unit.health / unit.spec.max_health) * 0.65
+                    if mode == "Military"
+                    else 0.42
+                    if not unit.can_move(world.round_number)
+                    else 0,
+                ),
+                veteran=unit.experience > 0,
+                entrenched=unit.entrenched,
+                show_health=display.health,
                 player_number=player_numbers[unit.controller],
                 name=unit.name,
                 idle=unit.tile_index in idle_tiles,

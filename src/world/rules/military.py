@@ -65,8 +65,8 @@ def landing_tiles(world: "WorldState", tile: Tile) -> set[int]:
     )
 
 
-def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
-    """Return legal enemy targets for the selected unit.
+def attack_range(world: "WorldState", tile: Tile) -> set[int]:
+    """Return threatened hexes for the selected unit.
 
     Artillery and destroyers can fire across the coast. Ship-to-ship attacks
     still require an open sea approach.
@@ -105,6 +105,15 @@ def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
             for index in world.graph.reachable(attacker.tile_index, spec.fire_range)
             if spec.fire_range_against(world.tiles[index].terrain)
         )
+    return targets
+
+
+def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
+    """Restrict the attack footprint to occupied enemy tiles."""
+    targets = attack_range(world, tile)
+    attacker = world.unit_at(tile)
+    if not targets or attacker is None:
+        return set()
     return {
         unit.tile_index
         for unit in world.units

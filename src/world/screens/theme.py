@@ -106,15 +106,15 @@ def responsive_menu(root: tk.Tk, title: str, filename: str) -> tk.Frame:
         if event.widget not in (root, card) or not card.winfo_ismapped():
             return
         scale = min(
-            root.winfo_width() * 0.6 / source.width(),
-            root.winfo_height() * 0.45 / source.height(),
+            root.winfo_width() * 0.75 / source.width(),
+            root.winfo_height() * 0.5 / source.height(),
         )
         # Tk supports integer zoom and subsample factors.
         for zoom, sample in ((1, 1), (4, 5), (3, 4), (2, 3), (3, 5), (1, 2), (2, 5)):
             if zoom / sample <= scale:
                 break
         else:
-            zoom, sample = 1, 3
+            zoom, sample = 1, max(3, round(1 / max(0.01, scale)))
         if current != (zoom, sample):
             original = source if zoom == 1 else source.zoom(zoom, zoom)
             artwork.tk.call(artwork, "copy", original, "-subsample", sample, "-shrink")

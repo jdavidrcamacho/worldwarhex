@@ -31,6 +31,9 @@ def draw_unit_marker(
     selected: bool = False,
     idle: bool = False,
     health: float = 1,
+    show_health: bool = True,
+    veteran: bool = False,
+    entrenched: bool = False,
 ) -> list[int]:
     """Draw the unit at a canvas pixel position and return its tagged item IDs.
 
@@ -40,6 +43,15 @@ def draw_unit_marker(
     tags = ("map-unit", "unit-square")
     items = [
         canvas.create_rectangle(
+            x - size + 2,
+            y - size + 2,
+            x + size + 2,
+            y + size + 2,
+            fill="#344643",
+            outline="",
+            tags=tags,
+        ),
+        canvas.create_rectangle(
             x - size,
             y - size,
             x + size,
@@ -48,7 +60,7 @@ def draw_unit_marker(
             outline="#fff0ba" if selected else "#172429",
             width=2 if selected else 1,
             tags=tags,
-        )
+        ),
     ]
     symbol = UNIT_TYPES[kind].symbol
     width = max(1.3, size * 0.19)
@@ -132,7 +144,38 @@ def draw_unit_marker(
                 ),
             )
         )
-    if selected:
+    if veteran and size >= 6:
+        items.append(
+            canvas.create_line(
+                x - 3,
+                y - size + 3,
+                x,
+                y - size,
+                x + 3,
+                y - size + 3,
+                fill="#ffe399",
+                width=2,
+                tags=tags,
+            )
+        )
+    if entrenched:
+        items.append(
+            canvas.create_line(
+                x - size,
+                y + size * 0.6,
+                x - size * 0.6,
+                y + size,
+                x + size * 0.6,
+                y + size,
+                x + size,
+                y + size * 0.6,
+                fill="#ffe1a3",
+                width=3,
+                dash=(4, 1),
+                tags=tags,
+            )
+        )
+    if show_health and (selected or health < 1):
         bar_left, bar_right = x - size, x + size
         top = y + size + 2
         items.append(
@@ -212,7 +255,7 @@ def draw_capital_marker(
             tags=tags,
         ),
     ]
-    if radius >= 13:
+    if name and radius >= 13:
         items.extend(_name_label(canvas, x, y, size, name, color, tags))
     return items
 

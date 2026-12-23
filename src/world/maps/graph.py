@@ -31,6 +31,15 @@ class TileGraph:
         self.neighbors = tuple(tuple(sorted(row)) for row in neighbors)
 
     @cached_property
+    def coasts(self):
+        """Both sides of every land-water boundary."""
+        return frozenset(
+            i
+            for i, neighbors in enumerate(self.neighbors)
+            if any(self.tiles[n].terrain != self.tiles[i].terrain for n in neighbors)
+        )
+
+    @cached_property
     def terrain_neighbors(self) -> tuple[tuple[int, ...], ...]:
         """Cache traversable edges for repeated land and sea route searches."""
         return tuple(

@@ -267,6 +267,7 @@ class WorldState:
     delete_unit = military.delete_unit
     movement_tiles = military.movement_tiles
     landing_tiles = military.landing_tiles
+    attack_range = military.attack_range
     attack_tiles = military.attack_tiles
     attack = military.attack
     land_fleet = military.land_fleet

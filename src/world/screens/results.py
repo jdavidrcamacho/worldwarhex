@@ -4,10 +4,12 @@ import tkinter as tk
 from tkinter import font, ttk
 from tkinter.scrolledtext import ScrolledText
 
-from ..capitals.resources import RESOURCE_FIELDS
 from ..maps.model import WorldState
 from ..rules.military import actionable_units
+from .preferences import settings
 from .theme import INK, PANEL, action_button
+from .timeline import add_timeline
+from .timeline import resources as resource_totals
 
 
 def statistics_tables(world: WorldState) -> list:
@@ -43,24 +45,18 @@ def statistics_tables(world: WorldState) -> list:
                 sum(u.defence for u in army),
             )
         )
-        totals = dict.fromkeys(RESOURCE_FIELDS, 0)
+        totals = resource_totals(world, player)
         pending = ready = 0
         for tile in tiles:
             queue = world.production_at(tile)
             pending += len(queue.pending)
             ready += len(queue.ready)
-            resources = world.resources_at(tile)
-            manpower, factories = world.available_production(tile)
-            totals["manpower"] += manpower
-            totals["factories"] += factories
-            totals["food"] += resources.food
-            totals["energy"] += resources.energy
         limit = world.unit_limit(player)
         count = world.unit_count(player)
         production.append(
             (name, pending, ready, f"{count}/{limit}", max(0, limit - count))
         )
-        available.append((name, *(f"{value:,}" for value in totals.values())))
+        available.append((name, *(f"{value:,}" for value in totals)))
         used.append((name, f"{stats.manpower_used:,}", f"{stats.factories_used:,}"))
 
     return [
@@ -94,7 +90,7 @@ def statistics_tables(world: WorldState) -> list:
 
 
 def show_match_results(
-    parent: tk.Misc, world: WorldState, outcome: str, recap: str = ""
+    parent: tk.Misc, world: WorldState, outcome: str, recap: str = "", frames=None
 ) -> None:
     """Display lifetime counters and remaining resources for each roster seat."""
     dialog = tk.Toplevel(parent)
@@ -149,6 +145,8 @@ def show_match_results(
         scroll.pack(fill="x")
         notebook.add(page, text=title)
 
+    if frames:
+        add_timeline(notebook, world, frames, settings(parent).colors(world.players))
     history = ScrolledText(
         notebook,
         width=56,

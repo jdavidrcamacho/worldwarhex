@@ -2,7 +2,7 @@
 
 import tkinter as tk
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Optional
 
 from ..maps.canvas import draw_map
@@ -22,6 +22,7 @@ class Step:
     target: Optional[int] = None
     exchange: Optional[CombatExchange] = None
     captures: tuple[int, ...] = ()
+    repairs: tuple[tuple[int, int], ...] = ()
 
 
 def movement_path(world: WorldState, source: int, target: int) -> list[int]:
@@ -53,7 +54,8 @@ def movement_path(world: WorldState, source: int, target: int) -> list[int]:
 class ComputerTurn:
     """Replay every computer order for players and spectators alike."""
 
-    def __init__(self, speed: int = 1):
+    def __init__(self, speed: int = 1, display=None):
+        self.display = display
         self.speed = speed
         self.steps: deque[Step] = deque()
         self.timer = None
@@ -76,13 +78,55 @@ class ComputerTurn:
             for i, owner in before.pending_conquests
             if after.provinces[i].owner_id == owner
         )
-        # A computer may have claimed land before another human took their turn.
-        computers = {p.player_id for p in before.players if p.controller == "computer"}
-        if captures and (
-            self.steps
-            or any(after.provinces[i].owner_id in computers for i in captures)
-        ):
-            self.steps.append(Step(after, None, captures=captures))
+        prior = {u.tile_index: u.health for u in before.units}
+        repairs = tuple(
+            (u.tile_index, u.health - prior[u.tile_index])
+            for u in after.units
+            if u.health > prior.get(u.tile_index, u.health)
+        )
+        if captures or repairs:
+            self.steps.append(Step(after, None, captures=captures, repairs=repairs))
+
+    def _resolve(self, step, radius, left, top, frame=0):
+        """Fade new borders in and float actual repairs above surviving units."""
+        canvas = self.canvas
+        canvas.delete("resolution")
+        world = step.world
+        for index in step.captures:
+            tile = world.tiles[index]
+            player = world.owner(tile)
+            color = (
+                self.display.colors(world.players)[player.player_id]
+                if self.display and player
+                else "#ffdc64"
+            )
+            canvas.create_polygon(
+                [
+                    (left + (tile.x + x) * radius, top + (tile.y + y) * radius)
+                    for x, y in CORNERS
+                ],
+                fill=color,
+                stipple=("gray12", "gray25", "gray50", "gray25")[frame // 3],
+                outline="#ffdc64",
+                width=2,
+                tags="resolution",
+            )
+        for index, amount in step.repairs:
+            tile = world.tiles[index]
+            canvas.create_text(
+                left + tile.x * radius,
+                top + tile.y * radius - radius - frame,
+                text=f"+{amount}",
+                font=("TkDefaultFont", 11, "bold"),
+                fill="#075634",
+                tags="resolution",
+            )
+        if frame < 11:
+            self.timer = canvas.after(
+                60 // self.speed, self._resolve, step, radius, left, top, frame + 1
+            )
+        else:
+            self.timer = canvas.after(60 // self.speed, self._next)
 
     def play(
         self, area: tk.Frame, announce: Callable[[Step], None], done: Callable[[], None]
@@ -130,27 +174,38 @@ class ComputerTurn:
             view,
             world.units,
             pending_conquests=world.pending_conquests,
+            display=replace(self.display, mode="Standard") if self.display else None,
         )
         radius, left, top = view.layout(width, height)
         delay = 450
         if step.exchange:
-            self.flash.show(world.tiles[source], world.tiles[target], step.exchange)
+            shooter = world.unit_at(world.tiles[source])
+            self.flash.show(
+                world.tiles[source],
+                world.tiles[target],
+                step.exchange,
+                self.speed,
+                shooter.kind if shooter else "",
+                world.unit_at(world.tiles[target]) is None,
+            )
             self.flash.draw()
             delay = 700
-        elif step.captures or (source is not None and source == target):
-            for i in step.captures or (target,):
-                tile = world.tiles[i]
-                canvas.create_polygon(
-                    [
-                        (left + (tile.x + x) * radius, top + (tile.y + y) * radius)
-                        for x, y in CORNERS
-                    ],
-                    fill="",
-                    outline="#ffdc64",
-                    width=3,
-                    tags="capture",
-                )
-            delay = 750 if step.captures else 500
+        elif step.captures or step.repairs:
+            self._resolve(step, radius, left, top)
+            return
+        elif source is not None and source == target:
+            tile = world.tiles[target]
+            canvas.create_polygon(
+                [
+                    (left + (tile.x + x) * radius, top + (tile.y + y) * radius)
+                    for x, y in CORNERS
+                ],
+                fill="",
+                outline="#ffdc64",
+                width=3,
+                tags="capture",
+            )
+            delay = 500
         elif source is not None:
             path = movement_path(world, source, target)
             if path:

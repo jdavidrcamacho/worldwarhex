@@ -27,6 +27,50 @@ class ScreenLayoutTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         self.root.geometry("350x240")
 
+    def test_speed_cycles_and_all_views_fit_the_minimum_window(self):
+        from world.screens.preferences import settings
+        from world.screens.theme import configure_theme
+
+        configure_theme(self.root)
+        self.root.geometry("630x540")
+        settings(self.root).scale = 110
+        screen = tk.Frame(self.root)
+        screen.pack(fill="both", expand=True)
+        world = generate_world(Random(42), size=(28, 18))
+        with TemporaryDirectory() as folder:
+            show_game(screen, world, self.root.destroy, Path(folder) / "test.json")
+            self.root.update()
+
+            def widgets(parent):
+                for child in parent.winfo_children():
+                    yield child
+                    yield from widgets(child)
+
+            speed = next(
+                w
+                for w in widgets(screen)
+                if isinstance(w, ttk.Button) and w["text"] == "AI 1×"
+            )
+            for n in (2, 4, 1):
+                speed.invoke()
+                self.assertEqual(speed["text"], f"AI {n}×")
+                self.assertEqual(settings(screen).speed, n)
+            mode = next(
+                w
+                for w in widgets(screen)
+                if isinstance(w, ttk.Combobox) and w.winfo_ismapped()
+            )
+            for name in mode["values"]:
+                mode.set(name)
+                mode.event_generate("<<ComboboxSelected>>")
+                self.root.update()
+                self.assertEqual(settings(screen).mode, name)
+                for w in widgets(screen):
+                    if isinstance(w, (ttk.Button, tk.Label)) and w.winfo_ismapped():
+                        self.assertGreaterEqual(
+                            w.winfo_width(), w.winfo_reqwidth(), w["text"]
+                        )
+
     def test_orders_scroll_when_space_runs_out(self):
         panel = tk.Frame(self.root)
         panel.pack(fill="both", expand=True)

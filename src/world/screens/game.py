@@ -4,13 +4,14 @@ import tkinter as tk
 from dataclasses import replace
 from pathlib import Path
 from random import random
-from tkinter import filedialog, messagebox, simpledialog
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Callable, Optional
 
 from .. import GAME_NAME
 from ..capitals.names import validate_city_name
 from ..maps.canvas import draw_map
 from ..maps.combat_overlay import CombatFlash
+from ..maps.display import MODES
 from ..maps.hexes import Tile
 from ..maps.model import Player, WorldState
 from ..maps.unit_types import UNIT_TYPES
@@ -19,13 +20,16 @@ from ..maps.viewport import MapViewport
 from ..save_file import autosave, save_world
 from .combat_preview import combat_prompt
 from .computer_turn import ComputerTurn, Step
+from .icons import make_icon
 from .map_navigation import bind_map_navigation
 from .minimap import Minimap
 from .panel_resize import DEFAULT_PANEL_WIDTH, build_panel_body, build_panel_divider
+from .preferences import apply_theme, preferences, settings, tip
 from .province_panel import build_province_panel
 from .results import show_match_results
 from .round_summary import round_summary
 from .theme import BACKGROUND, INK, PANEL, action_button
+from .timeline import resources, snapshot
 from .unit_panel import build_unit_panel
 
 
@@ -33,6 +37,57 @@ def show_game(
     screen: tk.Frame, world: WorldState, on_exit: Callable[[], None], save_path: Path
 ) -> None:
     """Populate the game screen with a map and its controls."""
+    display = settings(screen)
+    display.mode = "Standard"
+    frames = [snapshot(world)]
+    bar = tk.Frame(screen, bg="#183337", pady=4)
+    bar.pack(fill="x")
+    totals = []
+    for field in ("manpower", "food", "energy", "factories"):
+        icon = make_icon(bar, field)
+        label = tk.Label(
+            bar,
+            image=icon,
+            compound="left",
+            font=("TkDefaultFont", 10, "bold"),
+            bg="#183337",
+            fg="#fff4d8",
+        )
+        label.image = icon
+        label.pack(side="left", expand=True)
+        tip(label, field.title() + " available · change since previous round")
+        totals.append(label)
+
+    last_totals = None
+
+    def update_resources(state, player):
+        nonlocal last_totals
+        if (
+            last_totals is not None
+            and last_totals[0] is state
+            and last_totals[1] == player
+        ):
+            return
+        last_totals = (state, player)
+        seat = state.players.index(player)
+        values = resources(state, player)
+        previous = next(
+            (frame for frame in reversed(frames) if frame[0] < state.round_number),
+            frames[0],
+        )[2][seat][5:]
+        for label, value, old in zip(totals, values, previous):
+            delta = value - old
+            label.configure(
+                text=f"  {value:,}" + (f"\n{delta:+,}" if delta else ""),
+                fg="#95ecc4" if delta > 0 else "#ff998f" if delta < 0 else "#fff4d8",
+            )
+
+    def results(title):
+        current = snapshot(world)
+        timeline = [f for f in frames if f[0] < world.round_number] + [current]
+        show_match_results(screen, world, title, summary, timeline)
+        apply_theme(screen)
+
     header = tk.Frame(screen, bg=BACKGROUND)
     header.pack(fill="x", padx=10, pady=(8, 6))
     tools = tk.Frame(header, bg=BACKGROUND)
@@ -62,9 +117,22 @@ def show_game(
         bg=BACKGROUND,
         fg=INK,
         font=("TkDefaultFont", 10, "bold"),
-        wraplength=150,
+        wraplength=108,
     )
     active_label.pack()
+    views = tk.Frame(screen, bg=BACKGROUND)
+    views.pack(fill="x", padx=8, pady=(0, 4))
+    mode = ttk.Combobox(views, values=tuple(MODES), state="readonly", width=15)
+    mode.set(display.mode)
+    mode.pack(side="left")
+    legend = tk.Label(
+        views,
+        bg=BACKGROUND,
+        fg=INK,
+        font=("TkDefaultFont", 9),
+        text=MODES[display.mode],
+    )
+    legend.pack(side="left", padx=6)
     footer = tk.Frame(screen, bg=BACKGROUND)
     footer.pack(side="bottom", fill="x", padx=8, pady=(6, 8))
     map_area = tk.Frame(screen, bg=BACKGROUND)
@@ -94,6 +162,7 @@ def show_game(
             before, after, baseline
         )
         baseline = after.statistics
+        frames.append(snapshot(after))
 
     def select_idle() -> None:
         """Cycle through actionable units and bring the selection into view."""
@@ -125,21 +194,22 @@ def show_game(
         tools,
         compact=True,
         text="Statistics",
-        command=lambda: show_match_results(screen, world, "Statistics", summary),
+        command=lambda: results("Statistics"),
     )
     statistics_button.pack(side="left")
 
-    speed = 1
+    speed = display.speed
 
     def cycle_speed() -> None:
         nonlocal speed
         speed = 1 if speed == 4 else speed * 2
+        display.speed = speed
         speed_button.configure(text=f"AI {speed}×")
         if playing:
             playing.speed = speed
 
     speed_button = action_button(
-        tools, compact=True, width=6, text="AI 1×", command=cycle_speed
+        tools, compact=True, width=-6, text=f"AI {speed}×", command=cycle_speed
     )
     speed_button.pack(side="left", padx=(5, 0))
 
@@ -164,7 +234,9 @@ def show_game(
             idle_tiles=idle_tiles,
             pending_conquests=world.pending_conquests,
             targeting=targeting,
+            display=display,
         )
+        update_resources(world, world.active_player)
         combat_flash.draw()
         minimap.refresh(world)
         idle_count = len(idle_tiles)
@@ -181,6 +253,48 @@ def show_game(
         )
 
     minimap = Minimap(canvas, world, viewport, redraw)
+    minimap.display = display
+
+    def changed():
+        nonlocal speed
+        speed = display.speed
+        speed_button.configure(text=f"AI {speed}×")
+        refresh_turn()
+        redraw()
+
+    def choose(_=None):
+        display.mode = mode.get()
+        legend.configure(text=MODES[display.mode])
+        canvas.focus_set()
+        redraw()
+
+    def preview_order(event):
+        canvas.delete("preview")
+        if not destinations or not selected_tile or playing:
+            return
+        for item in reversed(
+            canvas.find_overlapping(event.x, event.y, event.x, event.y)
+        ):
+            target = tile_items.get(item)
+            if target and world.graph.index(target) in destinations:
+                r, left, t = viewport.layout(
+                    canvas.winfo_width(), canvas.winfo_height()
+                )
+                canvas.create_line(
+                    left + selected_tile.x * r,
+                    t + selected_tile.y * r,
+                    left + target.x * r,
+                    t + target.y * r,
+                    arrow="last",
+                    width=3,
+                    fill="#a42536" if unit_destination_order == "attack" else "#135770",
+                    tags="preview",
+                    state="disabled",
+                )
+                break
+
+    canvas.bind("<Motion>", preview_order)
+    canvas.bind("<Leave>", lambda _: canvas.delete("preview"))
 
     def refresh_selection() -> None:
         """Refresh the selected panel and highlight legal destinations for pending orders."""
@@ -225,7 +339,15 @@ def show_game(
         )
         if exchange is None:
             return selected_tile
-        combat_flash.show(selected_tile, target, exchange)
+        if display.animations:
+            combat_flash.show(
+                selected_tile,
+                target,
+                exchange,
+                speed,
+                attacker.kind,
+                exchange.defender_damage == defender.health,
+            )
         outcome = "Exchange won" if exchange.attacker_won else "Exchange lost"
         combat_feedback = f"{outcome} · Dealt {exchange.defender_damage}, took {exchange.attacker_damage}"
         if exchange.defender_damage == defender.health:
@@ -482,12 +604,14 @@ def show_game(
 
     def show_result() -> None:
         """Show the final round, standings, and cumulative statistics."""
-        show_match_results(screen, world, result_text(), summary)
+        results(result_text())
 
     def show_turn(round_number: int, player: Player) -> None:
         """Paint each seat before its orders run, including automatic computer turns."""
         round_label.configure(text=f"Round {round_number}")
-        active_label.configure(text=f"({player.name})", fg=player.color)
+        active_label.configure(
+            text=f"({player.name})", fg=display.colors(world.players)[player.player_id]
+        )
         turn_info.update_idletasks()
 
     def refresh_turn() -> None:
@@ -524,19 +648,24 @@ def show_game(
         combat_feedback = ""
         previous_player = world.active_player
         combat_flash.clear()
-        playback = ComputerTurn(speed)
+        playback = ComputerTurn(speed, display)
 
         def resolved(before: WorldState, after: WorldState) -> None:
             report_round(before, after)
-            playback.resolution(before, after)
+            if display.animations:
+                playback.resolution(before, after)
 
-        world = world.next_turn(on_action=playback.action, on_round=resolved)
+        world = world.next_turn(
+            on_action=playback.action if display.animations else None, on_round=resolved
+        )
         try:
             autosave(save_path, world)
         except OSError as error:
             messagebox.showwarning("Autosave failed", str(error), parent=screen)
         if playback.steps:
             playing = playback
+            mode.configure(state="disabled")
+            options.state(["disabled"])
             hide_panel()
             idle_button.configure(state=tk.DISABLED)
             statistics_button.configure(state=tk.DISABLED)
@@ -551,9 +680,10 @@ def show_game(
     def announce_step(step: Step) -> None:
         if step.player is None:
             round_label.configure(text=f"Round {step.world.round_number}")
-            active_label.configure(text="Territory captured", fg=INK)
+            active_label.configure(text="Round resolved", fg=INK)
             counts.configure(text="")
             return
+        update_resources(step.world, step.player)
         show_turn(step.world.round_number, step.player)
         if step.exchange:
             action = "Combat"
@@ -569,6 +699,8 @@ def show_game(
         nonlocal playing, pending_deploy, unit_destination_order, unit_selected
         if playing:
             playing = None
+            mode.configure(state="readonly")
+            options.state(["!disabled"])
             for button in footer.winfo_children():
                 button.configure(state=tk.NORMAL)
             statistics_button.configure(state=tk.NORMAL)
@@ -650,3 +782,26 @@ def show_game(
     ):
         canvas.bind(f"<{key}>", lambda _event, run=command: None if playing else run())
     canvas.focus_set()
+    options = action_button(
+        views,
+        compact=True,
+        text="Settings",
+        command=lambda: preferences(screen, changed),
+    )
+    options.pack(side="right", before=legend)
+    mode.bind("<<ComboboxSelected>>", choose)
+    for button, icon in ((idle_button, "division"), (statistics_button, "factories")):
+        button.image = make_icon(button, icon)
+        button.configure(image=button.image, compound="left", width=0)
+    tip(mode, "Choose a map overlay")
+    tip(speed_button, "Change computer playback speed")
+    tip(idle_button, "N · select the next available unit")
+    tip(statistics_button, "P · compare players and replay territory changes")
+    tip(next_button, "Ctrl + Enter · end turn")
+    for button in footer.winfo_children():
+        if button["text"] == "Minimap":
+            tip(
+                button,
+                "M · toggle overview. Scroll to resize, right-click for politics.",
+            )
+    apply_theme(screen)

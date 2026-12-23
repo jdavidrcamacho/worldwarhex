@@ -32,6 +32,15 @@ world-war-hex
 Coastal provinces can also build **Transports** and **Destroyers**.
 Each controlled tile adds one unit slot, up to 20 per player. Land and naval units share this limit.
 
+- **Artillery** can fire at ships and **Destroyers** can bombard land units up
+  to two hexes away, even across occupied tiles. These shots draw no retaliation.
+  Indirect fire deals 20 HP on a win or 5 HP on a loss. Entrenched defenders
+  take only 4 HP or 1 HP respectively.
+
+- **Destroyers** deal 80–119 HP when they win an attack against a **Transport**.
+  Half of those wins sink a full-health transport. The attack preview shows the
+  sinking chance for the current matchup.
+
 - Open **Statistics** to compare players.
 
 ## Map keyboard shortcuts

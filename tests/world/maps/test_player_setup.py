@@ -10,7 +10,7 @@ from world.maps.player_setup import PLAYER_COLORS, PlayerSetup
 class PlayerSetupTests(unittest.TestCase):
     def test_default_names_and_distinct_colors(self):
         human, computer = generate_world(Random(42)).players
-        self.assertEqual((human.name, computer.name), ("Player", "Computer"))
+        self.assertEqual((human.name, computer.name), ("Player 1", "Player 2"))
         self.assertNotEqual(human.color, computer.color)
         self.assertNotIn(LAND, PLAYER_COLORS.values())
         self.assertNotIn(SEA, PLAYER_COLORS.values())

@@ -55,6 +55,26 @@ class TacticalTests(unittest.TestCase):
         rested = self.play(after.next_round())
         self.assertEqual(rested.unit_at(world.tiles[0]).recovery, ("health",))
 
+    def test_computer_fires_across_the_coast_in_both_directions(self):
+        for kind, target, sea in (
+            ("artillery", "destroyer", 3),
+            ("destroyer", "infantry", 1),
+        ):
+            world = position(
+                [(0, i) for i in range(5)],
+                (computer(1, kind), MapUnit(target, 3)),
+            )
+            tiles = list(world.tiles)
+            tiles[sea] = replace(tiles[sea], terrain="Sea")
+            world = WorldState(tiles, world.players, units=world.units)
+            if kind == "artillery":
+                world = world.with_province(
+                    tiles[1], replace(world.provinces[1], owner_id="ai")
+                )
+            self.play(world)
+            self.assertEqual([(a, b) for a, b, _ in self.steps], [(1, 3)])
+            self.assertTrue(self.steps[0][2].indirect)
+
     def test_battery_softens_target_before_tank_attack(self):
         world = position(
             [(0, i) for i in range(5)],

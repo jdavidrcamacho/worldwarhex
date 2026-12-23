@@ -68,8 +68,8 @@ def landing_tiles(world: "WorldState", tile: Tile) -> set[int]:
 def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
     """Return legal enemy targets for the selected unit.
 
-    Direct land attacks require adjacency. Ships need an open approach. Artillery can target land
-    units within its firing range, including across occupied hexes.
+    Artillery and destroyers can fire across the coast. Ship-to-ship attacks
+    still require an open sea approach.
     """
     attacker = world.unit_at(tile)
     if (
@@ -79,10 +79,12 @@ def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
     ):
         return set()
     spec = attacker.spec
-    if spec.fire_range:
-        targets = world.graph.reachable(attacker.tile_index, spec.fire_range)
-    elif spec.terrain == "Land":
-        targets = world.graph.neighbors[attacker.tile_index]
+    if spec.terrain == "Land":
+        targets = {
+            index
+            for index in world.graph.neighbors[attacker.tile_index]
+            if world.tiles[index].terrain == "Land"
+        }
     else:
         approaches = world.graph.reachable(
             attacker.tile_index,
@@ -95,13 +97,18 @@ def attack_tiles(world: "WorldState", tile: Tile) -> set[int]:
             for origin in approaches | {attacker.tile_index}
             if origin == attacker.tile_index or not world.tiles[origin].feature
             for neighbor in world.graph.neighbors[origin]
+            if world.tiles[neighbor].terrain == "Sea"
         }
+    if spec.fire_range:
+        targets.update(
+            index
+            for index in world.graph.reachable(attacker.tile_index, spec.fire_range)
+            if spec.fire_range_against(world.tiles[index].terrain)
+        )
     return {
         unit.tile_index
         for unit in world.units
-        if unit.controller != attacker.controller
-        and world.tiles[unit.tile_index].terrain == spec.terrain
-        and unit.tile_index in targets
+        if unit.controller != attacker.controller and unit.tile_index in targets
     }
 
 

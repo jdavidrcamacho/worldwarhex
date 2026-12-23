@@ -10,12 +10,32 @@ def combat_prompt(world: WorldState, attacker: MapUnit, defender: MapUnit) -> st
     preview = preview_exchange(attacker, defender, world=world)
     target = world.tiles[defender.tile_index]
     terrain = target.feature or ("Plains" if target.terrain == "Land" else "Sea")
-    damage = (
-        "Indirect fire deals 20 HP on a win or 5 HP on a loss. No retaliation."
-        if preview.indirect
-        else f"Winner loses {LIGHT_DAMAGE[0]}–{LIGHT_DAMAGE[1]} HP.\n"
-        f"Loser loses {HEAVY_DAMAGE[0]}–{HEAVY_DAMAGE[1]} HP."
-    )
+    if preview.fire_damage:
+        hit, miss = preview.fire_damage
+        damage = f"Indirect fire deals {hit} HP on a win or {miss} HP on a loss. No retaliation."
+        if defender.entrenched:
+            damage = "Entrenchment reduces damage.\n" + damage
+    elif preview.win_damage != HEAVY_DAMAGE:
+
+        def lethal(bounds: tuple[int, int]) -> float:
+            low, high = bounds
+            return max(0, high - max(low, defender.health) + 1) / (high - low + 1)
+
+        sink = preview.chance * lethal(preview.win_damage) + (
+            1 - preview.chance
+        ) * lethal(LIGHT_DAMAGE)
+        damage = (
+            f"Chance to sink transport: {sink:.1%}\n"
+            f"On a win, the destroyer deals {preview.win_damage[0]}–{preview.win_damage[1]} HP "
+            f"and loses {LIGHT_DAMAGE[0]}–{LIGHT_DAMAGE[1]} HP.\n"
+            f"On a loss, it deals {LIGHT_DAMAGE[0]}–{LIGHT_DAMAGE[1]} HP "
+            f"and loses {HEAVY_DAMAGE[0]}–{HEAVY_DAMAGE[1]} HP."
+        )
+    else:
+        damage = (
+            f"Winner loses {LIGHT_DAMAGE[0]}–{LIGHT_DAMAGE[1]} HP.\n"
+            f"Loser loses {HEAVY_DAMAGE[0]}–{HEAVY_DAMAGE[1]} HP."
+        )
     return (
         f"Exchange win chance {preview.chance:.1%}\n\n"
         f"Attacker · {attacker.display_name}\n"

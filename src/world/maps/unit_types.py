@@ -22,6 +22,12 @@ class UnitType:
     can_deploy: bool = False
     fire_range: int = 0
 
+    def fire_range_against(self, terrain: str) -> int:
+        """Ship-to-ship combat uses an open approach instead of bombardment."""
+        if self.terrain == terrain == "Sea":
+            return 0
+        return self.fire_range
+
 
 UNIT_TYPES = {
     "infantry": UnitType(
@@ -67,5 +73,7 @@ UNIT_TYPES = {
     "transport": UnitType(
         "Transport", "Sea", "T", 500, 20, 100, 10, 30, 3, can_deploy=True
     ),
-    "destroyer": UnitType("Destroyer", "Sea", "DD", 300, 40, 120, 100, 80, 3),
+    "destroyer": UnitType(
+        "Destroyer", "Sea", "DD", 300, 40, 120, 100, 80, 3, fire_range=2
+    ),
 }

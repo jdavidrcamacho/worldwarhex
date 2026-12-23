@@ -42,7 +42,9 @@ def _attack_target(
     for target in targets_in_range:
         defender = world.unit_at(world.tiles[target])
         preview = preview_exchange(unit, defender, world=world)
-        finish = defender.health <= LIGHT_DAMAGE[0]
+        finish = defender.health <= (
+            preview.fire_damage[1] if preview.fire_damage else LIGHT_DAMAGE[0]
+        )
         if target != home and not preview.indirect:
             if unit.health <= LIGHT_DAMAGE[1]:
                 continue
@@ -66,6 +68,7 @@ def _attack_target(
                 target == home,
                 preview.indirect,
                 finish,
+                preview.fire_damage or (0, 0),
                 preview.adjacent_enemies,
                 preview.chance,
                 -defender.health,

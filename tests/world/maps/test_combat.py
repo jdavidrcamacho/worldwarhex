@@ -191,3 +191,100 @@ class CombatTests(unittest.TestCase):
                 (exchange.attacker_damage, exchange.defender_damage), (0, damage)
             )
             self.assertEqual(updated.units[0].attack, 70)
+
+    def test_coastal_fire_crosses_occupied_hexes_and_uses_one_decision(self):
+        for kind, enemy in (("artillery", "transport"), ("destroyer", "tank")):
+            attacker = MapUnit(kind, 0)
+            defender = MapUnit(enemy, 2, controller="computer")
+            tiles = [
+                Tile(
+                    0,
+                    i * sqrt(3),
+                    attacker.spec.terrain if i == 0 else defender.spec.terrain,
+                )
+                for i in range(4)
+            ]
+            units = (
+                attacker,
+                replace(defender, tile_index=1),
+                defender,
+                replace(defender, tile_index=3),
+            )
+            world = WorldState(
+                tiles, self.world(attacker, defender).players, units=units
+            )
+            self.assertEqual(world.attack_tiles(tiles[0]), {1, 2})
+            for target in (1, 2):
+                fired, exchange = world.attack(tiles[0], target, 0)
+                self.assertTrue(exchange.indirect)
+                self.assertEqual(
+                    (exchange.attacker_damage, exchange.defender_damage), (0, 20)
+                )
+                self.assertEqual(fired.units[0].attack, attacker.attack - 20)
+                self.assertFalse(fired.attack_tiles(tiles[0]))
+                self.assertFalse(fired.movement_tiles(tiles[0]))
+            friendly = world.update_unit(replace(defender, controller="human"))
+            self.assertEqual(friendly.attack_tiles(tiles[0]), {1})
+
+    def test_entrenchment_reduces_bombardment_in_preview_and_resolution(self):
+        defender = MapUnit("infantry", 2, controller="computer", defence=60)
+        dug_in = defender.queue_recovery("defence", 1).recover(1)
+        for kind in ("destroyer", "artillery"):
+            attacker = MapUnit(kind, 0)
+            tiles = [
+                Tile(0, i * sqrt(3), attacker.spec.terrain if i == 0 else "Land")
+                for i in range(3)
+            ]
+            world = WorldState(
+                tiles,
+                self.world(attacker, defender).players,
+                round_number=2,
+                units=(attacker, dug_in),
+            )
+            self.assertIn(
+                "4 HP on a win or 1 HP", combat_prompt(world, attacker, dug_in)
+            )
+            for roll, damage in ((0, 4), (1, 1)):
+                _, exchange = world.attack(tiles[0], 2, roll)
+                self.assertEqual(
+                    (exchange.attacker_damage, exchange.defender_damage), (0, damage)
+                )
+
+    def test_destroyers_still_need_an_open_sea_approach_to_attack_ships(self):
+        ship = MapUnit("destroyer", 0)
+        enemy = MapUnit("destroyer", 2, controller="computer")
+        world = self.world(ship, enemy)
+        _, exchange = world.attack(world.tiles[0], 2, 0)
+        self.assertFalse(exchange.indirect)
+        self.assertGreater(exchange.attacker_damage, 0)
+        blocked = self.world(ship, enemy, MapUnit("transport", 1))
+        self.assertFalse(blocked.attack_tiles(blocked.tiles[0]))
+
+    def test_destroyer_can_sink_a_full_transport_on_half_its_wins(self):
+        attacker = MapUnit("destroyer", 0)
+        defender = MapUnit("transport", 1, controller="computer")
+        world = self.world(attacker, defender)
+        chance = attacker_win_chance(attacker, defender, world=world)
+        self.assertIn(
+            f"Chance to sink transport: {chance / 2:.1%}",
+            combat_prompt(world, attacker, defender),
+        )
+        for roll, damage in (
+            (0, 80),
+            (chance * 19.5 / 440, 99),
+            (chance * 20.5 / 440, 100),
+            (chance, 5),
+        ):
+            updated, exchange = world.attack(world.tiles[0], 1, roll)
+            self.assertEqual(exchange.defender_damage, damage)
+            self.assertEqual(updated.statistics[0].units_destroyed, int(damage == 100))
+            self.assertEqual(updated.statistics[1].units_lost, int(damage == 100))
+            self.assertEqual(updated.unit_at(world.tiles[1]) is None, damage == 100)
+            self.assertLessEqual(exchange.attacker_damage, 15 if roll < chance else 40)
+        self.assertEqual(resolve_exchange(defender, attacker, 0).defender_damage, 30)
+        self.assertEqual(
+            resolve_exchange(
+                attacker, replace(defender, kind="destroyer"), 0
+            ).defender_damage,
+            30,
+        )

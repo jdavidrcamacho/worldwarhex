@@ -51,11 +51,14 @@ def _objectives(
         objective_tiles = shores
     else:
         for enemy in world.units:
-            if enemy.controller == unit.controller or enemy.spec.terrain != terrain:
+            radius = unit.spec.fire_range_against(enemy.spec.terrain)
+            if enemy.controller == unit.controller or (
+                enemy.spec.terrain != terrain and not radius
+            ):
                 continue
             firing_positions = (
-                world.graph.reachable(enemy.tile_index, unit.spec.fire_range)
-                if unit.spec.fire_range
+                world.graph.reachable(enemy.tile_index, radius)
+                if radius
                 else adjacent[enemy.tile_index]
             )
             for index in firing_positions:

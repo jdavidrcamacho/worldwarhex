@@ -47,5 +47,5 @@ class PlayerSetup:
         object.__setattr__(self, "name", name)
 
 
-DEFAULT_PLAYER = PlayerSetup("Player", "Red")
-DEFAULT_COMPUTER = PlayerSetup("Computer", "Blue", "computer")
+DEFAULT_PLAYER = PlayerSetup("Player 1", "Red")
+DEFAULT_COMPUTER = PlayerSetup("Player 2", "Blue", "computer")

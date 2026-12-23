@@ -167,7 +167,8 @@ def build_unit_panel(
         elif combat_feedback:
             message = combat_feedback
         elif unit.spec.fire_range and not choosing_destination:
-            message = f"Fire range: {unit.spec.fire_range} hexes"
+            label = "Shore fire" if unit.kind == "destroyer" else "Fire range"
+            message = f"{label}: {unit.spec.fire_range} hexes"
         supply = world.supply_level(unit)
         if unit.recovery:
             stat = unit.recovery[0]

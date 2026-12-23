@@ -3,7 +3,7 @@
 import tkinter as tk
 from typing import Callable
 
-from ..maps.canvas import LAND, SEA
+from ..maps.canvas import LAND, NEUTRAL_CAPITAL, SEA
 from ..maps.model import WorldState
 from ..maps.viewport import MapViewport
 
@@ -37,14 +37,6 @@ class Minimap:
                 x, y = tile.x * self.scale, tile.y * self.scale
                 d = 2 * self.scale
                 self.canvas.create_rectangle(x, y, x + d, y + d, fill=LAND, outline="")
-        for player in world.players:
-            x, y = (
-                (player.start.x + 1) * self.scale,
-                (player.start.y + 0.87) * self.scale,
-            )
-            self.canvas.create_oval(
-                x - 3, y - 3, x + 3, y + 3, fill=player.color, outline="white"
-            )
 
         def jump(event):
             viewport.zoom = max(2, viewport.zoom)
@@ -66,7 +58,23 @@ class Minimap:
             self.canvas.place_forget()
             return
         self.canvas.place(x=8, y=8)
-        self.canvas.delete("view", "unit")
+        self.canvas.delete("view", "unit", "capital")
+        for player in world.players:
+            owner = world.owner(player.start)
+            x, y = (
+                (player.start.x + 1) * self.scale,
+                (player.start.y + 0.87) * self.scale,
+            )
+            self.canvas.create_oval(
+                x - 3,
+                y - 3,
+                x + 3,
+                y + 3,
+                fill=owner.color if owner else NEUTRAL_CAPITAL,
+                outline="white",
+                tags="capital",
+            )
+
         colors = {p.player_id: p.color for p in world.players}
         for unit in world.units:
             tile = world.tiles[unit.tile_index]

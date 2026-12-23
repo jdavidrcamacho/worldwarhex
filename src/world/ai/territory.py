@@ -1,9 +1,9 @@
 """Rank conquest objectives and route units through connected terrain."""
 
 from collections import deque
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from ..maps.units import Supply
 from .tactics import cover
 
 if TYPE_CHECKING:
@@ -38,9 +38,12 @@ def _objectives(
     """Translate strategic objectives into unoccupied destinations for this unit."""
     terrain = unit.spec.terrain
     blocked = {other.tile_index for other in world.units}
-    objective_tiles = {
-        index: score for index, score in objectives.items() if index not in blocked
-    }
+    # Destroyers can approach firing positions but never occupy land objectives.
+    objective_tiles = (
+        objectives.copy() if terrain == "Land" or unit.spec.can_deploy else {}
+    )
+    for index in blocked:
+        objective_tiles.pop(index, None)
     adjacent = world.graph.neighbors
     if unit.spec.can_deploy:
         shores = {}
@@ -86,8 +89,8 @@ def approach(
     if not objective_tiles:
         return unit.tile_index
     terrain = unit.spec.terrain
-    adjacent = world.graph.neighbors
-    enemies = {
+    adjacent = world.graph.terrain_neighbors
+    seen = {
         other.tile_index for other in world.units if other.controller != unit.controller
     }
     # Rate the actual first move, even when the objective is several turns away.
@@ -96,14 +99,14 @@ def approach(
     for step in destinations:
         score = 0
         if terrain == "Land":
-            if not world.supplied(replace(unit, tile_index=step)):
+            if world.supply_at(step, unit.controller) is Supply.ISOLATED:
                 score -= 5
             if unit.kind == "infantry":
                 score += cover(world, step, unit.kind) // 10
         adjustment[step] = score
 
     frontier = deque([(unit.tile_index, 0, unit.tile_index)])
-    seen = {unit.tile_index}
+    seen.add(unit.tile_index)
     best = None
     ceiling = max(objective_tiles.values()) + max(adjustment.values())
     while frontier:
@@ -121,11 +124,8 @@ def approach(
             if best is None or choice > best:
                 best = choice
         for neighbor in adjacent[index]:
-            if (
-                neighbor in seen
-                or neighbor in enemies
-                or world.tiles[neighbor].terrain != terrain
-                or (step == unit.tile_index and neighbor not in destinations)
+            if neighbor in seen or (
+                step == unit.tile_index and neighbor not in destinations
             ):
                 continue
             seen.add(neighbor)

@@ -13,8 +13,7 @@ from .screens.theme import (
     BACKGROUND,
     action_button,
     configure_theme,
-    load_banner,
-    menu_card,
+    responsive_menu,
 )
 
 
@@ -28,45 +27,8 @@ def main() -> None:
     configure_theme(root)
 
     save_folder = Path.cwd() / "saves"
-    banner = load_banner(root, "main-menu.png")
-    battle = load_banner(root, "skirmish.png")
-    artwork = banner.subsample(3, 3)
-    battle_art = battle.subsample(3, 3)
-    menu = menu_card(root, GAME_NAME, artwork=artwork)
-    skirmish = menu_card(root, "Skirmish", artwork=battle_art)
-
-    current_scale = (1, 3)
-
-    def resize_banner(event: tk.Event) -> None:
-        """Scale both menus from the original image, leaving room for controls."""
-        nonlocal current_scale
-        if event.widget is not root:
-            return
-
-        scale = min(
-            event.width * 0.6 / banner.width(), event.height * 0.45 / banner.height()
-        )
-        # Tk supports integer zoom and subsample factors. Only redraw at size changes.
-        for zoom, sample in (
-            (1, 1),
-            (4, 5),
-            (3, 4),
-            (2, 3),
-            (3, 5),
-            (1, 2),
-            (2, 5),
-            (1, 3),
-        ):
-            if zoom / sample <= scale or (zoom, sample) == (1, 3):
-                break
-        if current_scale != (zoom, sample):
-            # Zoom first so Tk samples the full detail of the original.
-            for original, image in ((banner, artwork), (battle, battle_art)):
-                source = original if zoom == 1 else original.zoom(zoom, zoom)
-                image.tk.call(image, "copy", source, "-subsample", sample, "-shrink")
-            current_scale = (zoom, sample)
-
-    root.bind("<Configure>", resize_banner, add="+")
+    menu = responsive_menu(root, GAME_NAME, "main-menu.png")
+    skirmish = responsive_menu(root, "Skirmish", "skirmish.png")
 
     def show_menu() -> None:
         """Center the start menu in the main window."""

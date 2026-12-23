@@ -190,12 +190,16 @@ class WorldState:
 
     def supply_level(self, unit: MapUnit) -> Supply:
         """Classify supply by current ownership, including captured capitals."""
-        province = self.provinces[unit.tile_index]
-        if province and province.owner_id == unit.controller:
+        return self.supply_at(unit.tile_index, unit.controller)
+
+    def supply_at(self, tile_index: int, controller: str) -> Supply:
+        """Check supply at a current or proposed position without moving the unit."""
+        province = self.provinces[tile_index]
+        if province and province.owner_id == controller:
             return Supply.CAPITAL if province.capital_of else Supply.FRIENDLY
-        for index in self.graph.neighbors[unit.tile_index]:
+        for index in self.graph.neighbors[tile_index]:
             neighbor = self.provinces[index]
-            if neighbor and neighbor.owner_id == unit.controller:
+            if neighbor and neighbor.owner_id == controller:
                 return Supply.ADJACENT
         return Supply.ISOLATED
 

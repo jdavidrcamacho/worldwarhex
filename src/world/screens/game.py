@@ -21,7 +21,7 @@ from .combat_preview import combat_prompt
 from .computer_turn import ComputerTurn, Step
 from .map_navigation import bind_map_navigation
 from .minimap import Minimap
-from .panel_resize import DEFAULT_PANEL_WIDTH, build_panel_divider
+from .panel_resize import DEFAULT_PANEL_WIDTH, build_panel_body, build_panel_divider
 from .province_panel import build_province_panel
 from .results import show_match_results
 from .round_summary import round_summary
@@ -322,15 +322,13 @@ def show_game(
 
     def increase_resources(resources: tuple[str, ...]) -> None:
         """Apply legal increases at the selected province and refresh once."""
-        nonlocal world, selected_tile
+        nonlocal world
         if (
             selected_tile is not None
             and world.owner(selected_tile) is world.active_player
         ):
-            index = world.graph.index(selected_tile)
             for resource in resources:
-                world = world.increase_resource(resource, world.tiles[index])
-            selected_tile = world.tiles[index]
+                world = world.increase_resource(resource, selected_tile)
             refresh_selection()
             redraw()
 
@@ -470,7 +468,7 @@ def show_game(
 
     def show_result() -> None:
         """Show the final round, standings, and cumulative statistics."""
-        show_match_results(screen, world, result_text())
+        show_match_results(screen, world, result_text(), summary)
 
     def show_turn(round_number: int, player: Player) -> None:
         """Paint each seat before its orders run, including automatic computer turns."""
@@ -577,7 +575,8 @@ def show_game(
             show_result()
 
     def save_game() -> None:
-        """Prompt for a save path and report write failures without leaving the map."""
+        """Use the last successful manual save as the base for future checkpoints."""
+        nonlocal save_path
         filename = filedialog.asksaveasfilename(
             parent=screen,
             title="Save game",
@@ -589,6 +588,7 @@ def show_game(
         if filename:
             try:
                 save_world(Path(filename), world)
+                save_path = Path(filename)
             except OSError as error:
                 messagebox.showerror("Could not save game", str(error), parent=screen)
 
@@ -605,11 +605,12 @@ def show_game(
     action_button(panel, text="Close", command=close_panel).pack(
         side="bottom", anchor="w", padx=12, pady=(4, 12)
     )
+    body = build_panel_body(panel)
     province, refresh_province = build_province_panel(
-        panel, rename_capital, increase_resources, produce_unit, deploy_unit
+        body, rename_capital, increase_resources, produce_unit, deploy_unit
     )
     unit_panel, refresh_unit = build_unit_panel(
-        panel,
+        body,
         rename_unit,
         start_move,
         delete_unit,

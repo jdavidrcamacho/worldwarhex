@@ -226,6 +226,7 @@ def move(world: "WorldState", tile: Tile, destination: int) -> "WorldState":
                 tile_index=destination,
                 last_moved_round=world.round_number,
                 defence=max(0, unit.defence - unit.spec.max_defence // 2),
+                entrenched=False,
             )
             if unit.tile_index == origin
             else unit

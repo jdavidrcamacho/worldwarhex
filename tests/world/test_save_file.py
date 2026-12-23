@@ -407,3 +407,72 @@ class SaveFileTests(unittest.TestCase):
 
         self.assertEqual(self.path.read_bytes(), original)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_invalid_map_colors_coordinates_and_duplicate_orders_are_rejected(self):
+        save_world(self.path, self.world)
+        original = self.path.read_text()
+        for field in ("color", "coordinate", "orders"):
+            with self.subTest(field=field):
+                payload = json.loads(original)
+                if field == "color":
+                    payload["players"][1]["color"] = payload["players"][0][
+                        "color"
+                    ].upper()
+                elif field == "coordinate":
+                    payload["tiles"][0]["x"] = False
+                else:
+                    home = payload["players"][0]["start"]
+                    payload["provinces"][home]["increases"] = ["energy", "energy"]
+                self.path.write_text(json.dumps(payload))
+                with self.assertRaises(ValueError):
+                    load_world(self.path)
+
+    def test_deeply_nested_json_reports_a_load_error(self):
+        self.path.write_text("[" * 10000 + "]" * 10000)
+        with self.assertRaises(ValueError):
+            load_world(self.path)
+
+    def test_legacy_tank_reservation_lasts_until_completion(self):
+        home = self.world.active_player.start
+        province = replace(
+            self.world.province_at(home),
+            resources=CapitalResources(1000, 1000, 4000, 40),
+        )
+        queued = self.world.with_province(home, province).produce(home, "tank")
+        save_world(self.path, queued)
+        data = json.loads(self.path.read_text())
+        for player in data["players"]:
+            del player["personality"]
+        # Both 1.2.0 and 1.2.2 saved v6 files without personalities.
+        for price in (25, 40):
+            data["statistics"]["players"][0]["factories_used"] = price
+            self.path.write_text(json.dumps(data))
+            restored = load_world(self.path)
+            self.assertEqual(restored.available_production(home), (500, 40 - price))
+            save_world(self.path, restored)
+            self.assertEqual(load_world(self.path), restored)
+            ready = restored.next_round()
+            self.assertEqual(ready.available_production(home), (1000, 40))
+            self.assertEqual(ready.production_at(home).ready, ("tank",))
+            self.assertEqual(ready.production_at(home).legacy_tanks, 0)
+        data["provinces"][data["players"][0]["start"]]["production"]["legacy_tanks"] = 2
+        self.path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "tank reservation"):
+            load_world(self.path)
+
+    def test_absolute_army_cap_allows_old_armies_above_current_tile_limit(self):
+        home = self.world.active_player.start
+        world = self.world.produce(home, "infantry")
+        queue = replace(world.production_at(home), ready=("infantry",) * 19)
+        world = world.with_production(home, queue)
+        save_world(self.path, world)
+        self.assertEqual(load_world(self.path), world)
+        self.assertEqual(world.player_unit_count, 20)
+        unit = MapUnit(
+            "infantry",
+            world.graph.index(home),
+            controller=world.active_player.player_id,
+        )
+        save_world(self.path, replace(world, units=(unit,)))
+        with self.assertRaisesRegex(ValueError, "maximum army"):
+            load_world(self.path)

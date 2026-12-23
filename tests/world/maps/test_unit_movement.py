@@ -172,7 +172,10 @@ class UnitMovementTests(unittest.TestCase):
         advanced = ready.update_unit(unit).next_round()
         self.assertEqual(advanced.units[0].defence, 70)
         self.assertEqual(advanced.units[0].recovery, ())
-        moved_again = advanced.move(world.tiles[1], 2).next_round()
+        self.assertTrue(advanced.units[0].entrenched)
+        relocated = advanced.move(world.tiles[1], 2)
+        self.assertFalse(relocated.units[0].entrenched)
+        moved_again = relocated.next_round()
         self.assertEqual(moved_again.move(world.tiles[2], 3).units[0].defence, 0)
 
     def test_recovery_and_tactical_orders_share_one_decision(self):

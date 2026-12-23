@@ -62,7 +62,11 @@ def land_priorities(army: Counter, enemies: list) -> list[str]:
 def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
     """Develop controlled provinces, deploy ready units, and queue affordable reinforcements."""
     player = next(player for player in world.players if player.player_id == player_key)
-    indices = [world.graph.index(tile) for tile in world.controlled_tiles(player)]
+    indices = [
+        i
+        for i, province in enumerate(world.provinces)
+        if province and province.owner_id == player_key
+    ]
     if not indices:
         return world
     # Develop the closest industrial site before spending the shared round budget.
@@ -150,8 +154,9 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
             for unit in world.units
             if unit.controller != player_key and unit.tile_index in nearby
         ]
-        # Keep the last coastal slot available for crossing water.
-        if not enemies and (island or (ports and slots == 1)):
+        # A coastal capital starts with a single slot. Expand on land first
+        # unless a crossing is already needed.
+        if not enemies and (island or (ports and slots == 1 and sum(army.values()))):
             choices = ("transport",)
         else:
             land = land_priorities(army, enemies)

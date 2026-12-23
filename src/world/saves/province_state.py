@@ -4,9 +4,12 @@ from dataclasses import replace
 
 from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
 from ..maps.model import WorldState
+from ..maps.production import MAX_UNITS_PER_PLAYER
 from ..rules.territory import surviving_claims
 from ..rules.victory import GameResult
 from .records import load_production
+
+RESOURCE_KEYS = frozenset(RESOURCE_FIELDS)
 
 
 def decode_provinces(world: WorldState, data: dict) -> WorldState:
@@ -29,9 +32,10 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
             if (
                 (owner is not None and owner not in survivors)
                 or not isinstance(resources, dict)
-                or resources.keys() != set(RESOURCE_FIELDS)
+                or resources.keys() != RESOURCE_KEYS
                 or not isinstance(increases, list)
-                or any(resource not in RESOURCE_FIELDS for resource in increases)
+                or any(resource not in RESOURCE_KEYS for resource in increases)
+                or len(increases) != len(set(increases))
             ):
                 raise ValueError(
                     "The save file has invalid province ownership or increases."
@@ -98,6 +102,10 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
                 raise ValueError("The save file has inconsistent capital ownership.")
     except (KeyError, TypeError) as error:
         raise ValueError("The save file has invalid province data.") from error
+    # A player can legitimately exceed the current tile limit after losing
+    # land or loading an older campaign, but never the absolute army cap.
+    if any(world.unit_count(player) > MAX_UNITS_PER_PLAYER for player in world.players):
+        raise ValueError("The save file exceeds the maximum army size.")
     validate_queues(world)
     return world
 

@@ -92,3 +92,34 @@ def menu_card(parent: tk.Misc, title: str, *, artwork: tk.PhotoImage) -> tk.Fram
         card, text=title, bg=PANEL, fg=INK, font=("TkDefaultFont", 26, "bold")
     ).pack(pady=(0, 14))
     return card
+
+
+def responsive_menu(root: tk.Tk, title: str, filename: str) -> tk.Frame:
+    """Scale artwork on visible menu cards only, keeping room for controls."""
+    source = load_banner(root, filename)
+    artwork = source.subsample(3, 3)
+    card = menu_card(root, title, artwork=artwork)
+    current = (1, 3)
+
+    def resize(event: tk.Event) -> None:
+        nonlocal current
+        if event.widget not in (root, card) or not card.winfo_ismapped():
+            return
+        scale = min(
+            root.winfo_width() * 0.6 / source.width(),
+            root.winfo_height() * 0.45 / source.height(),
+        )
+        # Tk supports integer zoom and subsample factors.
+        for zoom, sample in ((1, 1), (4, 5), (3, 4), (2, 3), (3, 5), (1, 2), (2, 5)):
+            if zoom / sample <= scale:
+                break
+        else:
+            zoom, sample = 1, 3
+        if current != (zoom, sample):
+            original = source if zoom == 1 else source.zoom(zoom, zoom)
+            artwork.tk.call(artwork, "copy", original, "-subsample", sample, "-shrink")
+            current = (zoom, sample)
+
+    card.bind("<Map>", resize)
+    root.bind("<Configure>", resize, add="+")
+    return card

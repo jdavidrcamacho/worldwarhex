@@ -1,7 +1,6 @@
 """Local support, rotation and capital defence before general expansion."""
 
 from collections import Counter
-from dataclasses import replace
 from typing import TYPE_CHECKING, Optional
 
 from ..maps.combat import HEAVY_DAMAGE
@@ -26,7 +25,7 @@ def retreat_destination(
     pos = unit.tile_index
     safe = []
     for dest in world.movement_tiles(world.tiles[pos]):
-        supply = world.supply_level(replace(unit, tile_index=dest))
+        supply = world.supply_at(dest, unit.controller)
         if supply is not Supply.ISOLATED and pressure[dest] < max(1, pressure[pos]):
             safe.append(
                 (-pressure[dest], supply.repair, cover(world, dest, unit.kind), -dest)
@@ -152,7 +151,7 @@ def prepare_front(
             flanks = engaged.intersection(adjacent[dest])
             if dest not in gaps and not flanks:
                 continue
-            if not world.supplied(replace(unit, tile_index=dest)):
+            if world.supply_at(dest, unit.controller) is Supply.ISOLATED:
                 continue
             candidates.append(
                 (

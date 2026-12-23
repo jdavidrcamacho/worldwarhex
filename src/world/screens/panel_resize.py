@@ -1,9 +1,10 @@
 """Drag-to-resize divider for the right-side hex panel."""
 
 import tkinter as tk
+from tkinter import ttk
 from typing import Callable
 
-from .theme import ACCENT
+from .theme import ACCENT, PANEL
 
 DEFAULT_PANEL_WIDTH = 350
 MIN_PANEL_WIDTH = 330
@@ -62,3 +63,30 @@ def build_panel_divider(
     divider.bind("<Enter>", lambda _event: divider.configure(bg=ACCENT))
     divider.bind("<Leave>", lambda _event: divider.configure(bg=DIVIDER_COLOR))
     return show, hide
+
+
+def build_panel_body(panel: tk.Frame) -> tk.Frame:
+    """Keep the Close button fixed and scroll orders only when they overflow."""
+    view = tk.Canvas(panel, bg=PANEL, highlightthickness=0)
+    view.pack(fill="both", expand=True)
+    scroll = ttk.Scrollbar(panel, orient="vertical", command=view.yview)
+    view.configure(yscrollcommand=scroll.set)
+    body = tk.Frame(view, bg=PANEL)
+    window = view.create_window(0, 0, anchor="nw", window=body)
+
+    def fit(_event: tk.Event) -> None:
+        width = view.winfo_width()
+        height = body.winfo_reqheight()
+        view.itemconfigure(window, width=width)
+        view.configure(scrollregion=(0, 0, width, height))
+        if height > view.winfo_height():
+            scroll.pack(side="right", fill="y", before=view)
+        else:
+            scroll.pack_forget()
+
+    view.bind("<Configure>", fit)
+    body.bind("<Configure>", fit)
+    # Tk unmaps a shrinking frame instead of resizing it if the new bottom
+    # falls above the current scroll position.
+    body.bind("<Unmap>", lambda event: fit(event) if view.winfo_ismapped() else None)
+    return body

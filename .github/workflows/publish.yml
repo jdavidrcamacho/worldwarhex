@@ -3,7 +3,7 @@ name: Publish World War Hex to PyPI
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 0 22 12 *'
+    - cron: '0 0 24 12 *'
       timezone: Europe/Lisbon
 
 permissions: {}
@@ -23,7 +23,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
-          elif [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$(date +%F)" = "2026-12-22" ]; then
+          elif [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$(date +%F)" = "2026-12-24" ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi
@@ -35,7 +35,7 @@ jobs:
         if: steps.date.outputs.build == 'true'
         with:
           python-version: '3.14'
-      - name: Build and verify 1.3.0
+      - name: Build and verify 1.3.1
         if: steps.date.outputs.build == 'true'
         run: |
           python - <<'PY'
@@ -43,15 +43,15 @@ jobs:
           from pathlib import Path
 
           project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
-          if (project["name"], project["version"]) != ("world-war-hex", "1.3.0"):
-              raise SystemExit("Expected world-war-hex 1.3.0 for the scheduled release.")
+          if (project["name"], project["version"]) != ("world-war-hex", "1.3.1"):
+              raise SystemExit("Expected world-war-hex 1.3.1 for the scheduled release.")
           PY
           python -m pip install 'poetry==2.4.3' 'twine>=6,<7'
           poetry check --lock
           poetry build
           python -m twine check --strict dist/*
           python -m pip install dist/*.whl
-          python -B -m unittest discover -s tests -t .
+          xvfb-run -a python -B -m unittest discover -s tests -t .
       - uses: actions/upload-artifact@v4
         if: steps.date.outputs.build == 'true'
         with:
@@ -83,15 +83,17 @@ jobs:
         with:
           name: python-distributions
           path: dist/
-      - name: Create GitHub release v1.3.0
+      - name: Create GitHub release v1.3.1
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_COMMIT: ${{ github.sha }}
         run: |
-          gh release create v1.3.0 \
-            dist/world_war_hex-1.3.0-py3-none-any.whl \
-            dist/world_war_hex-1.3.0.tar.gz \
+          gh release create v1.3.1 \
+            dist/world_war_hex-1.3.1-py3-none-any.whl \
+            dist/world_war_hex-1.3.1.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --target "$RELEASE_COMMIT" \
-            --title "World War Hex 1.3.0" \
+            --title "World War Hex 1.3.1" \
+            --latest \
+            --notes "Compare armies and resources in Statistics, bombard coastal targets, and intercept transports with destroyers. This update also improves coastal AI openings, save compatibility and map redraws." \
             --generate-notes

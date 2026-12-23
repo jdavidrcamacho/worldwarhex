@@ -25,6 +25,13 @@ class ComputerTurnTests(unittest.TestCase):
             on_turn=lambda number, player: turns.append((number, player.name))
         )
         self.assertEqual(turns, [(1, "Red"), (1, "Blue")])
+        for player in world.players:
+            self.assertTrue(world.supports_unit(player.start, "transport"))
+            self.assertEqual(world.production_at(player.start).ready, ("infantry",))
+        world = world.next_turn().next_turn()
+        self.assertEqual(
+            [len(world.controlled_tiles(p)) for p in world.players], [2, 2]
+        )
         # Each starting island has nine land hexes.
         for _ in range(110):
             world = world.next_turn()

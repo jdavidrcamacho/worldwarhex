@@ -35,7 +35,9 @@ def load_tiles(records: list[dict]) -> list[Tile]:
     for record, center in zip(records, hex_centers(*size)):
         tile = Tile(**record)
         if (
-            (tile.x, tile.y) != center
+            type(tile.x) not in (int, float)
+            or type(tile.y) not in (int, float)
+            or (tile.x, tile.y) != center
             or tile.terrain not in ("Land", "Sea")
             or (
                 tile.feature is not None
@@ -117,6 +119,9 @@ def load_units(
             or not isinstance(unit.name, str)
         ):
             raise ValueError("The save file has invalid unit placement or movement.")
+        # Earlier releases carried cover to the destination after moving.
+        if unit.entrenched and unit.last_moved_round == round_number:
+            unit = replace(unit, entrenched=False)
         occupied.add(unit.tile_index)
         if unit.name:
             unit = replace(unit, name=validate_unit_name(unit.name))
@@ -141,7 +146,7 @@ def load_units(
 def load_production(data: dict) -> Production:
     """Restore pending, ready, and deployed lists using current unit kinds."""
     stages = ("pending", "ready", "deployed")
-    if not isinstance(data, dict) or data.keys() != set(stages):
+    if not isinstance(data, dict) or data.keys() - {"legacy_tanks"} != set(stages):
         raise ValueError("The save file has invalid production data.")
     orders = {}
     for stage in stages:
@@ -151,4 +156,7 @@ def load_production(data: dict) -> Production:
         ):
             raise ValueError("The save file has invalid production data.")
         orders[stage] = tuple(units)
-    return Production(**orders)
+    legacy = data.get("legacy_tanks", 0)
+    if type(legacy) is not int or not 0 <= legacy <= orders["pending"].count("tank"):
+        raise ValueError("The save file has an invalid tank reservation.")
+    return Production(**orders, legacy_tanks=legacy)

@@ -13,7 +13,9 @@ from ..maps.player_setup import (
     PERSONALITIES,
     validate_player_name,
 )
+from ..maps.production import LEGACY_TANK_PREMIUM
 from ..maps.statistics import PlayerStatistics
+from ..maps.unit_types import UNIT_TYPES
 from .province_state import decode_provinces
 from .records import load_tiles, load_units
 
@@ -91,6 +93,7 @@ def decode_world(data: dict) -> WorldState:
         len({player.start for player in players}) != len(players)
         or sum(t.structure == CAPITAL_CITY for t in tiles) != len(players)
         or len(player_keys) != len(players)
+        or len({p.color.lower() for p in players}) != len(players)
     ):
         raise ValueError("The save file has invalid player seats or capitals.")
     if type(first_seat) is not int or not 0 <= first_seat < len(players):
@@ -158,8 +161,44 @@ def decode_world(data: dict) -> WorldState:
             or any(type(value) is not int or value < 0 for value in entry.values())
         ):
             raise ValueError("The save file has invalid player statistics.")
-    return replace(
+    world = replace(
         world,
         statistics=tuple(PlayerStatistics(**entry) for entry in entries),
         statistics_start_round=start,
     )
+    if start is None and all("personality" not in p for p in roster):
+        world = _restore_tank_reservations(world)
+    return world
+
+
+def _restore_tank_reservations(world: WorldState) -> WorldState:
+    """Early v6 files saved unit kinds but no prices. Require matching history
+    and expenditure before assigning the old tank price to pending orders.
+    """
+    for player, stats in zip(world.players, world.statistics):
+        queues = [
+            (tile, world.production_at(tile)) for tile in world.controlled_tiles(player)
+        ]
+        pending = [(tile, q) for tile, q in queues if "tank" in q.pending]
+        if not pending or any(q.legacy_tanks for _, q in pending):
+            continue
+        completed = [k for _, q in queues for k in q.ready + q.deployed]
+        orders = completed + [k for _, q in queues for k in q.pending]
+        if (
+            len(completed) != stats.units_built
+            or sum(UNIT_TYPES[k].manpower_cost for k in orders) != stats.manpower_used
+            or sum(UNIT_TYPES[k].factory_cost for k in orders)
+            + orders.count("tank") * LEGACY_TANK_PREMIUM
+            != stats.factories_used
+            or any(
+                world.available_production(tile)[1]
+                < q.pending.count("tank") * LEGACY_TANK_PREMIUM
+                for tile, q in pending
+            )
+        ):
+            continue
+        for tile, queue in pending:
+            world = world.with_production(
+                tile, replace(queue, legacy_tanks=queue.pending.count("tank"))
+            )
+    return world

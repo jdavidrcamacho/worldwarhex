@@ -1,9 +1,10 @@
 """Reusable tile indices and neighbor lookups for one map."""
 
 from collections import defaultdict
+from collections.abc import Set
 from functools import cached_property
-from math import floor
-from typing import AbstractSet, Optional
+from math import atan2, floor, pi
+from typing import Optional
 
 from .hexes import Tile, are_adjacent
 
@@ -30,6 +31,27 @@ class TileGraph:
         self.neighbors = tuple(tuple(sorted(row)) for row in neighbors)
 
     @cached_property
+    def terrain_neighbors(self) -> tuple[tuple[int, ...], ...]:
+        """Cache traversable edges for repeated land and sea route searches."""
+        return tuple(
+            tuple(i for i in adjacent if self.tiles[i].terrain == tile.terrain)
+            for tile, adjacent in zip(self.tiles, self.neighbors)
+        )
+
+    @cached_property
+    def edge_neighbors(self) -> tuple[dict[int, int], ...]:
+        """Map hex edges to neighboring tiles once for repeated map redraws."""
+        edges = []
+        for tile, adjacent in zip(self.tiles, self.neighbors):
+            by_edge = {}
+            for index in adjacent:
+                other = self.tiles[index]
+                angle = atan2(other.y - tile.y, other.x - tile.x)
+                by_edge[round(angle / (pi / 3) - 0.5) % 6] = index
+            edges.append(by_edge)
+        return tuple(edges)
+
+    @cached_property
     def indices(self) -> dict[Tile, int]:
         """Index the final tiles after generation has placed capitals and terrain."""
         indices = {}
@@ -47,7 +69,7 @@ class TileGraph:
         start: int,
         distance: int,
         terrain: Optional[str] = None,
-        occupied: AbstractSet[int] = frozenset(),
+        occupied: Set[int] = frozenset(),
         *,
         stop_at_rough: bool = False,
     ) -> set[int]:

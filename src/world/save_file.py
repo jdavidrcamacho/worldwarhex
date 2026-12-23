@@ -1,13 +1,20 @@
 """Read and write local World War Hex saves."""
 
 import json
-from dataclasses import asdict
 from os import link
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .maps.model import WorldState
+from .maps.production import Production
 from .saves.decode import SAVE_VERSION, decode_world
+
+
+def _production_record(queue: Production) -> dict:
+    """Keep the original v6 queue shape unless an old reservation is still active."""
+    if queue.legacy_tanks:
+        return vars(queue)
+    return {"pending": queue.pending, "ready": queue.ready, "deployed": queue.deployed}
 
 
 def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None:
@@ -16,22 +23,24 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
     With overwrite disabled, raise FileExistsError if the destination exists.
     """
     tiles, players = world.tiles, world.players
+    # These frozen leaf records contain only JSON-compatible values. Avoid
+    # recursively copying every tile and province on each autosave.
     data = {
         "version": SAVE_VERSION,
         "round": world.round_number,
         "history": world.history,
         "active_seat": world.active_seat,
         "first_seat": world.first_seat,
-        "result": asdict(world.result) if world.result else None,
+        "result": vars(world.result) if world.result else None,
         "statistics": {
             "start_round": world.statistics_start_round,
-            "players": [asdict(stats) for stats in world.statistics],
+            "players": [vars(stats) for stats in world.statistics],
         },
         "provinces": [
             {
                 "owner_id": province.owner_id,
-                "resources": asdict(province.resources),
-                "production": asdict(province.production),
+                "resources": vars(province.resources),
+                "production": _production_record(province.production),
                 "increases": sorted(province.increases),
             }
             if province
@@ -39,8 +48,8 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
             for province in world.provinces
         ],
         "pending_conquests": world.pending_conquests,
-        "units": [asdict(unit) for unit in world.units],
-        "tiles": [asdict(tile) for tile in tiles],
+        "units": [vars(unit) for unit in world.units],
+        "tiles": [vars(tile) for tile in tiles],
         "players": [
             {
                 "name": p.name,
@@ -74,7 +83,11 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
 
 def load_world(path: Path) -> WorldState:
     """Read and validate a world from a UTF-8 JSON save in the current format."""
-    return decode_world(json.loads(path.read_text(encoding="utf-8")))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except RecursionError as error:
+        raise ValueError("This save file is nested too deeply.") from error
+    return decode_world(data)
 
 
 def autosave(path: Path, world: WorldState) -> Path:

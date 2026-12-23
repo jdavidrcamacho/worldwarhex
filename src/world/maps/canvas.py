@@ -1,7 +1,7 @@
 """Draw the hex map and associate canvas items with their tiles."""
 
 import tkinter as tk
-from math import atan2, pi, sin
+from math import sin
 from typing import Optional
 
 from .hatching import CONQUEST_BANDS
@@ -16,6 +16,7 @@ SHALLOWS = "#519b9a"
 LAND = "#c8bf90"
 LAND_SHADES = ("#b8b68d", "#c1ba8d", LAND, "#d0c595", "#d9cda0")
 COAST = "#f4dda9"
+NEUTRAL_CAPITAL = "#687778"
 ORDER_COLORS = {
     "move": ("#fff2c1", "#246c86", ()),
     "attack": ("#ffe0d3", "#a0273d", ()),
@@ -97,15 +98,9 @@ def draw_map(
                 tile.y * 0.64 - tile.x * 0.18
             )
             fill = shades.get(owner, LAND_SHADES)[round(texture + 2)]
-            edge_neighbors = {}
-            for neighbor in adjacent:
-                other = tiles[neighbor]
-                edge = (
-                    round(atan2(other.y - tile.y, other.x - tile.x) / (pi / 3) - 0.5)
-                    % 6
-                )
-                edge_neighbors[edge] = neighbor
-                if other.terrain == "Sea":
+            edge_neighbors = world.graph.edge_neighbors[index]
+            for edge, neighbor in edge_neighbors.items():
+                if tiles[neighbor].terrain == "Sea":
                     edges.append(
                         (tile, vertices[edge], vertices[(edge + 1) % 6], COAST, False)
                     )
@@ -184,7 +179,7 @@ def draw_map(
         x, y = left + tile.x * radius, top + tile.y * radius
         if -radius <= x <= width + radius and -radius <= y <= height + radius:
             owner = owners[world.graph.index(tile)]
-            color = unit_colors.get(owner, "#687778")
+            color = unit_colors.get(owner, NEUTRAL_CAPITAL)
             name = player.capital_name
             if owner in player_numbers:
                 name = f"{player_numbers[owner]} · {name}"

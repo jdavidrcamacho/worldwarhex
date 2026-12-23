@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from .unit_types import UNIT_TYPES
 
 UNITS_PER_CONTROLLED_TILE = 1
-MAX_UNITS_PER_PLAYER = 20
+MAX_UNITS_PER_PLAYER = 30
 LEGACY_TANK_PREMIUM = 40 - UNIT_TYPES["tank"].factory_cost
 
 

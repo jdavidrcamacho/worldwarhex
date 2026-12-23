@@ -3,6 +3,7 @@
 import unittest
 from dataclasses import replace
 from random import Random
+from unittest.mock import Mock
 
 from world.maps.generation import generate_world
 from world.maps.player_setup import PlayerSetup
@@ -17,6 +18,16 @@ class ComputerTurnTests(unittest.TestCase):
         self.world = generate_world(
             Random(0), roster=roster, map_type=LAND_ONLY, size=(28, 18)
         )
+
+    def test_playback_speed_changes_during_movement(self):
+        playback = ComputerTurn()
+        playback.canvas = Mock()
+        playback._move([(0, 0), (16, 0)])
+        for speed, delay in ((1, 19), (2, 10), (4, 5)):
+            playback.speed = speed
+            _, tick, frame = playback.canvas.after.call_args.args
+            tick(frame)
+            self.assertEqual(playback.canvas.after.call_args.args[0], delay)
 
     def test_spectator_sees_claim_move_and_transfer_in_order(self):
         red, blue = self.world.players

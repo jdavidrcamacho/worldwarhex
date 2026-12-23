@@ -129,6 +129,20 @@ def show_game(
     )
     statistics_button.pack(side="left")
 
+    speed = 1
+
+    def cycle_speed() -> None:
+        nonlocal speed
+        speed = 1 if speed == 4 else speed * 2
+        speed_button.configure(text=f"AI {speed}×")
+        if playing:
+            playing.speed = speed
+
+    speed_button = action_button(
+        tools, compact=True, width=6, text="AI 1×", command=cycle_speed
+    )
+    speed_button.pack(side="left", padx=(5, 0))
+
     def redraw(_event=None) -> None:
         """Render the current map and rebuild the canvas hit-test lookup."""
         nonlocal tile_items
@@ -510,7 +524,7 @@ def show_game(
         combat_feedback = ""
         previous_player = world.active_player
         combat_flash.clear()
-        playback = ComputerTurn()
+        playback = ComputerTurn(speed)
 
         def resolved(before: WorldState, after: WorldState) -> None:
             report_round(before, after)

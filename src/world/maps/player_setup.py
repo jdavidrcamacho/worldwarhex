@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 MIN_PLAYERS = 2
-MAX_PLAYERS = 5
+MAX_PLAYERS = 6
 CONTROLLERS = ("human", "computer")
 PERSONALITIES = ("balanced", "aggressive", "defensive", "industrial")
 

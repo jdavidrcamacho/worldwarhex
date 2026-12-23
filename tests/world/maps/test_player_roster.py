@@ -71,7 +71,14 @@ class PlayerRosterTests(unittest.TestCase):
             self.assertEqual(advanced.resources_at(player.start).food, 1100)
 
     def test_roster_limit_and_unique_colors(self):
-        with self.assertRaisesRegex(ValueError, "between two and five"):
-            generate_world(Random(42), roster=(*ROSTER, PlayerSetup("Extra", "Green")))
+        with self.assertRaisesRegex(ValueError, "between two and six"):
+            generate_world(
+                Random(42),
+                roster=(
+                    *ROSTER,
+                    PlayerSetup("Extra", "Green"),
+                    PlayerSetup("Last", "Indigo"),
+                ),
+            )
         with self.assertRaisesRegex(ValueError, "different colors"):
             generate_world(Random(42), roster=(ROSTER[0], PlayerSetup("Ada", "Blue")))

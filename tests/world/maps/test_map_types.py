@@ -50,13 +50,13 @@ class MapTypeTests(unittest.TestCase):
             ["Land" if rng.random() < 0.5 else "Sea" for _ in world.tiles],
         )
 
-    def test_map_types_have_room_for_five_capitals(self):
-        roster = tuple(PlayerSetup(color, color) for color in tuple(PLAYER_COLORS)[:5])
+    def test_map_types_have_room_for_six_capitals(self):
+        roster = tuple(PlayerSetup(color, color) for color in tuple(PLAYER_COLORS)[:6])
         for map_type in MAP_TYPES:
             with self.subTest(map_type=map_type):
                 world = generate_world(Random(42), roster=roster, map_type=map_type)
                 self.assertEqual(len(world.tiles), 975)
-                self.assertEqual(len({player.start for player in world.players}), 5)
+                self.assertEqual(len({player.start for player in world.players}), 6)
                 self.assertTrue(
                     all(player.start.terrain == "Land" for player in world.players)
                 )
@@ -64,7 +64,7 @@ class MapTypeTests(unittest.TestCase):
                     self.assertTrue(all(tile.terrain == "Land" for tile in world.tiles))
 
     def test_map_sizes_have_requested_dimensions_and_starting_positions(self):
-        roster = tuple(PlayerSetup(color, color) for color in tuple(PLAYER_COLORS)[:5])
+        roster = tuple(PlayerSetup(color, color) for color in tuple(PLAYER_COLORS)[:6])
         for size in MAP_SIZES:
             for map_type in MAP_TYPES:
                 with self.subTest(size=size, map_type=map_type):

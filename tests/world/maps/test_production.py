@@ -123,11 +123,11 @@ class ProductionTests(unittest.TestCase):
         self.assertFalse(inland.supports_unit(self.home, "transport"))
         self.assertTrue(inland.can_produce(self.home, "infantry"))
 
-    def test_capacity_is_one_per_controlled_tile_up_to_twenty(self):
+    def test_capacity_is_one_per_controlled_tile_up_to_thirty(self):
         self.assertEqual(self.world.unit_limit(self.human), 1)
         self.assertEqual(self.world.unit_limit(self.computer), 1)
         self.assertEqual(
-            [unit_capacity(tiles) for tiles in (0, 3, 10, 20, 21)], [0, 3, 10, 20, 20]
+            [unit_capacity(tiles) for tiles in (0, 3, 10, 30, 31)], [0, 3, 10, 30, 30]
         )
 
     def with_second_tile(self):

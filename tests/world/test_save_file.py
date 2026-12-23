@@ -460,14 +460,22 @@ class SaveFileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tank reservation"):
             load_world(self.path)
 
+    def test_sixth_player_can_resume_turn(self):
+        colors = ("Blue", "Red", "Orange", "Yellow", "Green", "Indigo")
+        roster = tuple(PlayerSetup(c, c) for c in colors)
+        world = generate_world(Random(42), roster=roster, first_seat=5)
+        save_world(self.path, world)
+        self.assertEqual(load_world(self.path), world)
+        self.assertEqual(world.active_player.player_id, "player-6")
+
     def test_absolute_army_cap_allows_old_armies_above_current_tile_limit(self):
         home = self.world.active_player.start
         world = self.world.produce(home, "infantry")
-        queue = replace(world.production_at(home), ready=("infantry",) * 19)
+        queue = replace(world.production_at(home), ready=("infantry",) * 29)
         world = world.with_production(home, queue)
         save_world(self.path, world)
         self.assertEqual(load_world(self.path), world)
-        self.assertEqual(world.player_unit_count, 20)
+        self.assertEqual(world.player_unit_count, 30)
         unit = MapUnit(
             "infantry",
             world.graph.index(home),

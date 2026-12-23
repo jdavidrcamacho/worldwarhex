@@ -67,7 +67,7 @@ def build_player_roster(
             controller,
         )
         for column, field in enumerate(fields):
-            field.grid(row=row, column=column, sticky="w", padx=(0, 8), pady=3)
+            field.grid(row=row, column=column, sticky="w", padx=(0, 8), pady=1)
         rows.append(fields)
         update_buttons()
 
@@ -86,7 +86,7 @@ def build_player_roster(
             update_buttons()
 
     actions = tk.Frame(parent, bg=PANEL)
-    actions.pack(fill="x", pady=(8, 12))
+    actions.pack(fill="x", pady=(5, 7))
     add_button = action_button(actions, text="Add player", command=add_player)
     add_button.pack(side="left", padx=(0, 6))
     remove_button = action_button(actions, text="Remove last", command=remove_player)

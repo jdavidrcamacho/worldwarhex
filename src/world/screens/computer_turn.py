@@ -53,7 +53,8 @@ def movement_path(world: WorldState, source: int, target: int) -> list[int]:
 class ComputerTurn:
     """Replay every computer order for players and spectators alike."""
 
-    def __init__(self):
+    def __init__(self, speed: int = 1):
+        self.speed = speed
         self.steps: deque[Step] = deque()
         self.timer = None
 
@@ -164,7 +165,7 @@ class ComputerTurn:
                 ]
                 self._move(points)
                 return
-        self.timer = canvas.after(delay, self._next)
+        self.timer = canvas.after(delay // self.speed, self._next)
 
     def _move(self, points: list[tuple[float, float]]) -> None:
         """Slide the marker along the route, updating only the moving canvas items."""
@@ -181,8 +182,8 @@ class ComputerTurn:
             self.canvas.move("moving", nx - x, ny - y)
             x, y = nx, ny
             if frame == frames * (len(points) - 1):
-                self.timer = self.canvas.after(150, self._next)
+                self.timer = self.canvas.after(150 // self.speed, self._next)
             else:
-                self.timer = self.canvas.after(19, tick, frame + 1)
+                self.timer = self.canvas.after(round(19 / self.speed), tick, frame + 1)
 
-        self.timer = self.canvas.after(19, tick, 1)
+        self.timer = self.canvas.after(round(19 / self.speed), tick, 1)

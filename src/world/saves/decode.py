@@ -42,7 +42,7 @@ def decode_world(data: dict) -> WorldState:
             not isinstance(roster, list)
             or not MIN_PLAYERS <= len(roster) <= MAX_PLAYERS
         ):
-            raise ValueError("The save file must contain two to five players.")
+            raise ValueError("The save file must contain two to six players.")
         players = []
         for record in roster:
             start = record["start"]
@@ -57,7 +57,7 @@ def decode_world(data: dict) -> WorldState:
                 or controller not in CONTROLLERS
                 or personality not in PERSONALITIES
                 or not isinstance(player_id, str)
-                or not re.fullmatch(r"player-[1-5]", player_id)
+                or not re.fullmatch(rf"player-[1-{MAX_PLAYERS}]", player_id)
                 or not isinstance(record["name"], str)
                 or not re.fullmatch(r"#[a-fA-F0-9]{6}", record["color"])
             ):

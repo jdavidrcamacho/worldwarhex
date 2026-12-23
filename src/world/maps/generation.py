@@ -43,7 +43,7 @@ def generate_world(
             replace(computer, controller="computer"),
         )
     if not MIN_PLAYERS <= len(roster) <= MAX_PLAYERS:
-        raise ValueError("Choose between two and five players.")
+        raise ValueError("Choose between two and six players.")
     if type(first_seat) is not int or not 0 <= first_seat < len(roster):
         raise ValueError("Choose a valid starting player.")
     if len({setup.color for setup in roster}) != len(roster):

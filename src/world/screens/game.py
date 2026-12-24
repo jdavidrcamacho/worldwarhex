@@ -130,8 +130,15 @@ def show_game(
         fg=INK,
         font=("TkDefaultFont", 9),
         text=MODES[display.mode],
+        anchor="w",
+        justify="left",
     )
-    legend.pack(side="left", padx=6)
+    legend.pack(side="left", padx=6, fill="x", expand=True, anchor="w")
+    # Leave room for the label's padding and border at any display scale.
+    legend.bind(
+        "<Configure>",
+        lambda event: legend.configure(wraplength=max(1, event.width - 4)),
+    )
     footer = tk.Frame(screen, bg=BACKGROUND)
     footer.pack(side="bottom", fill="x", padx=8, pady=(6, 8))
     map_area = tk.Frame(screen, bg=BACKGROUND)

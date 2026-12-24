@@ -62,6 +62,8 @@ class ScreenLayoutTests(unittest.TestCase):
                 for w in widgets(screen)
                 if isinstance(w, ttk.Combobox) and w.winfo_ismapped()
             )
+            # Reserve extra selector space to exercise wrapping even at low DPI.
+            mode.configure(width=21)
             for name in mode["values"]:
                 mode.set(name)
                 mode.event_generate("<<ComboboxSelected>>")
@@ -71,6 +73,9 @@ class ScreenLayoutTests(unittest.TestCase):
                     if isinstance(w, (ttk.Button, tk.Label)) and w.winfo_ismapped():
                         self.assertGreaterEqual(
                             w.winfo_width(), w.winfo_reqwidth(), w["text"]
+                        )
+                        self.assertGreaterEqual(
+                            w.winfo_height(), w.winfo_reqheight(), w["text"]
                         )
 
     def test_idle_units_do_not_block_turn_and_buttons_have_no_hover_text(self):

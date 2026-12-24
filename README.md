@@ -1,6 +1,6 @@
 # World War Hex
 
-![World War Hex armies defending Rocheval, Valeira and Vršava along a strait between two continents](src/world/assets/world-war-hex.png)
+![](src/world/assets/world-war-hex.png)
 
 World War Hex is a Python hex-grid strategy game for two to six players.
 

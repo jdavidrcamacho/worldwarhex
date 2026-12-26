@@ -16,7 +16,9 @@ def available_production(
     world: "WorldState", tile: Optional[Tile] = None
 ) -> tuple[int, int]:
     """Return the selected province's unreserved manpower and factories."""
-    tile = world.active_player.start if tile is None else tile
+    tile = world.capital_tile(world.active_player) if tile is None else tile
+    if tile is None:
+        return 0, 0
     resources = world.resources_at(tile)
     if resources is None:
         return 0, 0

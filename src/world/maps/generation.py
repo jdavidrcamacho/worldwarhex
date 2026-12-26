@@ -5,6 +5,7 @@ from random import Random
 from typing import Optional
 
 from ..capitals.names import CITY_NAMES
+from ..rules.game_mode import VictorySettings
 from .graph import TileGraph
 from .hexes import CAPITAL_CITY, COLUMNS, ROWS, generate_land_resources
 from .layouts import ring_sites
@@ -30,6 +31,7 @@ def generate_world(
     size: tuple[int, int] = (COLUMNS, ROWS),
     first_seat: int = 0,
     land_percent: int = 50,
+    victory_settings: VictorySettings = VictorySettings(),
 ) -> WorldState:
     """Generate a world with distinct land capitals and seeded terrain and resources.
 
@@ -134,6 +136,7 @@ def generate_world(
         active_seat=first_seat,
         first_seat=first_seat,
         _graph=graph,
+        victory_settings=victory_settings,
     )
     world = replace(
         world,

@@ -96,6 +96,11 @@ class UnitMovementTests(unittest.TestCase):
 
     def test_equal_tiles_resolve_the_same_units_and_capitals(self):
         world = self.make_world("Land", "infantry")
+        world = replace(
+            world,
+            players=(replace(world.players[0], start=world.tiles[0]), world.players[1]),
+            provinces=(),
+        )
         origin = replace(world.tiles[0])
         self.assertIs(world.unit_at(origin), world.units[0])
         self.assertIs(

@@ -36,7 +36,7 @@ def free_transport_slot(
             and unit.controller == player_key
             and unit.kind == "infantry"
             and unit.can_move(world.round_number)
-            and not world.tiles[i].structure
+            and not world.provinces[i].capital_of
         ):
             return remove_unit(world, unit)
     return world

@@ -27,6 +27,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
     # recursively copying every tile and province on each autosave.
     data = {
         "version": SAVE_VERSION,
+        "victory_settings": vars(world.victory_settings),
         "round": world.round_number,
         "history": world.history,
         "active_seat": world.active_seat,
@@ -39,6 +40,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
         "provinces": [
             {
                 "owner_id": province.owner_id,
+                "capital_of": province.capital_of,
                 "resources": vars(province.resources),
                 "production": _production_record(province.production),
                 "increases": sorted(province.increases),

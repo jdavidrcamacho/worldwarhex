@@ -30,7 +30,9 @@ def increase_resource(
     cap and capacity. Use the active player's capital if no tile is given.
     Invalid orders return the original world.
     """
-    tile = world.active_player.start if tile is None else tile
+    tile = world.capital_tile(world.active_player) if tile is None else tile
+    if tile is None:
+        return world
     if not world.can_manage(tile):
         return world
     province = world.province_at(tile)

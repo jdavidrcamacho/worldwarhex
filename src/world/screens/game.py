@@ -17,6 +17,8 @@ from ..maps.model import Player, WorldState
 from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import MapUnit, validate_unit_name
 from ..maps.viewport import MapViewport
+from ..rules.game_mode import GameMode
+from ..rules.victory import land_counts
 from ..save_file import autosave, save_world
 from .combat_preview import combat_prompt
 from .computer_turn import ComputerTurn, Step
@@ -68,6 +70,20 @@ def show_game(
         ):
             return
         last_totals = (state, player)
+        goal = state.victory_settings.label
+        if state.victory_settings.mode == GameMode.TERRITORIAL_DOMINATION:
+            counts = land_counts(state)
+            total = sum(counts.values())
+
+            # Never round a player up to the victory threshold.
+            def share(key):
+                return f"{counts[key] * 1000 // total / 10:g}%"
+
+            shares = [
+                f"P{i} {share(p.player_id)}" for i, p in enumerate(state.players, 1)
+            ]
+            goal += "    " + "   ".join(shares) + f"   Neutral {share(None)}"
+        progress.configure(text=goal)
         seat = state.players.index(player)
         values = resources(state, player)
         previous = next(
@@ -87,6 +103,10 @@ def show_game(
         show_match_results(screen, world, title, summary, timeline)
         apply_theme(screen)
 
+    progress = tk.Label(
+        screen, bg=BACKGROUND, fg=INK, wraplength=590, font=("TkDefaultFont", 9, "bold")
+    )
+    progress.pack(fill="x")
     header = tk.Frame(screen, bg=BACKGROUND)
     header.pack(fill="x", padx=10, pady=(8, 6))
     tools = tk.Frame(header, bg=BACKGROUND)

@@ -89,7 +89,7 @@ class TerritoryTests(unittest.TestCase):
         self.assertTrue(resolved.players[1].eliminated)
         self.assertEqual(resolved.turn_order(), (0, 2))
         self.assertEqual(resolved.owner(self.capital).player_id, "human")
-        self.assertEqual(resolved.capital_player(self.capital).capital_name, "Harbor")
+        self.assertIsNone(resolved.capital_player(self.capital))
         self.assertIsNone(resolved.owner(self.target))
         self.assertEqual(resolved.production_at(self.target), Production())
         self.assertEqual([unit.controller for unit in resolved.units], ["human"])

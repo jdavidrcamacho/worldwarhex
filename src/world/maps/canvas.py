@@ -230,7 +230,24 @@ def draw_map(
     if physical:
         return tile_items
     for player in players:
-        tile = player.start
+        if world.capital_player(player.start) is None:
+            x, y = left + player.start.x * radius, top + player.start.y * radius
+            d = max(3, radius * 0.32)
+            tile_items[
+                canvas.create_oval(
+                    x - d,
+                    y - d,
+                    x + d,
+                    y + d,
+                    outline="#554535",
+                    width=2,
+                    dash=(2, 2),
+                    tags="former-capital",
+                )
+            ] = player.start
+        tile = world.capital_tile(player)
+        if tile is None:
+            continue
         x, y = left + tile.x * radius, top + tile.y * radius
         if -radius <= x <= width + radius and -radius <= y <= height + radius:
             owner = owners[world.graph.index(tile)]

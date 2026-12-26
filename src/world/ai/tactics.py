@@ -41,7 +41,7 @@ def prepare_front(
     Return the guard position so a garrison may still fight or recover in place.
     """
     key = player.player_id
-    home = world.graph.index(player.start)
+    home = world.graph.index(world.capital_tile(player))
     adjacent = world.graph.neighbors
     enemies = {u.tile_index: u for u in world.units if u.controller != key}
     pressure = Counter(
@@ -114,7 +114,7 @@ def prepare_front(
         else:
             # Muster a nearby reserve even if the capital ring is empty.
             gaps.update(adjacent[home])
-        if danger and not world.unit_at(player.start):
+        if danger and not world.unit_at(world.tiles[home]):
             gaps.add(home)
 
     # Move healthy reserves into vacated positions or onto a supplied flank.

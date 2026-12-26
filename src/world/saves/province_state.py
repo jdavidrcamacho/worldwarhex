@@ -5,8 +5,9 @@ from dataclasses import replace
 from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
 from ..maps.model import WorldState
 from ..maps.production import MAX_UNITS_PER_PLAYER
+from ..rules.game_mode import GameMode
 from ..rules.territory import surviving_claims
-from ..rules.victory import GameResult
+from ..rules.victory import GameResult, evaluate_victory
 from .records import load_production
 
 RESOURCE_KEYS = frozenset(RESOURCE_FIELDS)
@@ -16,6 +17,7 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
     """Restore province economies, pending claims, and the result, validating related records."""
     survivors = {player.player_id for player in world.players if not player.eliminated}
     provinces = []
+    capitals = set()
     try:
         records = data["provinces"]
         if not isinstance(records, list) or len(records) != len(world.tiles):
@@ -27,6 +29,24 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
             if province is None or not isinstance(record, dict):
                 raise ValueError("The save file has a province on the wrong terrain.")
             owner = record["owner_id"]
+            capital = (
+                record["capital_of"]
+                if data["version"] == 7
+                else (province.capital_of if province.capital_of in survivors else None)
+            )
+            if capital is not None:
+                if (
+                    capital != owner
+                    or capital in capitals
+                    or (
+                        world.victory_settings.mode == GameMode.CAPITAL_CONQUEST
+                        and capital != province.capital_of
+                    )
+                ):
+                    raise ValueError(
+                        "The save file has inconsistent capital ownership."
+                    )
+                capitals.add(capital)
             increases = record["increases"]
             resources = record["resources"]
             if (
@@ -44,6 +64,7 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
                 replace(
                     province,
                     owner_id=owner,
+                    capital_of=capital,
                     resources=CapitalResources(**resources),
                     production=load_production(record["production"]),
                     increases=frozenset(increases),
@@ -51,17 +72,14 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
             )
         raw_result = data["result"]
         result = GameResult(**raw_result) if raw_result is not None else None
-        if result is None:
-            if len(survivors) < 2 or (
-                world.human_seats and world.active_seat not in world.human_seats
-            ):
-                raise ValueError("The save file has invalid active players.")
-        elif (
-            len(survivors) > 1
-            or result.winner_id != next(iter(survivors), None)
-            or type(result.round_number) is not int
-            or result.round_number != world.round_number
+        if capitals != survivors:
+            raise ValueError("The save file has inconsistent capital ownership.")
+        if result is None and (
+            not survivors
+            or (world.human_seats and world.active_seat not in world.human_seats)
         ):
+            raise ValueError("The save file has invalid active players.")
+        if result and type(result.round_number) is not int:
             raise ValueError("The save file has an invalid game result.")
         pending = []
         seen = set()
@@ -96,10 +114,8 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
             for unit in world.units
         ):
             raise ValueError("The save file has a conquest order without a claim.")
-        for player in world.players:
-            owner = world.province_at(player.start).owner_id
-            if (owner == player.player_id) == player.eliminated:
-                raise ValueError("The save file has inconsistent capital ownership.")
+        if result != evaluate_victory(world):
+            raise ValueError("The save file has an invalid game result.")
     except (KeyError, TypeError) as error:
         raise ValueError("The save file has invalid province data.") from error
     # A player can legitimately exceed the current tile limit after losing

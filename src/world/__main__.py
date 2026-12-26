@@ -31,7 +31,7 @@ def main() -> None:
     save_folder = Path.cwd() / "saves"
     menu = responsive_menu(root, GAME_NAME, "main-menu.png")
     background = backdrop(root)
-    version = tk.Label(root, text="v1.3.1", bg="#183337", fg="white", padx=8, pady=3)
+    version = tk.Label(root, text="v1.4.0", bg="#183337", fg="white", padx=8, pady=3)
     skirmish = responsive_menu(root, "Skirmish", "skirmish.png")
 
     def show_menu() -> None:

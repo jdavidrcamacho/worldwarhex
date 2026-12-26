@@ -8,7 +8,7 @@ from world.capitals.resources import CapitalResources
 from world.maps.hexes import Tile
 from world.maps.model import Player, WorldState
 from world.maps.units import MapUnit
-from world.rules.victory import resolve_eliminations
+from world.rules.victory import resolve_victory
 from world.screens.results import statistics_tables
 
 
@@ -61,6 +61,6 @@ class StatisticsTests(unittest.TestCase):
             current["Overview"][1][:5], ("2 · Lin (AI)", "Active", 1, 1, 1)
         )
         self.assertEqual(current["Forces"][1][1:], (1, 0, 100, 50, 100))
-        final = rows(resolve_eliminations(world, {"computer"}))
+        final = rows(resolve_victory(world, {"computer"}))
         self.assertEqual(final["Overview"][1][1:], ("Eliminated", 0, 0, 0, 0, 0, 1))
         self.assertEqual(final["Overview"][0][1], "Winner")

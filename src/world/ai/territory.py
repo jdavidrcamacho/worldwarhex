@@ -4,26 +4,33 @@ from collections import deque
 from typing import TYPE_CHECKING
 
 from ..maps.units import Supply
+from ..rules.game_mode import GameMode
 from .tactics import cover
 
 if TYPE_CHECKING:
     from ..maps.model import WorldState
-    from ..maps.units import MapUnit
+    from ..rules.game_mode import GameMode
+from ..maps.units import MapUnit
 
 
 def targets(world: "WorldState", player_key: str) -> dict[int, int]:
     """Score unreserved land objectives by ownership, capital status, and factories."""
+    capital, enemy, neutral = {
+        GameMode.CAPITAL_CONQUEST: (12, 6, 0),
+        GameMode.TOTAL_CONQUEST: (8, 6, 2),
+        GameMode.TERRITORIAL_DOMINATION: (6, 6, 5),
+    }[world.victory_settings.mode]
     reserved = {index for index, _ in world.pending_conquests}
     player = next(p for p in world.players if p.player_id == player_key)
     factory_weight = 2 if player.personality == "industrial" else 4
     return {
         index: (
             (
-                12
+                capital
                 if province.capital_of and province.owner_id
-                else 6
+                else enemy
                 if province.owner_id
-                else 0
+                else neutral
             )
             + province.resources.factories // factory_weight
         )

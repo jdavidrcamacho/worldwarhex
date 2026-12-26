@@ -21,6 +21,8 @@ def statistics_tables(world: WorldState) -> list:
         standing = "Eliminated" if player.eliminated else "Active"
         if world.result and world.result.winner_id == player.player_id:
             standing = "Winner"
+        elif world.result and not player.eliminated:
+            standing = "Survived"
         army = [unit for unit in world.units if unit.controller == player.player_id]
         tiles = world.controlled_tiles(player)
         overview.append(
@@ -100,7 +102,9 @@ def show_match_results(
     dialog.configure(bg=PANEL, padx=14, pady=14)
     tk.Label(
         dialog,
-        text=f"{outcome} · Round {world.round_number}",
+        wraplength=min(720, dialog.winfo_screenwidth() - 100),
+        justify="left",
+        text=f"{outcome} · {world.victory_settings.label} · Round {world.round_number}",
         bg=PANEL,
         fg=INK,
         font=("TkDefaultFont", 14, "bold"),

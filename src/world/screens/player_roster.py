@@ -18,13 +18,16 @@ from .theme import INK, PANEL, action_button
 
 def build_player_roster(
     parent: tk.Frame,
-) -> Callable[[], tuple[PlayerSetup, ...]]:
+    on_resize: Callable[[int], None],
+) -> tuple[Callable[[], tuple[PlayerSetup, ...]], Callable[[int], None]]:
     """Build editable roster rows and return a callback that reads players."""
     choices = {"Human": ("human", "balanced")}
     for style in PERSONALITIES:
         choices[f"Computer · {style.title()}"] = ("computer", style)
     table = tk.Frame(parent, bg=PANEL)
     table.pack(fill="x")
+    table.columnconfigure(1, weight=1)
+    table.columnconfigure(3, weight=1)
     for column, title in enumerate(("#", "Name", "Color", "Controller")):
         tk.Label(table, text=title, bg=PANEL, fg=INK).grid(
             row=0, column=column, sticky="w"
@@ -33,6 +36,7 @@ def build_player_roster(
 
     def update_buttons() -> None:
         """Refresh the buttons for the current roster size."""
+        on_resize(len(rows))
         add_button.configure(
             state=tk.NORMAL if len(rows) < MAX_PLAYERS else tk.DISABLED
         )
@@ -67,7 +71,13 @@ def build_player_roster(
             controller,
         )
         for column, field in enumerate(fields):
-            field.grid(row=row, column=column, sticky="w", padx=(0, 8), pady=1)
+            field.grid(
+                row=row,
+                column=column,
+                sticky="ew",
+                padx=(0, 8 if column < 3 else 0),
+                pady=1,
+            )
         rows.append(fields)
         update_buttons()
 
@@ -101,4 +111,9 @@ def build_player_roster(
             for _, name, color, controller in rows
         )
 
-    return read_roster
+    def space_rows(gap: int) -> None:
+        for i in range(1, len(rows) + 1):
+            table.rowconfigure(i, pad=gap)
+        actions.pack_configure(pady=(5 + gap, 7 + gap))
+
+    return read_roster, space_rows

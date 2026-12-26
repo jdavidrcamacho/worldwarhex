@@ -9,7 +9,7 @@ from ..ai.military import ActionObserver
 from ..maps.combat import CombatObserver
 from ..maps.statistics import record_statistics
 from .territory import resolve_conquests
-from .victory import resolve_eliminations
+from .victory import resolve_victory
 
 if TYPE_CHECKING:
     from ..maps.model import Player, WorldState
@@ -110,9 +110,8 @@ def resolve_round(world: "WorldState") -> "WorldState":
     """
     if world.result:
         return world
-    world, defeated = resolve_conquests(world)
-    if defeated:
-        world = resolve_eliminations(world, defeated)
+    world, lost_capitals = resolve_conquests(world)
+    world = resolve_victory(world, lost_capitals)
     if world.result:
         return world
     completed = Counter()

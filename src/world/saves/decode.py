@@ -16,10 +16,11 @@ from ..maps.player_setup import (
 from ..maps.production import LEGACY_TANK_PREMIUM
 from ..maps.statistics import PlayerStatistics
 from ..maps.unit_types import UNIT_TYPES
+from ..rules.game_mode import GameMode, VictorySettings
 from .province_state import decode_provinces
 from .records import load_tiles, load_units
 
-SAVE_VERSION = 6
+SAVE_VERSION = 7
 
 
 def decode_world(data: dict) -> WorldState:
@@ -29,10 +30,14 @@ def decode_world(data: dict) -> WorldState:
     """
     try:
         version = data["version"]
-        if type(version) is not int or version != SAVE_VERSION:
+        if type(version) is not int or version not in (6, SAVE_VERSION):
             raise ValueError(
                 "This save file uses an unsupported version. Start a new game with this build."
             )
+        settings = VictorySettings()
+        if version == 7:
+            raw = data["victory_settings"]
+            settings = VictorySettings(GameMode(raw["mode"]), raw["territory_percent"])
         round_number = data["round"]
         if type(round_number) is not int or round_number < 1:
             raise ValueError("The save file has an invalid round number.")
@@ -129,6 +134,7 @@ def decode_world(data: dict) -> WorldState:
         tuple(players),
         round_number=round_number,
         units=map_units,
+        victory_settings=settings,
         history=tuple(tuple(entry) for entry in history),
         active_seat=active_seat,
         first_seat=first_seat,

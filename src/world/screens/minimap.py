@@ -105,10 +105,13 @@ class Minimap:
                 )
             self.painted = key
         for player in world.players:
-            owner = world.owner(player.start)
+            tile = world.capital_tile(player)
+            if tile is None:
+                continue
+            owner = world.owner(tile)
             x, y = (
-                (player.start.x + 1) * self.scale,
-                (player.start.y + 0.87) * self.scale,
+                (tile.x + 1) * self.scale,
+                (tile.y + 0.87) * self.scale,
             )
             self.canvas.create_oval(
                 x - 3,

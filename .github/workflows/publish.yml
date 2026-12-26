@@ -1,10 +1,13 @@
 name: Publish World War Hex to PyPI
 
 on:
+  schedule:
+    - cron: '0 0 27 12 *'
+      timezone: Europe/Lisbon
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish v1.3.1 to PyPI and GitHub from main (unchecked runs checks only)"
+        description: "Publish v1.4.0 to PyPI and GitHub from main (unchecked runs checks only)"
         type: boolean
         default: false
 
@@ -15,11 +18,22 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      scheduled: ${{ steps.date.outputs.scheduled }}
     steps:
+      - name: Check the one-time release date
+        id: date
+        if: github.event_name == 'schedule'
+        env:
+          TZ: Europe/Lisbon
+        run: |
+          if [ "$(date +%F)" = "2026-12-27" ]; then
+            echo "scheduled=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Require main for publishing
         if: inputs.publish && github.ref != 'refs/heads/main'
         run: |
-          echo "::error::Select the main branch to publish v1.3.1."
+          echo "::error::Select the main branch to publish v1.4.0."
           exit 1
       - uses: actions/checkout@v4
         with:
@@ -27,15 +41,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - name: Build and verify 1.3.1
+      - name: Build and verify 1.4.0
         run: |
           python - <<'PY'
           import tomllib
           from pathlib import Path
 
           project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
-          if (project["name"], project["version"]) != ("world-war-hex", "1.3.1"):
-              raise SystemExit("Expected world-war-hex 1.3.1 for this release.")
+          if (project["name"], project["version"]) != ("world-war-hex", "1.4.0"):
+              raise SystemExit("Expected world-war-hex 1.4.0 for this release.")
           PY
           python -m pip install 'poetry==2.4.3' 'twine>=6,<7'
           poetry check --lock
@@ -51,7 +65,10 @@ jobs:
 
   publish:
     needs: build
-    if: inputs.publish && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' && needs.build.outputs.scheduled == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -73,17 +90,17 @@ jobs:
         with:
           name: python-distributions
           path: dist/
-      - name: Create GitHub release v1.3.1
+      - name: Create GitHub release v1.4.0
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_COMMIT: ${{ github.sha }}
         run: |
-          gh release create v1.3.1 \
-            dist/world_war_hex-1.3.1-py3-none-any.whl \
-            dist/world_war_hex-1.3.1.tar.gz \
+          gh release create v1.4.0 \
+            dist/world_war_hex-1.4.0-py3-none-any.whl \
+            dist/world_war_hex-1.4.0.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --target "$RELEASE_COMMIT" \
-            --title "World War Hex 1.3.1" \
+            --title "World War Hex 1.4.0" \
             --latest \
-            --notes "Play with up to six players and 30 units per player, choose 1×, 2× or 4× AI playback, and explore new European-inspired capital names. Compare armies and resources in Statistics, bombard coastal targets, and intercept transports with destroyers. Explore eight map views, resize the minimap and replay territory changes from the current session. New gameplay banners, animated menus, combat effects and display settings include a dark theme and a colour-blind palette. This update also improves coastal AI openings, save compatibility and map redraws." \
+            --notes "Choose Capital Conquest, Total Conquest or Territorial Domination. Follow relocating capitals and track control of land. Existing format 6 saves open in Capital Conquest." \
             --generate-notes

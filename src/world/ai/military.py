@@ -90,7 +90,7 @@ def manage_military(
         # The opening view includes newly deployed units, even on quiet turns.
         on_action(world, player_key, None, None, None)
     player = next(p for p in world.players if p.player_id == player_key)
-    home = world.graph.index(player.start)
+    home = world.graph.index(world.capital_tile(player))
     threshold = MIN_ATTACK_CHANCE[player.personality]
     world, guard = prepare_front(world, player, on_action)
     # Fire batteries first. Later attacks see the actual damage and new odds.

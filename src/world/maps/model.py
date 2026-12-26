@@ -5,6 +5,7 @@ from typing import Optional
 
 from ..capitals.resources import CapitalResources
 from ..rules import economy, military, production, territory, turns
+from ..rules.game_mode import VictorySettings
 from ..rules.victory import GameResult
 from .graph import TileGraph
 from .hexes import Tile
@@ -49,6 +50,7 @@ class WorldState:
     statistics: tuple[PlayerStatistics, ...] = ()
     statistics_start_round: Optional[int] = None
     history: tuple[tuple[int, str, str, str], ...] = ()
+    victory_settings: VictorySettings = field(default_factory=VictorySettings)
     _graph: Optional[TileGraph] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -133,8 +135,28 @@ class WorldState:
         )
 
     def capital_player(self, tile: Tile) -> Optional[Player]:
-        """Return the player who founded this capital, regardless of current ownership."""
-        return next((player for player in self.players if player.start == tile), None)
+        """Identify the active capital at a province."""
+        province = self.province_at(tile)
+        if not province or not province.capital_of:
+            return None
+        return next(
+            (
+                p
+                for p in self.players
+                if not p.eliminated and p.player_id == province.capital_of
+            ),
+            None,
+        )
+
+    def capital_tile(self, player: Player) -> Optional[Tile]:
+        return next(
+            (
+                tile
+                for tile, p in zip(self.tiles, self.provinces)
+                if p and p.capital_of == player.player_id
+            ),
+            None,
+        )
 
     def controlled_tiles(self, player: Player) -> tuple[Tile, ...]:
         """Return the map tiles currently owned by the player."""

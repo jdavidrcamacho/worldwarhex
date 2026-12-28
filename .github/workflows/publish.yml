@@ -1,10 +1,17 @@
 name: Publish World War Hex to PyPI
 
+run-name: World War Hex ${{ github.event_name }} ${{ github.ref_name }}
+
 on:
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '16 19 28 12 *'
+      timezone: Europe/Lisbon
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish v1.4.1 to PyPI and GitHub from main (unchecked runs checks only)"
+        description: "Publish verified v1.4.1 from main (unchecked checks the build lookup only)"
         type: boolean
         default: false
 
@@ -12,30 +19,27 @@ permissions: {}
 
 jobs:
   build:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - name: Require main for publishing
-        if: inputs.publish && github.ref != 'refs/heads/main'
-        run: |
-          echo "::error::Select the main branch to publish v1.4.1."
-          exit 1
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - name: Build and verify 1.4.1
+      - name: Build and verify tagged distributions
         run: |
           python - <<'PY'
+          import os
           import tomllib
           from pathlib import Path
 
           project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
-          if (project["name"], project["version"]) != ("world-war-hex", "1.4.1"):
-              raise SystemExit("Expected world-war-hex 1.4.1 for this release.")
+          if (project["name"], project["version"]) != ("world-war-hex", os.environ["GITHUB_REF_NAME"][1:]):
+              raise SystemExit("Tag must match the World War Hex package version.")
           PY
           python -m pip install 'poetry==2.4.3' 'twine>=6,<7'
           poetry check --lock
@@ -45,45 +49,87 @@ jobs:
           xvfb-run -a python -B -m unittest discover -s tests -t .
       - uses: actions/upload-artifact@v4
         with:
-          name: python-distributions
+          name: world-war-hex-${{ github.ref_name }}-distributions
           path: dist/
           if-no-files-found: error
 
+  scheduled-build:
+    if: github.event_name != 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run_id: ${{ steps.lookup.outputs.run_id }}
+      sha: ${{ steps.lookup.outputs.sha }}
+    steps:
+      - name: Locate the successful v1.4.1 tag build
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: Europe/Lisbon
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$(date +%F)" != 2026-12-28 ]]; then
+            exit 0
+          fi
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.4.1" --jq .sha)
+          run_id=$(gh api --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/publish.yml/runs" \
+            -f event=push -f head_sha="$sha" -f status=success \
+            --jq '[.workflow_runs[] | select(.display_title == "World War Hex push v1.4.1")][0].id // empty')
+          [[ -n "$run_id" ]] || { echo "::error::No successful v1.4.1 tag build"; exit 1; }
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   publish:
-    needs: build
-    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: scheduled-build
+    if: >-
+      needs.scheduled-build.outputs.run_id != '' &&
+      (github.event_name == 'schedule' || inputs.publish)
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
+      actions: read
+      contents: read
       id-token: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: python-distributions
+          name: world-war-hex-v1.4.1-distributions
           path: dist/
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.scheduled-build.outputs.run_id }}
+      - name: Confirm the tag still points to the verified commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_SHA: ${{ needs.scheduled-build.outputs.sha }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.4.1" --jq .sha)" = "$VERIFIED_SHA"
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github-release:
-    needs: publish
+    needs: [scheduled-build, publish]
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: python-distributions
+          name: world-war-hex-v1.4.1-distributions
           path: dist/
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.scheduled-build.outputs.run_id }}
       - name: Create GitHub release v1.4.1
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_COMMIT: ${{ github.sha }}
         run: |
           gh release create v1.4.1 \
             dist/world_war_hex-1.4.1-py3-none-any.whl \
             dist/world_war_hex-1.4.1.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$RELEASE_COMMIT" \
+            --verify-tag \
             --title "World War Hex 1.4.1" \
             --latest \
-            --notes "Explore 100 European-inspired city names. Captured cities keep their names and can be renamed by their new owners. Capitals founded on unnamed land receive fresh names." \
+            --notes "World War Hex 1.4.1 " \
             --generate-notes

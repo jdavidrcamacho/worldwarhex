@@ -202,7 +202,9 @@ def draw_unit_marker(
         )
     if name:
         items.extend(
-            _name_label(canvas, x, y, size + 2, name, color, ("map-unit", "unit-name"))
+            draw_name_label(
+                canvas, x, y, size + 2, name, color, ("map-unit", "unit-name")
+            )
         )
     return items
 
@@ -256,11 +258,11 @@ def draw_capital_marker(
         ),
     ]
     if name and radius >= 13:
-        items.extend(_name_label(canvas, x, y, size, name, color, tags))
+        items.extend(draw_name_label(canvas, x, y, size, name, color, tags))
     return items
 
 
-def _name_label(
+def draw_name_label(
     canvas: tk.Canvas,
     x: float,
     y: float,

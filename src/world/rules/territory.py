@@ -67,7 +67,11 @@ def resolve_conquests(world: "WorldState") -> tuple["WorldState", set[str]]:
             f"captured hex {index + 1}" + (" (capital)" if province.capital_of else ""),
         )
         provinces[index] = replace(
-            province, owner_id=owner_id, capital_of=None, production=Production()
+            province,
+            owner_id=owner_id,
+            capital_of=None,
+            former_city_name=world.city_name(world.tiles[index]),
+            production=Production(),
         )
     return replace(
         world, provinces=tuple(provinces), pending_conquests=()

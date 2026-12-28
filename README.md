@@ -25,23 +25,9 @@ world-war-hex
 
 - **Next turn** passes control to the next human and runs any intervening computer turns.
 
-- Losing your capital eliminates you. The last surviving player wins, and
-  simultaneous elimination can end in a draw.
-
 - Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
 Coastal provinces can also build **Transports** and **Destroyers**.
-Each controlled tile adds one unit slot, up to 30 per player. Land and naval units share this limit.
-
-- Use the AI speed button to cycle through 1×, 2× and 4× playback. Skip jumps to the end of playback.
-
-- **Artillery** can fire at ships and **Destroyers** can bombard land units up
-  to two hexes away, even across occupied tiles. These shots draw no retaliation.
-  Indirect fire deals 20 HP on a win or 5 HP on a loss. Entrenched defenders
-  take only 4 HP or 1 HP respectively. Moving ends entrenchment immediately.
-
-- **Destroyers** deal 80–119 HP when they win an attack against a **Transport**.
-  Half of those wins sink a full-health transport. The attack preview shows the
-  sinking chance for the current matchup.
+Each controlled tile adds one unit slot, up to 30 per player.
 
 - Open **Statistics** to compare players.
 
@@ -53,17 +39,10 @@ Choose a mode in New Game. All claims resolve together at the end of the round.
 - **Total Conquest** eliminates a player only after losing their last province. The last survivor wins.
 - **Territorial Domination** requires 51–100% of all land, including neutral land and excluding sea. The default is 70%. Even the last survivor must reach the target.
 
-In the last two modes a lost capital moves to the remaining province with the most manpower. Factories break ties, then the lowest hex number wins. The new capital keeps its economy and production. Only current capitals grant capital supply. A dotted ring marks a former starting city.
-
 ## Saving a match
 
 The game keeps a rolling checkpoint in the `autosaves` folder next to the manual
 save. Saving under a new name redirects future checkpoints to that name.
-
-Version 1.4.0 saves in format 7. Format 6 matches open as Capital Conquest. Use Save As to keep a copy for older clients. Armies above the current territory limit
-keep their units, up to the absolute limit of 30. Pending tanks from early saves
-keep their original 40-factory reservation when the recorded spending and order
-history confirm that price. Otherwise the current cost of 25 applies.
 
 ## Map keyboard shortcuts
 

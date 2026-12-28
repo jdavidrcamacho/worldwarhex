@@ -8,7 +8,7 @@ from .display import Display, details, overlay, threats
 from .hatching import CONQUEST_BANDS
 from .hexes import CORNERS, Tile
 from .model import WorldState
-from .unit_markers import draw_capital_marker, draw_unit_marker
+from .unit_markers import draw_capital_marker, draw_name_label, draw_unit_marker
 from .units import MapUnit
 from .viewport import MapViewport
 
@@ -229,22 +229,42 @@ def draw_map(
 
     if physical:
         return tile_items
+    for i, province in enumerate(world.provinces):
+        if (
+            not province
+            or province.capital_of
+            or not (province.former_city_name or tiles[i].structure)
+        ):
+            continue
+        tile = tiles[i]
+        x, y = left + tile.x * radius, top + tile.y * radius
+        if not (-radius <= x <= width + radius and -radius <= y <= height + radius):
+            continue
+        d = max(3, radius * 0.32)
+        tile_items[
+            canvas.create_oval(
+                x - d,
+                y - d,
+                x + d,
+                y + d,
+                outline="#554535",
+                width=2,
+                dash=(2, 2),
+                tags="former-capital",
+            )
+        ] = tile
+        if display.names and radius >= 13 and province.former_city_name:
+            for item in draw_name_label(
+                canvas,
+                x,
+                y,
+                d,
+                province.former_city_name,
+                unit_colors.get(province.owner_id, NEUTRAL_CAPITAL),
+                ("former-capital",),
+            ):
+                tile_items[item] = tile
     for player in players:
-        if world.capital_player(player.start) is None:
-            x, y = left + player.start.x * radius, top + player.start.y * radius
-            d = max(3, radius * 0.32)
-            tile_items[
-                canvas.create_oval(
-                    x - d,
-                    y - d,
-                    x + d,
-                    y + d,
-                    outline="#554535",
-                    width=2,
-                    dash=(2, 2),
-                    tags="former-capital",
-                )
-            ] = player.start
         tile = world.capital_tile(player)
         if tile is None:
             continue

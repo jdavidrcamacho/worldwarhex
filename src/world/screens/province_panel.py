@@ -58,14 +58,15 @@ def build_province_panel(
             and owner is world.active_player
             and world.can_manage(tile)
         )
+        city = world.city_name(tile)
         captions[title] = (
-            f"★ {capital.capital_name}"
+            f"★ {city}"
             if capital
-            else ("Former capital" if tile.structure else tile.terrain)
+            else city or ("Former capital" if tile.structure else tile.terrain)
         )
         if tile.feature:
             cover = DEFENCE_BONUS[tile.feature]
-            if not capital:
+            if not city:
                 captions[title] = f"{tile.feature} · Defence bonus"
             bonuses.configure(
                 text=f"Infantry +{cover['infantry']} · Tank +{cover['tank']} · Artillery +{cover['artillery']}"
@@ -78,7 +79,7 @@ def build_province_panel(
             owner_label.pack(fill="x")
         else:
             owner_label.pack_forget()
-        if editable and capital:
+        if editable and city:
             rename.pack(side="right", before=title_text, padx=(12, 0), anchor="n")
         else:
             rename.pack_forget()

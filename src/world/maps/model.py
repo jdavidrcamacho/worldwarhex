@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
+from ..capitals.names import validate_city_name
 from ..capitals.resources import CapitalResources
 from ..rules import economy, military, production, territory, turns
 from ..rules.game_mode import VictorySettings
@@ -146,6 +147,29 @@ class WorldState:
                 if not p.eliminated and p.player_id == province.capital_of
             ),
             None,
+        )
+
+    def city_name(self, tile: Tile) -> Optional[str]:
+        province = self.province_at(tile)
+        if not province:
+            return None
+        capital = self.capital_player(tile)
+        return capital.capital_name if capital else province.former_city_name
+
+    def rename_city(self, tile: Tile, name: str) -> "WorldState":
+        """Only the current local owner can rename an administered city."""
+        if (
+            not self.can_issue_orders
+            or self.owner(tile) is not self.active_player
+            or not self.can_manage(tile)
+            or not self.city_name(tile)
+        ):
+            return self
+        name = validate_city_name(name)
+        if self.capital_player(tile):
+            return self.update_player(replace(self.active_player, capital_name=name))
+        return self.with_province(
+            tile, replace(self.province_at(tile), former_city_name=name)
         )
 
     def capital_tile(self, player: Player) -> Optional[Tile]:

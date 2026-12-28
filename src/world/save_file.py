@@ -41,6 +41,11 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
             {
                 "owner_id": province.owner_id,
                 "capital_of": province.capital_of,
+                **(
+                    {"former_city_name": province.former_city_name}
+                    if province.former_city_name
+                    else {}
+                ),
                 "resources": vars(province.resources),
                 "production": _production_record(province.production),
                 "increases": sorted(province.increases),

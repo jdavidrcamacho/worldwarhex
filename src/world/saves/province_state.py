@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 
+from ..capitals.names import validate_city_name
 from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
 from ..maps.model import WorldState
 from ..maps.production import MAX_UNITS_PER_PLAYER
@@ -47,6 +48,11 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
                         "The save file has inconsistent capital ownership."
                     )
                 capitals.add(capital)
+            former = record.get("former_city_name")
+            if former is not None:
+                if capital or not isinstance(former, str):
+                    raise ValueError("Invalid former city name.")
+                former = validate_city_name(former)
             increases = record["increases"]
             resources = record["resources"]
             if (
@@ -65,6 +71,7 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
                     province,
                     owner_id=owner,
                     capital_of=capital,
+                    former_city_name=former,
                     resources=CapitalResources(**resources),
                     production=load_production(record["production"]),
                     increases=frozenset(increases),

@@ -16,3 +16,4 @@ class Province:
     capital_of: Optional[str] = None
     production: Production = Production()
     increases: frozenset[str] = frozenset()
+    former_city_name: Optional[str] = None

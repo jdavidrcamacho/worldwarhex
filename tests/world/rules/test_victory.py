@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from world.ai.military import manage_military
 from world.ai.territory import targets
+from world.capitals.names import CITY_NAMES, validate_city_name
 from world.maps.generation import generate_world
 from world.maps.terrain import LAND_ONLY
 from world.maps.units import MapUnit, Supply
@@ -32,6 +33,32 @@ class VictoryTests(unittest.TestCase):
     def check_save(self, w):
         save_world(self.path, w)
         self.assertEqual(load_world(self.path), w)
+
+    def test_city_names_stay_with_their_tiles(self):
+        self.assertEqual(len(CITY_NAMES), 100)
+        self.assertEqual(
+            len({validate_city_name(n).casefold() for n in CITY_NAMES}), 100
+        )
+        world = replace(
+            self.world, victory_settings=VictorySettings(GameMode.TOTAL_CONQUEST)
+        )
+        site = world.tiles[self.free[0]]
+        world = world.with_province(
+            site, replace(world.province_at(site), owner_id=self.b.player_id)
+        )
+        world = self.capture(world, self.b.start)
+        new_name = world.city_name(site)
+        self.assertIn(new_name, CITY_NAMES)
+        self.assertNotIn(new_name, (self.a.capital_name, self.b.capital_name))
+        self.assertEqual(world.city_name(self.b.start), self.b.capital_name)
+        self.assertIs(world.rename_city(site, "Forbidden"), world)
+        with self.assertRaises(ValueError):
+            world.rename_city(self.b.start, "  ")
+        world = world.rename_city(self.b.start, "New Valestra")
+        self.assertEqual(world.city_name(self.b.start), "New Valestra")
+        self.assertEqual(world.city_name(site), new_name)
+        self.assertEqual(world.city_name(self.a.start), self.a.capital_name)
+        self.check_save(world)
 
     def test_repeated_relocation_and_supply(self):
         for mode in (GameMode.TOTAL_CONQUEST, GameMode.TERRITORIAL_DOMINATION):

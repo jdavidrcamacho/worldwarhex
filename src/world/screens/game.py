@@ -8,7 +8,6 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Callable, Optional
 
 from .. import GAME_NAME
-from ..capitals.names import validate_city_name
 from ..maps.canvas import draw_map
 from ..maps.combat_overlay import CombatFlash
 from ..maps.display import MODES
@@ -455,32 +454,23 @@ def show_game(
         else:
             close_panel()
 
-    def rename_capital() -> None:
-        """Prompt for and validate a new name for the selected controlled capital."""
+    def rename_city() -> None:
         nonlocal world
-        if (
-            not world.can_issue_orders
-            or world.owner(selected_tile) is not world.active_player
-        ):
-            return
-        player = world.capital_player(selected_tile)
-        if player is None or not world.can_manage(selected_tile):
+        current = world.city_name(selected_tile)
+        if not current:
             return
         name = simpledialog.askstring(
-            "Rename capital",
-            "City name",
-            initialvalue=player.capital_name,
-            parent=screen,
+            "Rename city", "City name", initialvalue=current, parent=screen
         )
         if name is None:
             return
         try:
-            name = validate_city_name(name)
+            world = world.rename_city(selected_tile, name)
         except ValueError as error:
-            messagebox.showerror("Could not rename capital", str(error), parent=screen)
+            messagebox.showerror("Could not rename city", str(error), parent=screen)
             return
-        world = world.update_player(replace(player, capital_name=name))
         refresh_selection()
+        redraw()
 
     def increase_resources(resources: tuple[str, ...]) -> None:
         """Apply legal increases at the selected province and refresh once."""
@@ -771,7 +761,7 @@ def show_game(
     )
     body = build_panel_body(panel)
     province, refresh_province = build_province_panel(
-        body, rename_capital, increase_resources, produce_unit, deploy_unit
+        body, rename_city, increase_resources, produce_unit, deploy_unit
     )
     unit_panel, refresh_unit = build_unit_panel(
         body,

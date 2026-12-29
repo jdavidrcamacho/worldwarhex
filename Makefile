@@ -1,23 +1,23 @@
-.DEFAULT_GOAL := native
+.DEFAULT_GOAL := build
 CMAKE ?= $(if $(wildcard build/tools/bin/cmake),build/tools/bin/cmake,cmake)
 CLANG_FORMAT ?= $(if $(wildcard build/tools/bin/clang-format),build/tools/bin/clang-format,clang-format)
 BUILD := build/native
 
-.PHONY: native run-native test-native test-native-ui configure run-game run-tests
+.PHONY: build test-native test-native-ui configure run-game run-tests
 configure:
 	$(CMAKE) -S . -B $(BUILD) -DCMAKE_BUILD_TYPE=Release
 
-native: configure
+build: configure
 	+$(CMAKE) --build $(BUILD) --target world-war-hex
 
-run-game run-native: native
+run-game: build
 	./$(BUILD)/world-war-hex
 
 run-tests test-native: configure
 	+$(CMAKE) --build $(BUILD) --target engine-tests
 	./$(BUILD)/engine-tests
 
-test-native-ui: native
+test-native-ui: build
 	@tmp=$$(mktemp -d) && echo "Desktop screenshots in $$tmp" && cd "$$tmp" && "$(CURDIR)/$(BUILD)/world-war-hex" --smoke-test
 
 .PHONY: fix-format

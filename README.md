@@ -24,10 +24,10 @@ Use a C++20 compiler, CMake 3.20 or newer, Make, nlohmann JSON headers,
 DejaVu Sans, SFML and TGUI. From the repository root run
 
 ```sh
-make -j4 native
 make run-game
 ```
 
+Use `make` to build without launching the game.
 The executable is `build/native/world-war-hex`. Keep the generated
 `assets` directory beside it. CMake copies the PNG artwork from
 `src/assets` and the local DejaVu Sans font into the build.
@@ -57,7 +57,7 @@ cmake -S build/vendor/tgui -B build/tgui -DCMAKE_BUILD_TYPE=Release \
   -DTGUI_BUILD_GUI_BUILDER=OFF -DTGUI_BUILD_EXAMPLES=OFF
 cmake --build build/tgui -j4
 cmake --install build/tgui
-make -j4 native
+make -j4
 ```
 
 ## Playing

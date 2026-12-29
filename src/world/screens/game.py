@@ -14,7 +14,7 @@ from ..maps.display import MODES
 from ..maps.hexes import Tile
 from ..maps.model import Player, WorldState
 from ..maps.unit_types import UNIT_TYPES
-from ..maps.units import MapUnit, validate_unit_name
+from ..maps.units import STAT_ACTIONS, MapUnit, validate_unit_name
 from ..maps.viewport import MapViewport
 from ..rules.game_mode import GameMode
 from ..rules.victory import land_counts
@@ -142,7 +142,9 @@ def show_game(
     views.pack(fill="x", padx=8, pady=(0, 4))
     mode = ttk.Combobox(views, values=tuple(MODES), state="readonly", width=15)
     mode.set(display.mode)
-    mode.pack(side="left")
+    mode.grid(row=0, column=0)
+    views.columnconfigure(1, weight=1, minsize=170)
+    views.columnconfigure(3, weight=1)
     legend = tk.Label(
         views,
         bg=BACKGROUND,
@@ -152,7 +154,7 @@ def show_game(
         anchor="w",
         justify="left",
     )
-    legend.pack(side="left", padx=6, fill="x", expand=True, anchor="w")
+    legend.grid(row=0, column=1, padx=6, sticky="ew")
     # Leave room for the label's padding and border at any display scale.
     legend.bind(
         "<Configure>",
@@ -238,6 +240,45 @@ def show_game(
     )
     speed_button.pack(side="left", padx=(5, 0))
 
+    def eligible(unit: MapUnit, stat: str) -> bool:
+        return unit.controller == world.active_player.player_id and world.can_recover(
+            unit, stat
+        )
+
+    def recover_all(stat: str) -> None:
+        """Queue one recovery order per eligible unit without replacing prior orders."""
+        nonlocal world
+        if (
+            playing
+            or not world.can_issue_orders
+            or pending_deploy
+            or unit_destination_order
+        ):
+            return
+        world = replace(
+            world,
+            units=tuple(
+                unit.queue_recovery(stat, world.round_number)
+                if eligible(unit, stat)
+                else unit
+                for unit in world.units
+            ),
+        )
+        refresh_selection()
+        redraw()
+
+    actions = tk.Frame(views, bg=BACKGROUND)
+    recovery_buttons = {}
+    for stat in ("defence", "attack", "health"):
+        button = action_button(
+            actions,
+            compact=True,
+            text=f"{STAT_ACTIONS[stat]} all units",
+            command=lambda stat=stat: recover_all(stat),
+        )
+        button.pack(side="left", padx=3)
+        recovery_buttons[stat] = button
+
     def redraw(_event=None) -> None:
         """Render the current map and rebuild the canvas hit-test lookup."""
         nonlocal tile_items
@@ -272,6 +313,14 @@ def show_game(
                 else ""
             )
         )
+        for stat, button in recovery_buttons.items():
+            enabled = (
+                world.can_issue_orders
+                and not pending_deploy
+                and not unit_destination_order
+                and any(eligible(unit, stat) for unit in world.units)
+            )
+            button.configure(state=tk.NORMAL if enabled else tk.DISABLED)
         idle_button.configure(
             text="Next unit",
             state=tk.NORMAL if idle_count else tk.DISABLED,
@@ -677,6 +726,8 @@ def show_game(
             hide_panel()
             idle_button.configure(state=tk.DISABLED)
             statistics_button.configure(state=tk.DISABLED)
+            for button in recovery_buttons.values():
+                button.configure(state=tk.DISABLED)
             for button in footer.winfo_children():
                 if button.cget("text") != "Exit":
                     button.configure(state=tk.DISABLED)
@@ -796,7 +847,18 @@ def show_game(
         text="Settings",
         command=lambda: preferences(screen, changed),
     )
-    options.pack(side="right", before=legend)
+    options.grid(row=0, column=4)
+
+    def layout_actions(event):
+        """Keep space for the map legend when the toolbar is narrow."""
+        required = sum(w.winfo_reqwidth() for w in (mode, actions, options))
+        if event.width >= required + 200:
+            actions.grid(row=0, column=2, columnspan=1, padx=(0, 12))
+        else:
+            actions.grid(row=1, column=0, columnspan=5, padx=0)
+
+    actions.grid(row=1, column=0, columnspan=5)
+    views.bind("<Configure>", layout_actions)
     mode.bind("<<ComboboxSelected>>", choose)
     for button, icon in ((idle_button, "division"), (statistics_button, "factories")):
         button.image = make_icon(button, icon)

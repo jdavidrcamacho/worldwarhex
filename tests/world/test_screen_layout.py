@@ -62,6 +62,15 @@ class ScreenLayoutTests(unittest.TestCase):
                 for w in widgets(screen)
                 if isinstance(w, ttk.Combobox) and w.winfo_ismapped()
             )
+            bulk = [
+                w
+                for w in widgets(screen)
+                if isinstance(w, ttk.Button) and w["text"].endswith(" all units")
+            ]
+            self.assertEqual(len(bulk), 3)
+            for button in bulk:
+                self.assertTrue(button.winfo_ismapped())
+                self.assertGreater(button.winfo_rooty(), mode.winfo_rooty())
             # Reserve extra selector space to exercise wrapping even at low DPI.
             mode.configure(width=21)
             for name in mode["values"]:
@@ -77,6 +86,64 @@ class ScreenLayoutTests(unittest.TestCase):
                         self.assertGreaterEqual(
                             w.winfo_height(), w.winfo_reqheight(), w["text"]
                         )
+
+    def test_bulk_recovery_preserves_other_orders_and_ownership(self):
+        world = generate_world(Random(42), size=(28, 18))
+        player = world.active_player
+        home = world.graph.index(player.start)
+        other = next(p for p in world.players if p != player)
+        tiles = iter(world.graph.neighbors[home])
+        unit = MapUnit("infantry", home, controller=player.player_id, defence=0)
+        units = (
+            unit,
+            replace(unit, tile_index=next(tiles)),
+            replace(unit, tile_index=next(tiles), last_moved_round=world.round_number),
+            replace(unit, tile_index=next(tiles), recovery=("defence",)),
+            replace(
+                unit,
+                tile_index=world.graph.index(other.start),
+                controller=other.player_id,
+            ),
+        )
+        self.root.geometry("1100x600")
+        for label, stat in (
+            ("Entrench", "defence"),
+            ("Resupply", "attack"),
+            ("Repair", "health"),
+        ):
+            with (
+                self.subTest(label=label),
+                patch("world.screens.game.draw_map", return_value={}) as draw,
+            ):
+                screen = tk.Frame(self.root)
+                screen.pack(fill="both", expand=True)
+                damaged = tuple(replace(u, **{stat: 1}) for u in units)
+                show_game(
+                    screen,
+                    replace(world, units=damaged),
+                    self.root.destroy,
+                    Path("unused.json"),
+                )
+                self.root.update()
+                mode = next(
+                    w
+                    for frame in screen.winfo_children()
+                    for w in frame.winfo_children()
+                    if isinstance(w, ttk.Combobox)
+                )
+                button = next(
+                    w
+                    for frame in mode.master.winfo_children()
+                    for w in frame.winfo_children()
+                    if isinstance(w, ttk.Button) and w["text"] == f"{label} all units"
+                )
+                self.assertTrue(button.winfo_ismapped())
+                self.assertEqual(button.master.grid_info()["row"], 0)
+                button.invoke()
+                expected = tuple(replace(u, recovery=(stat,)) for u in damaged[:2])
+                self.assertEqual(draw.call_args.args[1].units, expected + damaged[2:])
+                self.assertTrue(button.instate(["disabled"]))
+                screen.destroy()
 
     def test_idle_units_do_not_block_turn_and_buttons_have_no_hover_text(self):
         world = generate_world(

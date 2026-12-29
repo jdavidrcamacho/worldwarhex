@@ -16,21 +16,29 @@ INLAND_SEA = "Inland sea"
 RANDOM = "Random"
 FOUR_CONTINENTS = "Four continents"
 MEDITERRANEAN = "Mediterranean"
-FRACTAL = "Fractal"
-SYMMETRICAL = "Symmetrical"
+ASYMMETRICAL = "Asymmetrical"
 CUSTOM = "Custom"
+BOTTLENECK = "Bottleneck"
+FJORDS = "Fjords"
+LAKES = "Lakes"
+RING = "Ring"
+THREE_CONTINENTS = "Three continents"
 MAP_TYPES = (
-    PANGAEA,
-    INLAND_SEA,
-    LAND_ONLY,
     ARCHIPELAGO,
-    TWO_CONTINENTS,
-    RANDOM,
-    FOUR_CONTINENTS,
-    MEDITERRANEAN,
-    FRACTAL,
-    SYMMETRICAL,
+    ASYMMETRICAL,
+    BOTTLENECK,
     CUSTOM,
+    FJORDS,
+    FOUR_CONTINENTS,
+    INLAND_SEA,
+    LAKES,
+    LAND_ONLY,
+    MEDITERRANEAN,
+    PANGAEA,
+    RANDOM,
+    RING,
+    THREE_CONTINENTS,
+    TWO_CONTINENTS,
 )
 
 
@@ -160,18 +168,20 @@ def generate_terrain(
         land = layouts.four_continents(rng, columns, rows)
     elif map_type == MEDITERRANEAN:
         land = layouts.mediterranean(rng, columns, rows)
-    elif map_type == FRACTAL:
+    elif map_type == ASYMMETRICAL:
         land = layouts.fractal(rng, columns, rows)
-    elif map_type == SYMMETRICAL:
-        land = {
-            x * rows + y
-            for x in range(columns)
-            for y in range(rows)
-            if ((2 * x / (columns - 1) - 1) ** 2 + (2 * y / (rows - 1) - 1) ** 2)
-            <= 0.94**2
-        }
     elif map_type == CUSTOM:
         land = layouts.custom(rng, columns, rows, land_percent, players)
+    elif map_type == BOTTLENECK:
+        land = layouts.bottleneck(rng, columns, rows)
+    elif map_type == FJORDS:
+        land = layouts.fjords(rng, columns, rows)
+    elif map_type == LAKES:
+        land = layouts.lakes(rng, columns, rows)
+    elif map_type == RING:
+        land = layouts.ring(rng, columns, rows)
+    elif map_type == THREE_CONTINENTS:
+        land = layouts.three_continents(rng, columns, rows)
     elif map_type is None:
         land = elevation_land(rng, centers)
     else:

@@ -18,7 +18,7 @@ from .player_setup import (
     PLAYER_COLORS,
     PlayerSetup,
 )
-from .terrain import CUSTOM, SYMMETRICAL, generate_terrain
+from .terrain import CUSTOM, generate_terrain
 
 
 def generate_world(
@@ -63,7 +63,7 @@ def generate_world(
     ]
     starts = (
         ring_sites(*size, len(roster))
-        if map_type in (SYMMETRICAL, CUSTOM) or len(viable) < len(roster)
+        if map_type == CUSTOM or len(viable) < len(roster)
         else [rng.choice(viable)]
     )
     while len(starts) < len(roster):
@@ -99,22 +99,12 @@ def generate_world(
     resources = {
         index: generate_land_resources(rng) for index in land if index not in starts
     }
-    # Keep starting provinces clear and the first ring equally productive in competitive games.
+    # Keep starting provinces clear.
     features = (None, "Hills", "Forest", "Mountain", "River")
-    if map_type == SYMMETRICAL:
-        shared = generate_land_resources(rng)
-        for index in resources:
-            x, y = divmod(index, size[1])
-            mirror = min(x, size[0] - 1 - x) * size[1] + min(y, size[1] - 1 - y)
-            resources[index] = resources.get(mirror, shared)
-        for start in starts:
-            for neighbor in graph.neighbors[start]:
-                resources[neighbor] = shared
-    else:
-        for index in resources:
-            feature = rng.choices(features, weights=(65, 7, 14, 7, 7))[0]
-            if feature:
-                tiles[index] = replace(tiles[index], feature=feature)
+    for index in resources:
+        feature = rng.choices(features, weights=(65, 7, 14, 7, 7))[0]
+        if feature:
+            tiles[index] = replace(tiles[index], feature=feature)
     players = []
     for seat, (setup, index, capital) in enumerate(
         zip(roster, starts, capitals), start=1

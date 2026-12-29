@@ -7,14 +7,18 @@ from world.maps.hexes import MAP_SIZES, are_adjacent
 from world.maps.player_setup import PLAYER_COLORS, PlayerSetup
 from world.maps.terrain import (
     ARCHIPELAGO,
+    BOTTLENECK,
     CUSTOM,
+    FJORDS,
     FOUR_CONTINENTS,
     INLAND_SEA,
+    LAKES,
     LAND_ONLY,
     MAP_TYPES,
     PANGAEA,
     RANDOM,
-    SYMMETRICAL,
+    RING,
+    THREE_CONTINENTS,
     TWO_CONTINENTS,
 )
 
@@ -90,6 +94,60 @@ class MapTypeTests(unittest.TestCase):
                             )
                         )
 
+    def test_bottleneck_has_one_crossing_between_connected_halves(self):
+        columns, rows = size = MAP_SIZES[0]
+        for seed in (0, 5, 42):
+            tiles = generate_world(Random(seed), map_type=BOTTLENECK, size=size).tiles
+            waist = [
+                t
+                for i, t in enumerate(tiles)
+                if i // rows == columns // 2 and t.terrain == "Land"
+            ]
+            self.assertEqual(len(waist), 1)
+            self.assertEqual(len(terrain_components(tiles)), 1)
+            self.assertEqual(
+                len(terrain_components([t for t in tiles if t not in waist])), 2
+            )
+
+    def test_fjords_reach_inland_without_splitting_the_mainland(self):
+        columns, rows = size = MAP_SIZES[0]
+        for seed in (5, 11, 42):
+            tiles = generate_world(Random(seed), map_type=FJORDS, size=size).tiles
+            self.assertEqual(len(terrain_components(tiles)), 1)
+            self.assertEqual(len(terrain_components(tiles, "Sea")), 1)
+            for edge in (range(rows // 2), range(rows // 2, rows)):
+                inlets = [
+                    x
+                    for x in range(1, columns - 1)
+                    if all(tiles[x * rows + y].terrain == "Sea" for y in edge)
+                ]
+                self.assertGreaterEqual(len(inlets), 2)
+
+    def test_ring_and_lakes_have_enclosed_water(self):
+        columns, rows = size = MAP_SIZES[0]
+        for map_type, edge in ((RING, "Sea"), (LAKES, "Land")):
+            tiles = generate_world(Random(42), map_type=map_type, size=size).tiles
+            self.assertEqual(len(terrain_components(tiles)), 1)
+            for i, tile in enumerate(tiles):
+                if i // rows in (0, columns - 1) or i % rows in (0, rows - 1):
+                    self.assertEqual(tile.terrain, edge)
+            water = terrain_components(tiles, "Sea")
+            if map_type == RING:
+                self.assertEqual(len(water), 2)
+                self.assertEqual(tiles[columns // 2 * rows + rows // 2].terrain, "Sea")
+            else:
+                self.assertGreaterEqual(len(water), 3)
+
+    def test_three_continents_have_no_stray_islands(self):
+        for seed in (2, 3, 42, 54):
+            tiles = generate_world(
+                Random(seed), map_type=THREE_CONTINENTS, size=MAP_SIZES[0]
+            ).tiles
+            continents = terrain_components(tiles)
+            self.assertEqual(len(continents), 3)
+            self.assertGreater(min(map(len, continents)), len(tiles) // 10)
+            self.assertEqual(len(terrain_components(tiles, "Sea")), 1)
+
     def test_four_continents_have_no_stray_islands(self):
         for seed in (0, 3, 11, 16, 19):
             world = generate_world(
@@ -97,7 +155,7 @@ class MapTypeTests(unittest.TestCase):
             )
             self.assertEqual(len(terrain_components(world.tiles)), 4)
 
-    def test_custom_percentage_and_balanced_starting_rings(self):
+    def test_custom_percentage(self):
         roster = tuple(PlayerSetup(c, c) for c in list(PLAYER_COLORS)[:5])
         for percent in (5, 27, 100):
             world = generate_world(
@@ -113,16 +171,27 @@ class MapTypeTests(unittest.TestCase):
             )
         with self.assertRaises(ValueError):
             generate_world(Random(0), map_type=CUSTOM, land_percent=101)
-        world = generate_world(
-            Random(0), map_type=SYMMETRICAL, size=(28, 18), roster=roster
-        )
-        rings = [
-            world.graph.reachable(world.graph.index(p.start), 1, "Land")
-            for p in world.players
-        ]
-        self.assertEqual([len(ring) for ring in rings], [6] * 5)
+
+    def test_skirmish_map_choices_in_alphabetical_order(self):
         self.assertEqual(
-            len({world.provinces[i].resources for ring in rings for i in ring}), 1
+            MAP_TYPES,
+            (
+                "Archipelago",
+                "Asymmetrical",
+                "Bottleneck",
+                "Custom",
+                "Fjords",
+                "Four continents",
+                "Inland sea",
+                "Lakes",
+                "Land",
+                "Mediterranean",
+                "Pangaea",
+                "Random",
+                "Ring",
+                "Three continents",
+                "Two continents",
+            ),
         )
 
     def test_small_continents_stay_separated(self):
@@ -174,7 +243,18 @@ class MapTypeTests(unittest.TestCase):
                 self.assertGreater(min(map(len, continents)), 100)
 
     def test_sea_layouts_vary_by_seed(self):
-        for map_type in (ARCHIPELAGO, TWO_CONTINENTS, PANGAEA, INLAND_SEA, RANDOM):
+        for map_type in (
+            ARCHIPELAGO,
+            TWO_CONTINENTS,
+            PANGAEA,
+            INLAND_SEA,
+            RANDOM,
+            BOTTLENECK,
+            FJORDS,
+            LAKES,
+            RING,
+            THREE_CONTINENTS,
+        ):
             first = generate_world(Random(1), map_type=map_type)
             second = generate_world(Random(2), map_type=map_type)
             self.assertNotEqual(

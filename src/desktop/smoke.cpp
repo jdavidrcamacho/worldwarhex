@@ -1,0 +1,77 @@
+#include "app.hpp"
+namespace hexgame {
+void App::smoke() {
+    auto capture = [&](string name) {
+        render();
+        sf::Texture tex(window.getSize());
+        tex.update(window);
+        require(tex.copyToImage().saveToFile(name + ".png"));
+    };
+    auto click = [&](sf::Vector2i pos) {
+        sf::Event press = sf::Event::MouseButtonPressed{sf::Mouse::Button::Left, pos};
+        if (!gui.handleEvent(press))
+            mouse(press);
+        gui.handleEvent(sf::Event::MouseButtonReleased{sf::Mouse::Button::Left, pos});
+        render();
+    };
+    capture("home");
+    window.setSize({630, 540});
+    resize({630, 540});
+    n = 6;
+    seed = "42";
+    show(Page::Setup);
+    capture("setup");
+    click({388, 480});
+    require(page == Page::Preview, "Preview button");
+    capture("preview");
+    click({545, 49});
+    require(page == Page::Match, "Start button");
+    int i = g.players[g.seat].start;
+    select(i, false);
+    zoom = 4;
+    pan = sf::Vector2f(width() / 2.f, h / 2.f + 30) - point(g.tiles[i]);
+    capture("province");
+    click({500, 382});
+    require(g.budget(g.seat) == 6, "Increase all");
+    require(g.produce(i, 0));
+    next();
+    require(Game::load("saves/autosaves/match-42.autosave.json").round == g.round);
+    show(Page::Stats);
+    capture("stats");
+    show(Page::History);
+    frame = 1;
+    capture("history");
+    metricIndex = 2;
+    capture("plot");
+    show(Page::Match);
+    capture("match");
+    // Exercise both regions of an occupied tile using the same click path as the desktop.
+    auto &tank = g.tiles[i].unit;
+    tank.owner = g.seat;
+    tank.kind = 2;
+    tank.hp = 120;
+    tank.attack = 100;
+    select(i, false);
+    zoom = 8;
+    pan = {};
+    pan = sf::Vector2f(width() / 2.f, h / 2.f + 30) - point(g.tiles[i]);
+    render();
+    click(sf::Vector2i(point(g.tiles[i])));
+    require(unit && selected == i, "Marker selection");
+    capture("tank");
+    click(sf::Vector2i(point(g.tiles[i]) + sf::Vector2f(.75f * radius(), 0)));
+    require(!unit && selected == i, "Province selection");
+    for (layer = 0; layer < 8; layer++) {
+        dirty = true;
+        render();
+    }
+    layer = 0;
+    dirty = true;
+    render();
+    click({159, 65});
+    require(tank.order == 3, "Entrench all");
+    click({468, 502});
+    require(modal, "Save dialog");
+    capture("save");
+}
+} // namespace hexgame

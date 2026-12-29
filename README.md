@@ -1,20 +1,13 @@
 # World War Hex
 
-![](src/world/assets/world-war-hex.png)
+![](src/assets/world-war-hex.png)
 
 World War Hex is a hex-grid strategy game for two to six players.
-
-## Experimental C++ edition
-
-On the `cpp-rewrite` branch, run `make run-native` to build and launch the
-native desktop game. See the [C++ build and testing guide](cpp/README.md)
-for dependencies and compatibility notes. The Python edition remains
-available for comparison.
+It uses C++20 with SFML 3 for graphics and TGUI for controls.
 
 ## System requirements
 
-World War Hex requires a graphical desktop and Python 3.9 or later with
-Tkinter. No dedicated graphics card is required.
+The game requires a Linux desktop with OpenGL support.
 
 | Component | Minimum | Recommended |
 | --- | --- | --- |
@@ -25,28 +18,66 @@ Tkinter. No dedicated graphics card is required.
 CPU and memory figures are estimates. The game enforces the minimum window
 size and opens at 1000 × 720 by default.
 
-To shorten the wait between turns, turn off battle animations in **Settings**
-to skip computer playback.
+## Build and play
 
-## Install and play the Python edition
-
-World War Hex is available on PyPI, install and launch it from an active
-Python virtual environment:
+Use a C++20 compiler, CMake 3.20 or newer, Make, nlohmann JSON headers,
+DejaVu Sans, SFML and TGUI. From the repository root run
 
 ```sh
-python -m pip install world-war-hex
-world-war-hex
+make -j4 native
+make run-game
 ```
 
-## How to play
+The executable is `build/native/world-war-hex`. Keep the generated
+`assets` directory beside it. CMake copies the PNG artwork from
+`src/assets` and the local DejaVu Sans font into the build.
+To open a campaign directly run `build/native/world-war-hex path/to/match.json`.
 
-- Choose **Skirmish** to start a **New Game** or use **Load Game** to resume a save.
-  In a new game, name the world, choose a map type and size, and set each
-  player's name, color, and controller.
+### Building the graphics dependencies locally
 
-- Click a hex to inspect the province, or click a unit marker to give it orders.
+If the distribution lacks SFML 3 or TGUI, these commands build the tested
+versions in the ignored build directory on Ubuntu. Start in the repository
+root with an empty build/vendor directory.
 
-- **Next turn** passes control to the next human and runs any intervening computer turns.
+```sh
+sudo apt install build-essential cmake git pkg-config nlohmann-json3-dev fonts-dejavu-core \
+  libx11-dev libxrandr-dev libxcursor-dev libxi-dev libxinerama-dev libudev-dev libgl1-mesa-dev
+prefix="$PWD/build/deps"
+mkdir -p build/vendor
+git clone --depth 1 --branch 3.0.1 https://github.com/SFML/SFML.git build/vendor/sfml
+cmake -S build/vendor/sfml -B build/sfml -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX="$prefix" -DBUILD_SHARED_LIBS=ON \
+  -DSFML_BUILD_NETWORK=OFF -DSFML_BUILD_AUDIO=OFF -DSFML_USE_SYSTEM_DEPS=OFF
+cmake --build build/sfml -j4
+cmake --install build/sfml
+git clone --depth 1 --branch v1.8.0 https://github.com/texus/TGUI.git build/vendor/tgui
+cmake -S build/vendor/tgui -B build/tgui -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$prefix" \
+  -DBUILD_SHARED_LIBS=ON -DTGUI_BACKEND=SFML_GRAPHICS \
+  -DTGUI_BUILD_GUI_BUILDER=OFF -DTGUI_BUILD_EXAMPLES=OFF
+cmake --build build/tgui -j4
+cmake --install build/tgui
+make -j4 native
+```
+
+## Playing
+
+Choose Skirmish, then New game or Load game. Land % controls Custom
+maps. Goal % applies to territorial domination. The preview uses the same
+map as Start game. Click the centre of a unit to give orders or the
+exposed hex to inspect the province. The sidebar can switch between both.
+
+Right-drag to pan and scroll to zoom. N cycles through available units,
+M toggles the minimap, P opens statistics, Ctrl+Return advances the turn,
+Ctrl+S opens the save dialog and Esc cancels selection or skips playback.
+Computer playback is off by default. Statistics → History tracks territory
+and resource changes from the start of the current session.
+
+Manual saves use JSON format 7. The loader accepts formats 6 and 7.
+New games checkpoint to saves/autosaves after each turn. Loading or
+saving a file places subsequent checkpoints under autosaves beside it.
+
+- **Next round** passes control to the next human and runs any intervening computer turns.
 
 - Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
 Coastal provinces can also build **Transports** and **Destroyers**.
@@ -62,22 +93,24 @@ Choose a mode in New Game. All claims resolve together at the end of the round.
 - **Total Conquest** eliminates a player only after losing their last province. The last survivor wins.
 - **Territorial Domination** requires 51–100% of all land, including neutral land and excluding sea. The default is 70%. Even the last survivor must reach the target.
 
-## Saving a match
+## Tests and source
 
-The game keeps a rolling checkpoint in the `autosaves` folder next to the manual
-save. Saving under a new name redirects future checkpoints to that name.
+`make test-native` runs the engine suite without opening a window.
+`make test-native-ui` needs a graphical display and writes screenshots
+and a test checkpoint to a new temporary directory. To build only the
+engine tests without graphics libraries use
 
-## Map keyboard shortcuts
+```sh
+cmake -S . -B build/core -DDESKTOP=OFF
+cmake --build build/core
+ctest --test-dir build/core --output-on-failure
+```
 
-Click the map to focus it, then use **N** for the next available unit,
-**M** for the minimap, **P** or **R** for statistics,
-**Ctrl+S** to save, **Ctrl+Enter** to end the turn and **Esc** to cancel
-targeting or close the selection.
+The engine, AI, map generator, save code and engine tests live in
+`src/`. The interface, renderer and desktop smoke test live in
+`src/desktop/`.
 
-## Map views, display settings and replay
-
-- Open **Settings** from the main menu or a match. Preferences last until the app closes. Turning off battle animations also stops the menu simulation and skips computer playback.
-- Use the view selector above the map. **Threat** shows where opposing units can attack this round. **Supply** shows the active player's repair coverage. **Economic** uses provincial stocks. **Infrastructure** highlights industrial centres and coastal access. **Terrain** hides armies, ownership and capitals.
-- Zoom in for terrain and settlement details. A gold chevron marks experience, sandbags mark land units with defence above zero and dimmed counters indicate spent actions. Hover a legal target to preview an order.
-- Press **M** to toggle the minimap. Click or drag to navigate, scroll over it to resize and right-click to switch between terrain and political colours.
-- Press **P** and open **Trends & replay** to compare armies, territory and available resources. In **Built vs lost**, solid lines show completed units and dashed lines show losses. Choose **Map replay** to scrub or play territory changes. Round snapshots begin when the match opens and are discarded on exit.
+Run `make fix-format` to format the C++ sources. Make uses
+`build/tools/bin/clang-format` if present, then checks your PATH.
+On Ubuntu, install the formatter with `sudo apt install clang-format`.
+To select a specific executable, run `make fix-format CLANG_FORMAT=/path/to/clang-format`.

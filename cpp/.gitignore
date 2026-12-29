@@ -1,0 +1,6 @@
+*.o
+*.d
+/tests
+/world-war-hex
+/saves/
+/.deps/

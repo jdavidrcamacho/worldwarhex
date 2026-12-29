@@ -2,7 +2,14 @@
 
 ![](src/world/assets/world-war-hex.png)
 
-World War Hex is a Python hex-grid strategy game for two to six players.
+World War Hex is a hex-grid strategy game for two to six players.
+
+## Experimental C++ edition
+
+On the `cpp-rewrite` branch, run `make run-native` to build and launch the
+native desktop game. See the [C++ build and testing guide](cpp/README.md)
+for dependencies and compatibility notes. The Python edition remains
+available for comparison.
 
 ## System requirements
 
@@ -21,7 +28,7 @@ size and opens at 1000 × 720 by default.
 To shorten the wait between turns, turn off battle animations in **Settings**
 to skip computer playback.
 
-## Install and play
+## Install and play the Python edition
 
 World War Hex is available on PyPI, install and launch it from an active
 Python virtual environment:

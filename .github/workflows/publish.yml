@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish verified v1.4.1 from main (unchecked checks the build lookup only)"
+        description: "Publish verified v1.4.2 from main (unchecked checks the build lookup only)"
         type: boolean
         default: false
 
@@ -63,7 +63,7 @@ jobs:
       run_id: ${{ steps.lookup.outputs.run_id }}
       sha: ${{ steps.lookup.outputs.sha }}
     steps:
-      - name: Locate the successful v1.4.1 tag build
+      - name: Locate the successful v1.4.2 tag build
         id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,12 +73,12 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == schedule && "$(date +%F)" != 2026-12-28 ]]; then
             exit 0
           fi
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.4.1" --jq .sha)
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.4.2" --jq .sha)
           run_id=$(gh api --method GET \
             "repos/$GITHUB_REPOSITORY/actions/workflows/publish.yml/runs" \
             -f event=push -f head_sha="$sha" -f status=success \
-            --jq '[.workflow_runs[] | select(.display_title == "World War Hex push v1.4.1")][0].id // empty')
-          [[ -n "$run_id" ]] || { echo "::error::No successful v1.4.1 tag build"; exit 1; }
+            --jq '[.workflow_runs[] | select(.display_title == "World War Hex push v1.4.2")][0].id // empty')
+          [[ -n "$run_id" ]] || { echo "::error::No successful v1.4.2 tag build"; exit 1; }
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -96,7 +96,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: world-war-hex-v1.4.1-distributions
+          name: world-war-hex-v1.4.2-distributions
           path: dist/
           github-token: ${{ github.token }}
           run-id: ${{ needs.scheduled-build.outputs.run_id }}
@@ -104,7 +104,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERIFIED_SHA: ${{ needs.scheduled-build.outputs.sha }}
-        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.4.1" --jq .sha)" = "$VERIFIED_SHA"
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.4.2" --jq .sha)" = "$VERIFIED_SHA"
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github-release:
@@ -116,20 +116,20 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: world-war-hex-v1.4.1-distributions
+          name: world-war-hex-v1.4.2-distributions
           path: dist/
           github-token: ${{ github.token }}
           run-id: ${{ needs.scheduled-build.outputs.run_id }}
-      - name: Create GitHub release v1.4.1
+      - name: Create GitHub release v1.4.2
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.4.1 \
-            dist/world_war_hex-1.4.1-py3-none-any.whl \
-            dist/world_war_hex-1.4.1.tar.gz \
+          gh release create v1.4.2 \
+            dist/world_war_hex-1.4.2-py3-none-any.whl \
+            dist/world_war_hex-1.4.2.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "World War Hex 1.4.1" \
+            --title "World War Hex 1.4.2" \
             --latest \
-            --notes "World War Hex 1.4.1 " \
+            --notes "World War Hex 1.4.2 " \
             --generate-notes

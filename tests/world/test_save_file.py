@@ -356,12 +356,12 @@ class SaveFileTests(unittest.TestCase):
         self.assertFalse(loaded.units[0].can_use_action("attack", loaded.round_number))
         self.assertFalse(loaded.units[0].can_use_action("conquer", loaded.round_number))
         ready = loaded.next_round()
-        self.assertEqual(ready.units[0].defence, 50)
+        self.assertEqual(ready.units[0].defence, 0)
         queued = ready.units[0].queue_recovery("defence", ready.round_number)
         save_world(self.path, ready.update_unit(queued))
         loaded = load_world(self.path)
         self.assertFalse(loaded.units[0].can_move(loaded.round_number))
-        self.assertEqual(loaded.next_round().units[0].defence, 70)
+        self.assertEqual(loaded.next_round().units[0].defence, 20)
 
     def test_ownership_and_province_orders_survive_loading(self):
         home = self.world.players[0].start
@@ -471,11 +471,11 @@ class SaveFileTests(unittest.TestCase):
     def test_absolute_army_cap_allows_old_armies_above_current_tile_limit(self):
         home = self.world.active_player.start
         world = self.world.produce(home, "infantry")
-        queue = replace(world.production_at(home), ready=("infantry",) * 29)
+        queue = replace(world.production_at(home), ready=("infantry",) * 34)
         world = world.with_production(home, queue)
         save_world(self.path, world)
         self.assertEqual(load_world(self.path), world)
-        self.assertEqual(world.player_unit_count, 30)
+        self.assertEqual(world.player_unit_count, 35)
         unit = MapUnit(
             "infantry",
             world.graph.index(home),

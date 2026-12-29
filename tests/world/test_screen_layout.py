@@ -15,6 +15,7 @@ from world.maps.player_setup import PlayerSetup
 from world.maps.units import MapUnit
 from world.maps.viewport import MapViewport
 from world.save_file import load_world
+from world.screens.computer_turn import ComputerTurn
 from world.screens.game import show_game
 from world.screens.minimap import Minimap
 from world.screens.panel_resize import build_panel_body
@@ -181,6 +182,58 @@ class ScreenLayoutTests(unittest.TestCase):
             controls["Next turn"].invoke()
             prompt.assert_not_called()
             self.assertEqual(save.call_args.args[1], world.next_turn())
+
+    def test_playback_reuses_terrain_while_panning_and_updating_claims(self):
+        world = generate_world(Random(42), map_type="Land", size=(28, 18))
+        player = world.active_player
+        home = world.graph.index(player.start)
+        target = world.graph.neighbors[home][0]
+        unit = MapUnit("infantry", target, controller=player.player_id)
+        world = replace(world, units=(unit,))
+        claimed = world.conquer(world.tiles[target])
+        playback = ComputerTurn()
+        playback.action(world, player.player_id, None, None, None)
+        playback.play(self.root, lambda step: None, lambda: None)
+        playback._cancel()
+        self.root.update_idletasks()
+        canvas = playback.canvas
+        playback._draw_step(world, (6, 10, 10))
+        terrain = canvas.find_withtag("terrain")
+        self.assertEqual(len(terrain), len(world.tiles))
+        start = canvas.coords(terrain[home])
+        canvas.addtag_withtag("moving", "map-unit")
+        canvas.create_line(0, 0, 1, 1, tags="capture")
+
+        playback._draw_step(claimed, (6, 17, 7))
+        self.assertEqual(canvas.find_withtag("terrain"), terrain)
+        self.assertEqual(canvas.coords(terrain[home])[:2], [start[0] + 7, start[1] - 3])
+        self.assertFalse(canvas.find_withtag("moving"))
+        self.assertFalse(canvas.find_withtag("capture"))
+        layers = canvas.find_all()
+        stripes = canvas.find_withtag("pending-conquest")
+        self.assertTrue(stripes)
+        self.assertLess(
+            layers.index(stripes[-1]),
+            layers.index(canvas.find_withtag("territory-border")[0]),
+        )
+
+        second = world.graph.neighbors[home][1]
+        both = replace(
+            claimed, units=(*claimed.units, replace(unit, tile_index=second))
+        )
+        playback._draw_step(both.conquer(world.tiles[second]), (6, 17, 7))
+        self.assertEqual(canvas.find_withtag("terrain"), terrain)
+        self.assertEqual(len(canvas.find_withtag("pending-conquest")), 2 * len(stripes))
+        playback._draw_step(world, (6, 17, 7))
+        self.assertFalse(canvas.find_withtag("pending-conquest"))
+
+        resolved = claimed.next_round()
+        playback._draw_step(resolved, (6, 17, 7))
+        captured = canvas.find_withtag("terrain")
+        self.assertNotEqual(captured, terrain)
+        playback._draw_step(resolved, (7, 17, 7))
+        self.assertNotEqual(canvas.find_withtag("terrain"), captured)
+        playback.finish()
 
     def test_sandbags_follow_remaining_land_defence(self):
         world = generate_world(Random(42), size=(28, 18))

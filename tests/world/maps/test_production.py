@@ -85,6 +85,8 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(ready.production_at(self.home).available(1000, 10), (1000, 10))
         self.assertTrue(ready.can_deploy(self.home, "infantry"))
         deployed = ready.deploy(self.home, "infantry", 3)
+        self.assertEqual(deployed.units[0].defence, 0)
+        self.assertEqual(deployed.next_round().units[0].defence, 0)
         self.assertEqual(deployed.production_at(self.home).deployed, ("infantry",))
         self.assertIs(deployed.deploy(self.home, "infantry", 3), deployed)
 
@@ -123,11 +125,12 @@ class ProductionTests(unittest.TestCase):
         self.assertFalse(inland.supports_unit(self.home, "transport"))
         self.assertTrue(inland.can_produce(self.home, "infantry"))
 
-    def test_capacity_is_one_per_controlled_tile_up_to_thirty(self):
+    def test_capacity_is_one_per_controlled_tile_up_to_thirty_five(self):
         self.assertEqual(self.world.unit_limit(self.human), 1)
         self.assertEqual(self.world.unit_limit(self.computer), 1)
         self.assertEqual(
-            [unit_capacity(tiles) for tiles in (0, 3, 10, 30, 31)], [0, 3, 10, 30, 30]
+            [unit_capacity(tiles) for tiles in (0, 3, 10, 30, 31, 35, 36)],
+            [0, 3, 10, 30, 31, 35, 35],
         )
 
     def with_second_tile(self):

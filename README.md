@@ -4,9 +4,25 @@
 
 World War Hex is a Python hex-grid strategy game for two to six players.
 
+## System requirements
+
+World War Hex requires a graphical desktop and Python 3.9 or later with
+Tkinter. No dedicated graphics card is required.
+
+| Component | Minimum | Recommended |
+| --- | --- | --- |
+| Processor | Dual-core | Modern CPU with strong single-core performance |
+| System memory | 4 GB RAM | 8 GB RAM |
+| Game window | 630 × 540 pixels | 1000 × 720 pixels or larger |
+
+CPU and memory figures are estimates. The game enforces the minimum window
+size and opens at 1000 × 720 by default.
+
+To shorten the wait between turns, turn off battle animations in **Settings**
+to skip computer playback.
+
 ## Install and play
 
-Requires Python 3.9 or later with Tkinter and a graphical desktop.
 World War Hex is available on PyPI, install and launch it from an active
 Python virtual environment:
 
@@ -27,7 +43,7 @@ world-war-hex
 
 - Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
 Coastal provinces can also build **Transports** and **Destroyers**.
-Each controlled tile adds one unit slot, up to 30 per player.
+Each controlled tile adds one unit slot, up to 35 per player.
 
 - Open **Statistics** to compare players.
 

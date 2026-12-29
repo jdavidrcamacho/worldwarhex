@@ -51,6 +51,46 @@ def draw_map(
 ) -> dict[int, Tile]:
     """Layer terrain, borders, orders, and units while keeping them clickable."""
     display = display or Display()
+    viewport = viewport or MapViewport(world.tiles)
+    layout = viewport.layout(canvas.winfo_width(), canvas.winfo_height())
+    tile_items = draw_terrain(
+        canvas,
+        world,
+        layout,
+        display,
+        pending_conquests,
+        selected_tile=None if unit_selected else selected_tile,
+        destinations=destinations,
+        targeting=targeting,
+    )
+    if display.mode != "Terrain" and layout[0] > 0:
+        tile_items.update(
+            draw_markers(
+                canvas,
+                world,
+                layout,
+                display,
+                units,
+                selected_tile=selected_tile if unit_selected else None,
+                idle_tiles=idle_tiles,
+            )
+        )
+    return tile_items
+
+
+def draw_terrain(
+    canvas: tk.Canvas,
+    world: WorldState,
+    layout: tuple[float, float, float],
+    display: Display,
+    pending_conquests: tuple[tuple[int, str], ...],
+    *,
+    selected_tile: Optional[Tile] = None,
+    destinations: frozenset[int] = frozenset(),
+    targeting: str = "move",
+    full_map: bool = False,
+) -> dict[int, Tile]:
+    """Draw the landscape, including offscreen hexes when playback will pan it."""
     mode = display.mode
     physical = mode == "Terrain"
     danger = threats(world) if mode == "Threat" else set()
@@ -58,9 +98,7 @@ def draw_map(
     canvas.delete("all")
     tile_items = {}
     width, height = canvas.winfo_width(), canvas.winfo_height()
-    if viewport is None:
-        viewport = MapViewport(tiles)
-    radius, left, top = viewport.layout(width, height)
+    radius, left, top = layout
     if radius <= 0:
         return tile_items
     owners = tuple(
@@ -70,16 +108,11 @@ def draw_map(
     tint = {"Political": 0.72, "Terrain": 0, "Military": 0.16}.get(
         mode, display.tint / 100
     )
-    player_numbers = {
-        player.player_id: number for number, player in enumerate(players, 1)
-    }
     shades = {
         owner: tuple(blend(shade, color, tint) for shade in LAND_SHADES)
         for owner, color in unit_colors.items()
     }
-    borders = {
-        owner: blend(color, "#192927", 0.33) for owner, color in unit_colors.items()
-    }
+    borders = border_colors(unit_colors)
     conquest_colors = {
         index: borders[controller] for index, controller in pending_conquests
     }
@@ -97,7 +130,9 @@ def draw_map(
 
     for index, tile in enumerate(tiles):
         x, y = left + tile.x * radius, top + tile.y * radius
-        if not (-radius <= x <= width + radius and -radius <= y <= height + radius):
+        if not full_map and not (
+            -radius <= x <= width + radius and -radius <= y <= height + radius
+        ):
             continue
         vertices = [(x + dx * radius, y + dy * radius) for dx, dy in CORNERS]
         adjacent = world.graph.neighbors[index]
@@ -178,20 +213,12 @@ def draw_map(
                 )
             ] = tile
         if index in conquest_colors and not physical:
-            for band in CONQUEST_BANDS:
-                if band:
-                    stripe = [(x + dx * radius, y + dy * radius) for dx, dy in band]
-                    tile_items[
-                        canvas.create_polygon(
-                            stripe,
-                            fill=conquest_colors[index],
-                            tags=("pending-conquest",),
-                        )
-                    ] = tile
+            for item in draw_claim(canvas, tile, layout, conquest_colors[index]):
+                tile_items[item] = tile
         if index in destinations:
             halo, ink, dash = ORDER_COLORS[targeting]
             overlays.append((tile, vertices, halo, ink, dash))
-        if tile is selected_tile and not unit_selected:
+        if tile is selected_tile:
             overlays.append((tile, vertices, "#fff9e6", "#202e31", ()))
 
     for tile, first, second, color, territory in edges:
@@ -227,8 +254,50 @@ def draw_map(
             )
             tile_items[item] = tile
 
-    if physical:
-        return tile_items
+    return tile_items
+
+
+def border_colors(colors: dict[str, str]) -> dict[str, str]:
+    """Use the same darkened faction colors for borders and pending claims."""
+    return {owner: blend(color, "#192927", 0.33) for owner, color in colors.items()}
+
+
+def draw_claim(
+    canvas: tk.Canvas, tile: Tile, layout: tuple[float, float, float], color: str
+) -> list[int]:
+    """Draw the diagonal stripes of a pending conquest."""
+    radius, left, top = layout
+    x, y = left + tile.x * radius, top + tile.y * radius
+    items = []
+    for band in CONQUEST_BANDS:
+        if band:
+            stripe = [(x + dx * radius, y + dy * radius) for dx, dy in band]
+            items.append(
+                canvas.create_polygon(stripe, fill=color, tags="pending-conquest")
+            )
+    return items
+
+
+def draw_markers(
+    canvas: tk.Canvas,
+    world: WorldState,
+    layout: tuple[float, float, float],
+    display: Display,
+    units: tuple[MapUnit, ...],
+    *,
+    selected_tile: Optional[Tile] = None,
+    idle_tiles: frozenset[int] = frozenset(),
+) -> dict[int, Tile]:
+    """Draw cities and units with labels positioned for the current viewport."""
+    tile_items = {}
+    width, height = canvas.winfo_width(), canvas.winfo_height()
+    radius, left, top = layout
+    tiles, players = world.tiles, world.players
+    mode = display.mode
+    unit_colors = display.colors(players)
+    player_numbers = {
+        player.player_id: number for number, player in enumerate(players, 1)
+    }
     for i, province in enumerate(world.provinces):
         if (
             not province
@@ -270,7 +339,7 @@ def draw_map(
             continue
         x, y = left + tile.x * radius, top + tile.y * radius
         if -radius <= x <= width + radius and -radius <= y <= height + radius:
-            owner = owners[world.graph.index(tile)]
+            owner = world.province_at(tile).owner_id
             color = unit_colors.get(owner, NEUTRAL_CAPITAL)
             name = player.capital_name
             if owner in player_numbers:
@@ -304,7 +373,7 @@ def draw_map(
                 player_number=player_numbers[unit.controller],
                 name=unit.name,
                 idle=unit.tile_index in idle_tiles,
-                selected=unit_selected and tile is selected_tile,
+                selected=tile is selected_tile,
                 health=unit.health / unit.spec.max_health,
             ):
                 tile_items[item] = tile

@@ -185,8 +185,8 @@ def attack(
 def land_fleet(world: "WorldState", tile: Tile, destination: int) -> "WorldState":
     """Convert a transport to infantry on a legal adjacent land tile.
 
-    Carry over stat deficits subject to infantry limits and spend the unit's
-    movement for the round.
+    Carry over health and attack deficits, start without entrenchment,
+    and spend the unit's movement for the round.
     """
     if destination not in world.landing_tiles(tile):
         return world
@@ -207,11 +207,8 @@ def land_fleet(world: "WorldState", tile: Tile, destination: int) -> "WorldState
                     UNIT_TYPES["infantry"].max_attack
                     - (unit.spec.max_attack - unit.attack),
                 ),
-                defence=max(
-                    0,
-                    UNIT_TYPES["infantry"].max_defence
-                    - (unit.spec.max_defence - unit.defence),
-                ),
+                defence=0,
+                entrenched=False,
                 tile_index=destination,
                 last_moved_round=world.round_number,
             )

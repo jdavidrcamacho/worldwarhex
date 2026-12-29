@@ -5,9 +5,10 @@ from collections import deque
 from dataclasses import dataclass, replace
 from typing import Callable, Optional
 
-from ..maps.canvas import draw_map
+from ..maps.canvas import border_colors, draw_claim, draw_markers, draw_terrain
 from ..maps.combat import CombatExchange
 from ..maps.combat_overlay import CombatFlash
+from ..maps.display import Display
 from ..maps.hexes import CORNERS
 from ..maps.model import Player, WorldState
 from ..maps.viewport import MapViewport
@@ -137,6 +138,7 @@ class ComputerTurn:
         self.canvas.place(relwidth=1, relheight=1)
         self.canvas.focus_set()
         self.canvas.bind("<Destroy>", self._cancel)
+        self._terrain_key = None
         self.viewport = MapViewport(self.steps[0].world.tiles)
         self.flash = CombatFlash(self.canvas, self.viewport)
         self.timer = self.canvas.after(20, self._next)
@@ -151,6 +153,48 @@ class ComputerTurn:
         self.steps.clear()
         self.canvas.destroy()
         self.done()
+
+    def _draw_step(self, world, layout):
+        """Pan the existing landscape between orders at the same scale."""
+        canvas = self.canvas
+        radius, left, top = layout
+        display = replace(self.display, mode="Standard") if self.display else Display()
+        key = (
+            radius,
+            world.provinces,
+            world.players,
+            display.grid,
+            display.tint,
+            display.accessible,
+        )
+        if key != self._terrain_key:
+            draw_terrain(
+                canvas, world, layout, display, world.pending_conquests, full_map=True
+            )
+            self._terrain_key = key
+        else:
+            canvas.delete(
+                "map-unit", "map-capital", "former-capital", "capture", "resolution"
+            )
+            dx, dy = left - self._left, top - self._top
+            if dx or dy:
+                canvas.move("all", dx, dy)
+            if self._claims != world.pending_conquests and radius > 0:
+                canvas.delete("pending-conquest")
+                if world.pending_conquests:
+                    colors = border_colors(display.colors(world.players))
+                    for index, controller in world.pending_conquests:
+                        draw_claim(
+                            canvas, world.tiles[index], layout, colors[controller]
+                        )
+                    canvas.tag_raise("pending-conquest", "terrain || feature || detail")
+        self._claims = world.pending_conquests
+        self._left, self._top = left, top
+        return (
+            draw_markers(canvas, world, layout, display, world.units)
+            if radius > 0
+            else {}
+        )
 
     def _next(self):
         self.timer = None
@@ -167,16 +211,9 @@ class ComputerTurn:
             view.zoom = max(1, min(3, 10 / view.radius(width, height)))
             view.center_on(world.tiles[target])
         self.flash.clear()
-        items = draw_map(
-            canvas,
-            world,
-            None,
-            view,
-            world.units,
-            pending_conquests=world.pending_conquests,
-            display=replace(self.display, mode="Standard") if self.display else None,
-        )
-        radius, left, top = view.layout(width, height)
+        layout = view.layout(width, height)
+        radius, left, top = layout
+        items = self._draw_step(world, layout)
         delay = 450
         if step.exchange:
             shooter = world.unit_at(world.tiles[source])

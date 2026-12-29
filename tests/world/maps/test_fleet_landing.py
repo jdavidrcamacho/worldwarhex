@@ -50,7 +50,7 @@ class FleetLandingTests(unittest.TestCase):
                     tile_index=1,
                     last_moved_round=1,
                     attack=45,
-                    defence=90,
+                    defence=0,
                 ),
             ),
         )

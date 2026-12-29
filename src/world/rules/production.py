@@ -98,6 +98,7 @@ def deploy(
     """Consume a ready order and place its unit under the province owner's control."""
     if destination not in world.deployment_tiles(tile, unit):
         return world
+    spec = UNIT_TYPES[unit]
     return replace(
         world.with_production(tile, world.production_at(tile).deploy(unit)),
         units=(
@@ -105,6 +106,7 @@ def deploy(
             MapUnit(
                 unit,
                 destination,
+                defence=0 if spec.can_entrench else spec.max_defence,
                 deployed_round=world.round_number,
                 controller=world.owner(tile).player_id,
             ),

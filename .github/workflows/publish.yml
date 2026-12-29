@@ -6,7 +6,7 @@ on:
   push:
     tags: ['v*']
   schedule:
-    - cron: '16 19 28 12 *'
+    - cron: '0 0 30 12 *'
       timezone: Europe/Lisbon
   workflow_dispatch:
     inputs:
@@ -70,7 +70,7 @@ jobs:
           TZ: Europe/Lisbon
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == schedule && "$(date +%F)" != 2026-12-28 ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$(date +%F)" != 2026-12-30 ]]; then
             exit 0
           fi
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.4.2" --jq .sha)

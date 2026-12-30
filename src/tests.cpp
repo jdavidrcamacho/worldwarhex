@@ -37,6 +37,20 @@ int main(int argc, char **argv) {
     auto g = match();
     g.generate(indexOf(maps, "Land"), 0, 2, 50);
     int p = g.seat, i = g.players[p].start;
+    {
+        auto m = g;
+        assert(m.unitLimit(p) == 1 && m.freeSlots(p) == 1);
+        for (auto &t : m.tiles)
+            if (t.land && t.owner < 0 && m.land(p) < 51)
+                t.owner = p;
+        assert(m.unitLimit(p) == 50);
+        m.tiles[i].ready.assign(49, 0);
+        m.tiles[i].stock = {2000, 2000, 2000, 20};
+        assert(m.freeSlots(p) == 1 && m.produce(i, 0));
+        assert(m.freeSlots(p) == 0 && !m.produce(i, 0));
+        m.save(path);
+        assert(Game::load(path).count(p) == 50);
+    }
     assert(g.produce(i, 0));
     assert(!g.produce(i, 0));
     assert(!g.deploy(i, g.tiles[i].near[0], 0));
@@ -119,7 +133,7 @@ int main(int argc, char **argv) {
                     island.push_back(y);
             }
         }
-        int limit = min(35, int(island.size()));
+        int limit = min(Game::maxUnits, int(island.size()));
         m.tiles[port].stock = {1000, 1000, 3000, 30};
         m.tiles[pl.start].ready.assign(limit, 0);
         m.computer({});
@@ -151,7 +165,7 @@ int main(int argc, char **argv) {
         for (int turn = 0; turn < 30 && sim.winner == -2; turn++) {
             sim.next();
             for (int k = 0; k < 6; k++)
-                assert(sim.count(k) <= 35);
+                assert(sim.count(k) <= Game::maxUnits);
         }
         sim.save(path);
         assert(Game::load(path).round == sim.round);

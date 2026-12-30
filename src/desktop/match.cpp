@@ -2,6 +2,7 @@
 namespace hexgame {
 using namespace std;
 void App::start() {
+    nextAllowed = {};
     timeline.clear();
     record();
     zoom = 1;
@@ -11,6 +12,15 @@ void App::start() {
     mini = false;
     layer = 0;
     show(Page::Match);
+}
+bool App::canAdvance() const {
+    return g.winner == -2 && chrono::steady_clock::now() >= nextAllowed;
+}
+void App::requestAdvance() {
+    if (!canAdvance())
+        return;
+    nextAllowed = chrono::steady_clock::now() + chrono::seconds(1);
+    advance = true;
 }
 void App::next() {
     if (g.winner != -2)
@@ -99,16 +109,16 @@ void App::match() {
     if (g.winner != -2)
         heading = g.winner < 0 ? "Draw" : g.players[g.winner].name + " wins";
     label(heading, 8, 4, w - 390);
-    label("Units " + to_string(g.count(p)) + "/" + to_string(min(35, g.land(p))) +
-              "    Available " + to_string(idle),
-          w - 385, 4, 210);
-    button("Next round", w - 131, 3, 124, [this] { advance = true; }, g.winner == -2);
+    label("Units  " + to_string(g.count(p)) + " / " + to_string(g.unitLimit(p)) +
+              "     Free slots  " + to_string(g.freeSlots(p)),
+          w - 385, 4, 246, 15);
+    nextButton = button("Next round", w - 131, 3, 124, [this] { requestAdvance(); }, canAdvance());
     string stock;
     for (int r : {1, 2, 0, 3})
         stock += resources[r] + "  " + to_string(sum[r]) + "     ";
     label(stock, 8, 29, w - 12, 13);
     int cell = (w - 12) / 6;
-    button("Next unit", 6, 53, cell - 4, [this] { cycle(); }, idle > 0);
+    button("Next unit " + to_string(idle), 6, 53, cell - 4, [this] { cycle(); }, idle > 0);
     for (int r = 1; r <= 3; r++)
         button(
             vector<string>{"", "Repair all", "Resupply all", "Entrench all"}[r], 6 + cell * (4 - r),
@@ -270,13 +280,16 @@ void App::panel() {
                 g.improve(i, r);
         },
         any);
-    row("Improvements left   " + to_string(g.budget(g.seat)));
+    int slots = g.freeSlots(g.seat);
+    row("Upgrades " + to_string(g.budget(g.seat)) + "  Free slots " + to_string(slots));
     combo(kinds, kind, 5, y, 194, true);
     y += 31;
-    row("Produce   " + to_string(specs[kind].men) + " / " + to_string(specs[kind].factories), [this,
-                                                                                               i] {
-        status = g.produce(i, kind) ? "Production queued" : "Check resources, coast and unit limit";
-    });
+    row(
+        "Produce   " + to_string(specs[kind].men) + " / " + to_string(specs[kind].factories),
+        [this, i] {
+            status = g.produce(i, kind) ? "Production queued" : "Check resources and coast";
+        },
+        slots > 0);
     for (int k = 0; k < 5; k++) {
         int pending = count(t.pending.begin(), t.pending.end(), k),
             ready = count(t.ready.begin(), t.ready.end(), k);

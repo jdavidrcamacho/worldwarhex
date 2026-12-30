@@ -35,30 +35,19 @@ To open a campaign directly run `build/native/world-war-hex path/to/match.json`.
 
 ### Building the graphics dependencies locally
 
-If the distribution lacks SFML 3 or TGUI, these commands build the tested
-versions in the ignored build directory on Ubuntu. Start in the repository
-root with an empty build/vendor directory.
+On Ubuntu, run these commands from the repository root. Skip the first
+step if the system prerequisites are already installed.
 
 ```sh
-sudo apt install build-essential cmake git pkg-config nlohmann-json3-dev fonts-dejavu-core \
-  libx11-dev libxrandr-dev libxcursor-dev libxi-dev libxinerama-dev libudev-dev libgl1-mesa-dev
-prefix="$PWD/build/deps"
-mkdir -p build/vendor
-git clone --depth 1 --branch 3.0.1 https://github.com/SFML/SFML.git build/vendor/sfml
-cmake -S build/vendor/sfml -B build/sfml -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_INSTALL_PREFIX="$prefix" -DBUILD_SHARED_LIBS=ON \
-  -DSFML_BUILD_NETWORK=OFF -DSFML_BUILD_AUDIO=OFF -DSFML_USE_SYSTEM_DEPS=OFF
-cmake --build build/sfml -j4
-cmake --install build/sfml
-git clone --depth 1 --branch v1.8.0 https://github.com/texus/TGUI.git build/vendor/tgui
-cmake -S build/vendor/tgui -B build/tgui -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$prefix" \
-  -DBUILD_SHARED_LIBS=ON -DTGUI_BACKEND=SFML_GRAPHICS \
-  -DTGUI_BUILD_GUI_BUILDER=OFF -DTGUI_BUILD_EXAMPLES=OFF
-cmake --build build/tgui -j4
-cmake --install build/tgui
+make system-deps
+make deps
 make -j4
 ```
+
+Only `make system-deps` uses `sudo apt`. Run Make as your regular user.
+`make deps` downloads SFML 3.0.1 and TGUI 1.8.0 into `build/vendor/` and
+installs them under `build/deps/`. Later runs reuse the local sources.
+Use `make help` to see all commands.
 
 ## Playing
 
@@ -81,7 +70,10 @@ saving a file places subsequent checkpoints under autosaves beside it.
 
 - Produce **Infantry**, **Artillery**, and **Tanks** from controlled land.
 Coastal provinces can also build **Transports** and **Destroyers**.
-Each controlled tile adds one unit slot, up to 35 per player.
+Each controlled land tile adds one unit slot, up to 50 per player.
+The header shows used slots and the current limit. Queued units and units
+waiting for deployment also use slots. The number on **Next unit** counts
+units available for orders.
 
 - Open **Statistics** to compare players.
 

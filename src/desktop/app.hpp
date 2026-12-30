@@ -3,6 +3,7 @@
 #include <SFML/Graphics.hpp>
 #include <TGUI/Backend/SFML-Graphics.hpp>
 #include <TGUI/TGUI.hpp>
+#include <chrono>
 namespace hexgame {
 using Callback = std::function<void()>;
 enum class Page { Home, Skirmish, Setup, Preview, Match, Stats, History, Settings };
@@ -41,7 +42,7 @@ struct App {
     bool editing = false;
     sf::RenderTexture board;
     bool redraw = true;
-    void button(string, int, int, int, Callback, bool = true);
+    tgui::Button::Ptr button(string, int, int, int, Callback, bool = true);
     void label(string, int, int, int, int = 14);
     void edit(string &, int, int, int);
     void combo(const vector<string> &, int &, int, int, int, bool = false);
@@ -57,6 +58,10 @@ struct App {
     void panel();
     void stats();
     void start();
+    std::chrono::steady_clock::time_point nextAllowed{};
+    tgui::Button::Ptr nextButton;
+    bool canAdvance() const;
+    void requestAdvance();
     void next();
     void cycle();
     void select(int, bool);

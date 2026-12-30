@@ -48,7 +48,7 @@ void Game::computer(const function<void(int, int)> &show) {
             improve(owned[j], 2);
             improve(owned[j], 3);
         }
-    int slots = min(35, int(owned.size())) - count(seat);
+    int slots = unitLimit(seat) - count(seat);
     array<int, 5> composition{};
     for (auto &t : tiles) {
         if (t.unit.owner == seat)

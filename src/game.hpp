@@ -98,6 +98,9 @@ struct Game {
     int dice(int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); }
     double random() { return std::generate_canonical<double, 53>(rng); }
     int land(int p) const;
+    static constexpr int maxUnits = 50;
+    int unitLimit(int p) const { return std::min(maxUnits, land(p)); }
+    int freeSlots(int p) const { return std::max(0, unitLimit(p) - count(p)); }
     int count(int p) const;
     int budget(int p) const;
     int improvement(int i, int r) const;

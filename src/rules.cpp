@@ -49,7 +49,7 @@ bool Game::produce(int i, int k) {
         m -= specs[a].men;
         f -= specs[a].factories;
     }
-    if (m < specs[k].men || f < specs[k].factories || count(seat) >= min(35, land(seat)))
+    if (m < specs[k].men || f < specs[k].factories || freeSlots(seat) == 0)
         return false;
     players[seat].men += specs[k].men;
     players[seat].factories += specs[k].factories;

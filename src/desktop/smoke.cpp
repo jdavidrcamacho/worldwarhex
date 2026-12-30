@@ -34,7 +34,19 @@ void App::smoke() {
     click({500, 382});
     require(g.budget(g.seat) == 6, "Increase all");
     require(g.produce(i, 0));
+    int round = g.round;
+    click({550, 16});
+    require(advance && !nextButton->isEnabled(), "Next round starts cooldown");
+    advance = false;
     next();
+    dirty = true;
+    click({550, 16});
+    requestAdvance();
+    require(!advance && g.round == round + 1, "Ignore repeat turn requests");
+    capture("cooldown");
+    sf::sleep(sf::seconds(1));
+    render();
+    require(nextButton->isEnabled(), "Next round re-enabled");
     require(Game::load("saves/autosaves/match-42.autosave.json").round == g.round);
     show(Page::Stats);
     capture("stats");
@@ -70,6 +82,14 @@ void App::smoke() {
     render();
     click({159, 65});
     require(tank.order == 3, "Entrench all");
+    g.remove(i);
+    for (auto &tile : g.tiles)
+        if (tile.land && tile.owner < 0 && g.land(g.seat) < Game::maxUnits)
+            tile.owner = g.seat;
+    g.tiles[i].ready.insert(g.tiles[i].ready.end(), g.freeSlots(g.seat), 0);
+    require(g.count(g.seat) == 50, "Full unit roster");
+    dirty = true;
+    capture("unit-limit");
     click({468, 502});
     require(modal, "Save dialog");
     capture("save");

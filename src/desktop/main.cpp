@@ -2,7 +2,7 @@
 #include <iostream>
 namespace hexgame {
 using namespace std;
-void App::button(string s, int x, int y, int width, Callback f, bool enabled) {
+tgui::Button::Ptr App::button(string s, int x, int y, int width, Callback f, bool enabled) {
     auto b = tgui::Button::create(s);
     b->setPosition(x, y);
     b->setSize(width, 27);
@@ -25,6 +25,7 @@ void App::button(string s, int x, int y, int width, Callback f, bool enabled) {
         dirty = true;
     });
     root->add(b);
+    return b;
 }
 void App::label(string s, int x, int y, int width, int size) {
     auto l = tgui::Label::create(s);
@@ -174,6 +175,9 @@ void App::refresh() {
 void App::render() {
     if (dirty && !modal)
         refresh();
+    if (page == Page::Match && !confirm && !modal && nextButton && !nextButton->isEnabled() &&
+        canAdvance())
+        nextButton->setEnabled(true);
     window.clear({19, 44, 49});
     if (page == Page::Match || page == Page::Preview)
         drawMap();
@@ -230,7 +234,7 @@ void App::run(int argc, char **argv) {
                         dialog(true);
                         continue;
                     } else if (k->control && k->code == K::Enter)
-                        advance = true;
+                        requestAdvance();
                     else if (k->code == K::N)
                         cycle();
                     else if (k->code == K::M)

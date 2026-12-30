@@ -225,7 +225,7 @@ Game Game::load(const Path &path) {
             t.spent[indexOf(resources, r)] = 1;
         auto &q = p.at("production");
         t.legacy = q.value("legacy_tanks", 0);
-        require(t.legacy >= 0 && t.legacy <= 35);
+        require(t.legacy >= 0 && t.legacy <= maxUnits);
         for (auto &k : q.at("pending"))
             t.pending.push_back(indexOf(kinds, k));
         for (auto &k : q.at("ready"))
@@ -281,7 +281,7 @@ Game Game::load(const Path &path) {
         }
     }
     for (int p = 0; p < n; p++)
-        require(bool(capitals.count(p)) != g.players[p].out && g.count(p) <= 35 &&
+        require(bool(capitals.count(p)) != g.players[p].out && g.count(p) <= maxUnits &&
                 g.budget(p) >= 0);
     if (!d.at("result").is_null())
         g.winner = owner(d.at("result").at("winner_id"));

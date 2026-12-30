@@ -1,4 +1,4 @@
-.DEFAULT_GOAL := run-tests
+.DEFAULT_GOAL := help
 
 .PHONY: help run-tests fix-format run-wwh
 

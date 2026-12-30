@@ -1,12 +1,17 @@
+// Display-dependent regression checks for controls, rendering and checkpoints.
+
 #include "app.hpp"
 namespace hexgame {
 void App::smoke() {
+    // Render before reading the framebuffer so the PNG includes pending UI changes.
     auto capture = [&](string name) {
         render();
         sf::Texture tex(window.getSize());
         tex.update(window);
         require(tex.copyToImage().saveToFile(name + ".png"));
     };
+    // Send a complete left click to the GUI and forward unhandled presses to the
+    // map.
     auto click = [&](sf::Vector2i pos) {
         sf::Event press = sf::Event::MouseButtonPressed{sf::Mouse::Button::Left, pos};
         if (!gui.handleEvent(press))
@@ -99,6 +104,8 @@ void App::smoke() {
         tile.unit.hp = 100;
         select(j, true);
         pan += sf::Vector2f(width() / 2.f, h / 2.f + 30) - point(tile);
+        // Force a map redraw and read the expected dash pixel in texture
+        // coordinates.
         auto sample = [&] {
             dirty = true;
             render();

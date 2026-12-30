@@ -1,3 +1,5 @@
+// Menu navigation, display preferences and skirmish configuration.
+
 #include "app.hpp"
 #include <charconv>
 namespace hexgame {
@@ -17,6 +19,7 @@ void App::menu() {
     int x = w / 2 - 140, y = h / 2 - 155;
     if (page == Page::Settings) {
         label("Display settings", x, y - 45, 280, 21);
+        // Bind each settings button to the corresponding flag for this session.
         auto toggle = [&](string name, bool &flag) {
             button(name + (flag ? "   ·   On" : "   ·   Off"), x, y, 280,
                    [&flag] { flag = !flag; });
@@ -37,6 +40,7 @@ void App::menu() {
         return;
     }
     bool home = page == Page::Home;
+    // Fit the banner at its original aspect ratio while leaving room for navigation.
     int bw = min({w - 64, 1140, (h - 230) * 114 / 47}), bh = bw * 47 / 114;
     auto art = tgui::Picture::create(
         tgui::String((assets / (home ? "main-menu.png" : "skirmish.png")).string()));
@@ -105,6 +109,8 @@ void App::setup() {
         start();
     });
 }
+// Parses an unsigned decimal form value. Rejects overflow, empty input and partial
+// matches.
 static unsigned long long number(const string &s) {
     unsigned long long v = 0;
     auto end = s.data() + s.size();
@@ -124,6 +130,8 @@ void App::generate() {
         p.color = colors[palette[i]];
         game.players.push_back(p);
     }
+    // Store the generated seed in the form so returning from preview preserves the
+    // same map.
     if (seed.empty())
         seed = to_string(random_device{}());
     game.mode = mode;

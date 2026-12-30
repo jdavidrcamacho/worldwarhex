@@ -5,11 +5,15 @@ CLANG_FORMAT ?= $(if $(wildcard build/tools/bin/clang-format),build/tools/bin/cl
 BUILD := build/native
 DEPS_PREFIX := $(CURDIR)/build/deps
 
-.PHONY: help configure run-wwh run-tests
+# Serialize top-level targets that share a CMake build tree. Recursive builds
+# still use the job slots supplied by make -j.
+.NOTPARALLEL:
+.PHONY: help configure build-project run-wwh run-tests run-tests-ui
 help:
 	@echo "Available targets:"
 	@echo "  run-wwh           Run the game"
-	@echo "  run-tests         Run all tests"
+	@echo "  run-tests         Run the engine tests"
+	@echo "  run-tests-ui      Run desktop smoke tests on a graphical display"
 	@echo "  fix-format        Fix code formatting using clang-format"
 	@echo "  build-project     Build the project"
 	@echo "  install-deps      Install system dependencies (Ubuntu)"
@@ -28,6 +32,10 @@ run-wwh: build-project
 run-tests: configure
 	+$(CMAKE) --build $(BUILD) --target engine-tests
 	./$(BUILD)/engine-tests
+
+run-tests-ui: build-project
+	@tmp=$$(mktemp -d) && echo "Desktop screenshots in $$tmp" && \
+		cd "$$tmp" && "$(abspath $(BUILD))/world-war-hex" --smoke-test
 
 .PHONY: fix-format
 fix-format:

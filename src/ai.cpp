@@ -1,3 +1,5 @@
+// Computer production, tactical orders and turn progression between human seats.
+
 #include "game.hpp"
 #include <queue>
 namespace hexgame {
@@ -19,6 +21,8 @@ void Game::computer(const function<void(int, int)> &show) {
         if (t.unit.owner == seat && t.unit.ready(round))
             army.push_back(i);
     }
+    // Propagate distance from every unowned or hostile land tile at once. The second
+    // pass follows sea routes so ships can approach a landing site.
     auto flood = [&](queue<int> pending, vector<int> &d, bool land) {
         while (!pending.empty()) {
             int i = pending.front();
@@ -34,6 +38,7 @@ void Game::computer(const function<void(int, int)> &show) {
     flood(q, sea, false);
     bool island = all_of(owned.begin(), owned.end(), [&](int i) { return dist[i] == n; });
     shuffle(owned.begin(), owned.end(), rng);
+    // A coastal province can build ships if any neighbour is water.
     auto port = [&](int i) {
         for (int j : tiles[i].near)
             if (!tiles[j].land)
@@ -109,6 +114,8 @@ void Game::computer(const function<void(int, int)> &show) {
         vector<int> choices = {0, 2, 1};
         int size = 1 + composition[0] + composition[1] + composition[2];
         int shares[] = {defended ? 55 : 60, defended ? 15 : 20, defended ? 30 : 20};
+        // Rank shortages against the desired army mix after adding one unit. Give a
+        // missing tank priority when enemies are nearby.
         auto priority = [&](int k) {
             int gap = shares[k] * size - 100 * composition[k];
             return make_pair(k == 2 && enemy && gap >= shares[k], gap);
@@ -136,6 +143,7 @@ void Game::computer(const function<void(int, int)> &show) {
         }
     }
     stable_sort(army.begin(), army.end(), [&](int a, int b) {
+        // Let ranged units attack before other units change the available targets.
         auto rank = [&](int i) {
             auto &u = tiles[i].unit;
             return make_pair(u.kind == 1 || u.kind == 4, u.attack);
@@ -235,6 +243,8 @@ void Game::next(const function<void(int, int)> &show) {
     if (winner != -2)
         return;
     int n = players.size();
+    // Without a surviving human there is no seat to stop at. Advance exactly one
+    // full round for each spectator request.
     bool watch = none_of(players.begin(), players.end(),
                          [](auto &p) { return !p.out && p.style == "human"; });
     if (watch) {

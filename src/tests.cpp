@@ -1,9 +1,12 @@
+// Engine regression tests and a command-line save round-trip check.
+
 #include "game.hpp"
 #include <cassert>
 #include <iostream>
 #include <unistd.h>
 using namespace hexgame;
 using namespace std;
+// Creates an unplaced roster of human players or alternating AI personalities.
 Game match(int n = 2, bool ai = false) {
     Game g;
     for (int p = 0; p < n; p++) {
@@ -15,6 +18,8 @@ Game match(int n = 2, bool ai = false) {
     }
     return g;
 }
+// Runs the assertion suite with no arguments. With input and output paths, loads the
+// first save and writes it in the current format to the second.
 int main(int argc, char **argv) {
     if (argc == 3) {
         Game::load(argv[1]).save(argv[2]);
@@ -38,6 +43,8 @@ int main(int argc, char **argv) {
     g.generate(indexOf(maps, "Land"), 0, 2, 50);
     int p = g.seat, i = g.players[p].start;
     {
+        // Give the player more land than the hard cap and enough resources for two
+        // units. Only the last free slot should accept production.
         auto m = g;
         assert(m.unitLimit(p) == 1 && m.freeSlots(p) == 1);
         for (auto &t : m.tiles)

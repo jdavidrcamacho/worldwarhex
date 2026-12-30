@@ -1,3 +1,5 @@
+// Province capacity, unit orders, combat and end-of-round settlement.
+
 #include "game.hpp"
 #include <numeric>
 #include <queue>
@@ -44,6 +46,8 @@ bool Game::produce(int i, int k) {
         return false;
     if (k >= 3 && none_of(t.near.begin(), t.near.end(), [&](int j) { return !tiles[j].land; }))
         return false;
+    // Pending units reserve capacity until settlement. Older tanks cost 15
+    // additional factories each.
     int m = t.stock[0], f = t.stock[3] - 15 * t.legacy;
     for (int a : t.pending) {
         m -= specs[a].men;
@@ -127,6 +131,8 @@ vector<int> Game::targets(int i, bool attacking) const {
     if (winner != -2 || !u.ready(round) || (attacking && !u.attack))
         return result;
     bool ship = u.kind >= 3;
+    // Search in increasing distance. Normal movement stops at occupied or rough
+    // tiles. The extra firing pass can cross these obstacles and coastlines.
     auto walk = [&](int range, bool fire) {
         queue<pair<int, int>> q;
         q.push({i, 0});
@@ -181,6 +187,8 @@ Battle Game::preview(int i, int j) const {
     auto &t = tiles.at(j);
     auto &a = s.unit;
     auto &b = t.unit;
+    // Neutral and enemy land reduce defence by 5% and 10%. Attack uses half that
+    // penalty.
     auto penalty = [](auto &tile) {
         return !tile.land || tile.owner == tile.unit.owner ? 0 : tile.owner < 0 ? 5 : 10;
     };
@@ -211,6 +219,8 @@ bool Game::attack(int i, int j) {
     auto p = preview(i, j);
     double roll = random();
     bool won = roll < p.chance;
+    // Rescale the winning or losing interval to [0, 1) so the same roll can select a
+    // damage pair independently of the odds.
     double fraction = won ? roll / p.chance : (roll - p.chance) / (1 - p.chance);
     bool sink = won && a.kind == 4 && b.kind == 3;
     int range = sink ? 40 : 11, pair = min(11 * range - 1, int(fraction * 11 * range)),
@@ -245,6 +255,8 @@ void Game::event(int p, int q, string text) {
 void Game::resolve() {
     if (winner != -2)
         return;
+    // Apply all claims before evaluating elimination. Two players can lose their
+    // capitals in the same round.
     set<int> lost;
     int total = 0;
     for (int i = 0; i < int(tiles.size()); i++) {
@@ -290,6 +302,8 @@ void Game::resolve() {
             }
             continue;
         }
+        // Choose the remaining province with the most manpower, breaking
+        // ties by factory count.
         if (lost.count(p)) {
             int best = -1;
             for (int i = 0; i < int(tiles.size()); i++) {

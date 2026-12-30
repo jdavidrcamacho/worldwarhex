@@ -1,3 +1,5 @@
+// Session snapshots, territory replay and per-player statistics charts.
+
 #include "app.hpp"
 namespace hexgame {
 using namespace std;
@@ -11,6 +13,8 @@ void App::record() {
             m[0]++;
             for (int k = 0; k < 4; k++)
                 m[5 + k] += t.stock[k];
+            // Subtract current reservations so the chart agrees with the match
+            // toolbar.
             for (int kind : t.pending) {
                 m[5] -= specs[kind].men;
                 m[8] -= specs[kind].factories;
@@ -55,6 +59,8 @@ void App::plot() {
         drawMap();
         return;
     }
+    // Scale over the entire session so stepping back through snapshots leaves the
+    // axes fixed.
     int top = 1;
     for (auto &snap : timeline)
         for (auto &m : snap.metrics)

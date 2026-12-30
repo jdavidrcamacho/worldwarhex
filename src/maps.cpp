@@ -1,7 +1,11 @@
+// Seeded skirmish terrain, hex adjacency and starting province placement.
+
 #include "game.hpp"
 #include <numeric>
 namespace hexgame {
 using namespace std;
+// Store columns contiguously. Odd columns sit half a row lower, which changes the
+// diagonal neighbours at each column boundary.
 void Game::grid(int size) {
     auto [w, h] = sizes.at(size);
     cols = w;
@@ -103,6 +107,8 @@ void Game::generate(int type, int size, unsigned long long seed, int landPercent
     vector<int> ids(n);
     iota(ids.begin(), ids.end(), 0);
     shuffle(ids.begin(), ids.end(), rng);
+    // Combine coarse and fine elevation fields, then take the highest half to keep
+    // the land fraction stable across seeds.
     if (name == "Asymmetrical") {
         vector<double> height(n);
         for (int scale : {12, 6, 3, 1}) {
@@ -123,6 +129,8 @@ void Game::generate(int type, int size, unsigned long long seed, int landPercent
             tiles[ids[i]].land = true;
     }
     vector<int> starts;
+    // Reserve a small patch around each capital before distributing the rest of the
+    // requested land budget.
     if (name == "Custom") {
         int remaining = std::round(n * landPercent / 100.);
         for (size_t k = 0; k < players.size(); k++) {
@@ -141,6 +149,8 @@ void Game::generate(int type, int size, unsigned long long seed, int landPercent
                 remaining--;
             }
     }
+    // Maximize the distance to the closest existing capital. The shuffled tile order
+    // breaks ties and selects the first suitable capital.
     while (starts.size() < players.size()) {
         double best = -1;
         int site = -1;

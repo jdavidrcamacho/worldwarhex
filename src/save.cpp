@@ -1,3 +1,5 @@
+// JSON snapshots, compatibility checks and atomic replacement of save files.
+
 #include "game.hpp"
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -5,6 +7,7 @@
 namespace hexgame {
 using namespace std;
 using J = nlohmann::json;
+// Converts unit kind indices to stable save names while preserving queue order.
 static J names(const vector<int> &queue) {
     J out = J::array();
     for (int k : queue)
@@ -12,6 +15,7 @@ static J names(const vector<int> &queue) {
     return out;
 }
 void Game::save(const Path &path) const {
+    // Use stable player IDs in the file and JSON null for neutral ownership.
     auto id = [&](int p) -> J {
         if (p < 0)
             return nullptr;
@@ -101,6 +105,8 @@ void Game::save(const Path &path) const {
                               {"used_actions", used},
                               {"recovery", recovery}});
     }
+    // Board traversal groups units by tile. Restore recruitment and conquest order
+    // before writing the two ordered arrays.
     auto &units = d["units"];
     stable_sort(units.begin(), units.end(), [&](const J &a, const J &b) {
         return tiles[a.at("tile_index").get<int>()].unit.serial <
@@ -135,6 +141,8 @@ Game Game::load(const Path &path) {
     Game g;
     int ver = d.at("version");
     require(ver == 6 || ver == 7, "Unsupported save version");
+    // The file identifies the board by tile count. Rebuild adjacency locally before
+    // reading province and unit records.
     int size = 0;
     while (size < int(sizes.size()) &&
            sizes[size].first * sizes[size].second != int(d.at("tiles").size()))
@@ -176,6 +184,8 @@ Game Game::load(const Path &path) {
     }
     int n = keys.size();
     require(n >= 2 && n <= 6 && g.seat >= 0 && g.seat < n && g.first >= 0 && g.first < n);
+    // Resolve saved IDs to current seat indices. Reject references to unknown
+    // players.
     auto owner = [&](const J &key) { return key.is_null() ? -1 : indexOf(keys, key); };
     if (d.contains("statistics")) {
         auto &s = d.at("statistics");

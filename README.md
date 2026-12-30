@@ -24,10 +24,10 @@ Use a C++20 compiler, CMake 3.20 or newer, Make, nlohmann JSON headers,
 DejaVu Sans, SFML and TGUI. From the repository root run
 
 ```sh
-make run-game
+make run-wwh
 ```
 
-Use `make` to build without launching the game.
+Use `make build-project` to build without launching the game.
 The executable is `build/native/world-war-hex`. Keep the generated
 `assets` directory beside it. CMake copies the PNG artwork from
 `src/assets` and the local DejaVu Sans font into the build.
@@ -39,15 +39,15 @@ On Ubuntu, run these commands from the repository root. Skip the first
 step if the system prerequisites are already installed.
 
 ```sh
-make system-deps
-make deps
-make -j4
+make install-deps
+make build-deps
+make -j4 build-project
 ```
 
-Only `make system-deps` uses `sudo apt`. Run Make as your regular user.
-`make deps` downloads SFML 3.0.1 and TGUI 1.8.0 into `build/vendor/` and
+Only `make install-deps` uses `sudo apt`. Run Make as your regular user.
+`make build-deps` downloads SFML 3.0.1 and TGUI 1.8.0 into `build/vendor/` and
 installs them under `build/deps/`. Later runs reuse the local sources.
-Use `make help` to see all commands.
+Use `make` or `make help` to see all commands.
 
 ## Playing
 
@@ -87,8 +87,8 @@ Choose a mode in New Game. All claims resolve together at the end of the round.
 
 ## Tests and source
 
-`make test-native` runs the engine suite without opening a window.
-`make test-native-ui` needs a graphical display and writes screenshots
+`make run-tests` runs the engine suite without opening a window.
+`make run-tests-ui` needs a graphical display and writes screenshots
 and a test checkpoint to a new temporary directory. To build only the
 engine tests without graphics libraries use
 

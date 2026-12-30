@@ -1,3 +1,5 @@
+// Map rendering and hit testing for live games, previews and territory history.
+
 #include "app.hpp"
 namespace hexgame {
 using namespace std;
@@ -9,9 +11,12 @@ Color App::color(int p) const {
     return Color(accessible ? palette[p]
                             : (stoul(g.players[p].color.substr(1), nullptr, 16) << 8) | 255);
 }
+// Returns the smallest flat-topped hex radius containing offset d. Comparing this
+// with the drawn radius excludes the corners of the bounding box.
 static float metric(Vector2f d) {
     return max(abs(d.y) / .8660254f, abs(d.x) + abs(d.y) * .57735027f);
 }
+// Draws an inset dashed boundary in the colour of the pending claimant.
 static void drawClaim(sf::RenderTarget &target, Vector2f center, float radius, Color claimant) {
     // Keep the dashes inside the selection outline and outside the unit counter.
     int pieces = radius < 20 ? 1 : 3;
@@ -38,6 +43,7 @@ void App::mouse(const sf::Event &e) {
     }
     if (e.is<sf::Event::MouseButtonReleased>())
         drag = false;
+    // Exclude the toolbar, sidebar and footer from map gestures.
     auto inside = [&](sf::Vector2i p) {
         return p.x >= 0 && p.x < width() && p.y >= 116 && p.y < h - 56;
     };
@@ -81,6 +87,8 @@ void App::drawMap() {
         board.setView(sf::View(sf::FloatRect({0, 116}, Vector2f(dims))));
         board.clear({15, 37, 43});
         float r = radius();
+        // Centre UTF-8 map labels by visible glyph bounds, including the font
+        // bearing.
         auto text = [&](string s, Vector2f pos, float height, Color c) {
             sf::Text l(font, sf::String::fromUtf8(s.begin(), s.end()), max(7, int(height)));
             auto b = l.getLocalBounds();
@@ -89,6 +97,8 @@ void App::drawMap() {
             l.setFillColor(c);
             board.draw(l);
         };
+        // Draw a solid rectangle from its upper-left corner in map pixel
+        // coordinates.
         auto rect = [&](Vector2f pos, float a, float b, Color c) {
             sf::RectangleShape box({a, b});
             box.setPosition(pos);
@@ -114,6 +124,8 @@ void App::drawMap() {
         sf::CircleShape hex(r, 6);
         hex.setOrigin({r, r});
         hex.setRotation(sf::degrees(30));
+        // Keep the visible tile indices for a second pass so neighbouring hex fills
+        // cannot cover labels or counters.
         vector<int> visible;
         for (int i = 0; i < int(g.tiles.size()); i++) {
             auto &t = g.tiles[i];
@@ -133,6 +145,7 @@ void App::drawMap() {
             } else {
                 if (t.owner >= 0 && layer != 2) {
                     auto c = color(t.owner);
+                    // Blend each channel using the territory tint percentage.
                     auto mix = [&](int a, int b) { return (a * (100 - tint) + b * tint) / 100; };
                     fill = layer == 1 ? c
                                       : Color(mix(fill.r, c.r), mix(fill.g, c.g), mix(fill.b, c.b));

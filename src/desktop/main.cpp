@@ -1,3 +1,5 @@
+// Application entry point, shared TGUI controls and SFML event dispatch.
+
 #include "app.hpp"
 #include <iostream>
 namespace hexgame {
@@ -34,6 +36,7 @@ void App::label(string s, int x, int y, int width, int size) {
     l->setTextSize(size);
     tgui::String full(s);
     if (tgui::Text::getLineWidth(full, gui.getFont(), size) > width - 6) {
+        // Keep the complete label accessible even when only a prefix fits on screen.
         auto tip = tgui::Label::create(full);
         tip->setMaximumTextWidth(380);
         tip->getRenderer()->setBackgroundColor("#ffffff");
@@ -106,6 +109,8 @@ void App::dialog(bool save) {
         if (save) {
             if (p.extension() != ".json")
                 p += ".json";
+            // Capture the normalized path by value because overwrite confirmation
+            // runs after the chooser closes.
             auto write = [this, p] {
                 g.save(p);
                 file = p;
@@ -134,6 +139,8 @@ void App::dialog(bool save) {
     modal = true;
     dirty = false;
 }
+// Rebuild after callbacks return so a control cannot destroy itself during event
+// dispatch.
 void App::refresh() {
     dirty = false;
     redraw = true;
@@ -201,7 +208,7 @@ void App::run(int argc, char **argv) {
     if (argc == 2) {
         if (string(argv[1]) == "--smoke-test") {
             require(std::filesystem::is_empty(std::filesystem::current_path()),
-                    "Run make test-native-ui in the repository to isolate smoke test files");
+                    "Run make run-tests-ui in the repository to isolate smoke test files");
             smoke();
             return;
         }
@@ -219,6 +226,8 @@ void App::run(int argc, char **argv) {
                 resize(r->size);
             }
             try {
+                // Remember whether a dialog was open before dispatch. Its closing
+                // click must never select the tile underneath.
                 bool blocked = modal || bool(confirm);
                 bool handled = gui.handleEvent(*e);
                 if (blocked || modal || confirm || page != Page::Match || dirty)
@@ -253,6 +262,8 @@ void App::run(int argc, char **argv) {
         }
         if (!window.isOpen())
             return;
+        // Process queued turns outside widget callbacks. AI playback may render
+        // intermediate frames and replace the controls.
         if (advance) {
             advance = false;
             try {
@@ -267,6 +278,7 @@ void App::run(int argc, char **argv) {
     }
 }
 } // namespace hexgame
+// Starts the desktop and returns a nonzero exit status on unhandled errors.
 int main(int argc, char **argv) {
     try {
         hexgame::App app;

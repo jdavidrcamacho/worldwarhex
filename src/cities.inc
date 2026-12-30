@@ -1,3 +1,5 @@
+// Starting city names included in the initializer in maps.cpp and shuffled per map.
+
     "Valdoreia",
     "Mirafonteira",
     "Alvarença",

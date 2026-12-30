@@ -1,3 +1,5 @@
+// Match controls, order targeting, AI playback and turn checkpoints.
+
 #include "app.hpp"
 namespace hexgame {
 using namespace std;
@@ -27,6 +29,8 @@ void App::next() {
         return;
     selected = -1;
     action.clear();
+    // AI actions update the live board. Skipping suppresses display delays while the
+    // engine finishes the same turn.
     bool skip = !animations;
     g.next([&](int from, int) {
         if (skip || from < 0)
@@ -57,6 +61,8 @@ void App::next() {
         }
     });
     record();
+    // Keep checkpoints beside the manual save. Loading a checkpoint must not nest
+    // autosaves directories or repeat the filename suffix.
     Path dir = file.parent_path();
     if (dir.filename() != "autosaves")
         dir /= "autosaves";
@@ -170,6 +176,8 @@ void App::panel() {
     int y = 4, i = selected;
     auto &t = g.tiles[i];
     auto &u = t.unit;
+    // Append a button when a callback is supplied, otherwise append a read-only
+    // label. Both advance the vertical cursor.
     auto row = [&](string text, Callback f = {}, bool enabled = true) {
         if (f)
             button(text, 5, y, 194, f, enabled);
@@ -306,6 +314,7 @@ void App::select(int i, bool marker) {
     dirty = true;
     status.clear();
     if (action == "Attack" && has(g.targets(selected, true), i)) {
+        // Remember the attacking tile until the player accepts the combat preview.
         int from = selected;
         auto b = g.preview(from, i);
         action.clear();

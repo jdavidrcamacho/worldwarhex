@@ -12,6 +12,23 @@ Color App::color(int p) const {
 static float metric(Vector2f d) {
     return max(abs(d.y) / .8660254f, abs(d.x) + abs(d.y) * .57735027f);
 }
+static void drawClaim(sf::RenderTarget &target, Vector2f center, float radius, Color claimant) {
+    // Keep the dashes inside the selection outline and outside the unit counter.
+    int pieces = radius < 20 ? 1 : 3;
+    float step = .84f * radius / pieces;
+    sf::RectangleShape dash({step * .7f, radius * .10f});
+    dash.setOrigin(dash.getSize() / 2.f);
+    dash.setFillColor(claimant);
+    for (int side = 0; side < 6; ++side) {
+        auto angle = sf::degrees(60.f * side);
+        dash.setRotation(angle);
+        for (int j = 0; j < pieces; ++j) {
+            Vector2f offset((j - (pieces - 1) / 2.f) * step, -.727f * radius);
+            dash.setPosition(center + offset.rotatedBy(angle));
+            target.draw(dash);
+        }
+    }
+}
 void App::mouse(const sf::Event &e) {
     if (auto m = e.getIf<sf::Event::MouseMoved>(); m && drag) {
         Vector2f pos(m->position);
@@ -147,6 +164,15 @@ void App::drawMap() {
             hex.setOutlineColor(mark ? Color(255, 230, 92) : Color(0, 0, 0, 38));
             hex.setOutlineThickness(mark ? -min(r * .18f, 4.f) : grid ? -.65f : 0.f);
             board.draw(hex);
+            if (!replay && layer != 2 && t.unit.order == 4) {
+                auto claimant = color(t.unit.owner);
+                auto overlay = hex;
+                overlay.setOutlineThickness(0);
+                overlay.setScale({.9f, .9f});
+                overlay.setFillColor({claimant.r, claimant.g, claimant.b, 85});
+                board.draw(overlay);
+                drawClaim(board, pos, r, claimant);
+            }
         }
         if (!replay)
             for (int i : visible) {

@@ -83,6 +83,41 @@ void App::smoke() {
     click({159, 65});
     require(tank.order == 3, "Entrench all");
     g.remove(i);
+    // Sample the middle dash on the top edge of a contested province.
+    {
+        auto saved = g;
+        auto originalPan = pan;
+        int j = g.tiles[i].near.front();
+        auto &tile = g.tiles[j];
+        tile = {};
+        tile.land = true;
+        tile.x = saved.tiles[j].x;
+        tile.y = saved.tiles[j].y;
+        tile.near = saved.tiles[j].near;
+        tile.owner = (g.seat + 1) % g.players.size();
+        tile.unit.owner = g.seat;
+        tile.unit.hp = 100;
+        select(j, true);
+        pan += sf::Vector2f(width() / 2.f, h / 2.f + 30) - point(tile);
+        auto sample = [&] {
+            dirty = true;
+            render();
+            auto pixel = point(tile) - sf::Vector2f(0, 116 + .727f * radius());
+            return board.getTexture().copyToImage().getPixel(sf::Vector2u(pixel));
+        };
+        auto before = sample();
+        require(g.claim(j) && sample() == color(g.seat), "Pending conquest colour");
+        capture("conquest");
+        tile.unit.order = 0;
+        require(sample() == before, "Cancelled conquest clears marker");
+        require(g.claim(j), "Reissue conquest");
+        g.resolve();
+        require(tile.owner == tile.unit.owner && sample() != color(tile.owner),
+                "Resolved conquest clears marker");
+        g = std::move(saved);
+        pan = originalPan;
+        select(i, false);
+    }
     for (auto &tile : g.tiles)
         if (tile.land && tile.owner < 0 && g.land(g.seat) < Game::maxUnits)
             tile.owner = g.seat;

@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from ..maps.hexes import CORNERS
+from ..maps.unit_markers import marker_ink
 from ..maps.viewport import MapViewport
 from .theme import action_button
 
@@ -60,9 +61,9 @@ def add_timeline(book, world, frames, colors):
     for i, p in enumerate(world.players, 1):
         tk.Label(
             legend,
-            text=f"■ {i} {p.name[:12]}",
-            bg="#183337",
-            fg=colors[p.player_id],
+            text=f"{i} {p.name[:12]}",
+            bg=colors[p.player_id],
+            fg=marker_ink(colors[p.player_id]),
             font=("TkDefaultFont", 9, "bold"),
         ).pack(side="left", expand=True)
     controls = ttk.Frame(page)
@@ -79,6 +80,14 @@ def add_timeline(book, world, frames, colors):
     palette = list(colors.values())
     view = MapViewport(world.tiles)
 
+    def series(points, color, width, dash=()):
+        """Outline dark series against the dark chart without changing team colors."""
+        if len(points) < 2:
+            return
+        if marker_ink(color) == "#ffffff":
+            chart.create_line(points, width=width + 2, fill="#e8f4f3", dash=dash)
+        chart.create_line(points, width=width, fill=color, dash=dash)
+
     def draw(_=None):
         w, h = chart.winfo_width(), chart.winfo_height()
         if w < 100 or h < 90:
@@ -90,7 +99,7 @@ def add_timeline(book, world, frames, colors):
         k = metric.current()
         if k == len(METRICS):
             for i, p in enumerate(world.players):
-                legend.winfo_children()[i].configure(text=f"■ {i + 1} {p.name[:12]}")
+                legend.winfo_children()[i].configure(text=f"{i + 1} {p.name[:12]}")
             r, left, t = view.layout(w, h)
             for tile, owner in zip(world.tiles, owners):
                 if tile.terrain == "Land":
@@ -128,14 +137,12 @@ def add_timeline(book, world, frames, colors):
         chart.create_text(x(idx), h - 13, text=f"R{number}", fill="white")
         for i, color in enumerate(palette):
             points = [(x(j), y(rows[i][k])) for j, (_, _, rows) in enumerate(frames)]
-            if len(points) > 1:
-                chart.create_line(points, width=3, fill=color)
+            series(points, color, 3)
             if compare:
                 losses = [
                     (x(j), y(rows[i][4])) for j, (_, _, rows) in enumerate(frames)
                 ]
-                if len(losses) > 1:
-                    chart.create_line(losses, width=2, fill=color, dash=(5, 4))
+                series(losses, color, 2, (5, 4))
                 a, b = losses[idx]
                 chart.create_rectangle(
                     a - 3, b - 3, a + 3, b + 3, outline=color, width=2
@@ -143,7 +150,7 @@ def add_timeline(book, world, frames, colors):
             a, b = points[idx]
             chart.create_oval(a - 4, b - 4, a + 4, b + 4, fill=color, outline="white")
             legend.winfo_children()[i].configure(
-                text=f"■ {i + 1} {world.players[i].name[:8]} · {values[i][k]:,}"
+                text=f"{i + 1} {world.players[i].name[:8]} · {values[i][k]:,}"
                 + (f" / {values[i][4]}" if compare else "")
             )
 

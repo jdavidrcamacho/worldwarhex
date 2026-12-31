@@ -15,6 +15,15 @@ PLAYER_COLORS = {
     "Blue": "#348ce0",
     "Indigo": "#5545ac",
     "Violet": "#b45bd6",
+    "Pink": "#e875a5",
+    "Cyan": "#35c9d0",
+    "Lime": "#98c93c",
+    "Brown": "#95613e",
+    "Burgundy": "#8b2635",
+    "Navy": "#233e82",
+    "Olive": "#808532",
+    "Silver": "#b8c2cc",
+    "Charcoal": "#414650",
 }
 
 

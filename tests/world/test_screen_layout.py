@@ -30,6 +30,58 @@ class ScreenLayoutTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         self.root.geometry("350x240")
 
+    def test_six_players_preview_and_reserve_colors(self):
+        from world.maps.player_setup import PLAYER_COLORS
+        from world.maps.unit_markers import marker_ink
+        from world.screens.new_game import show_new_game
+        from world.screens.theme import configure_theme
+
+        def widgets(parent):
+            for widget in parent.winfo_children():
+                yield widget
+                yield from widgets(widget)
+
+        configure_theme(self.root)
+        self.root.geometry("630x540")
+        show_new_game(self.root, Path("."), lambda *_: None, lambda: None)
+        self.root.update()
+        buttons = {
+            w["text"]: w for w in widgets(self.root) if isinstance(w, ttk.Button)
+        }
+        for _ in range(4):
+            buttons["Add player"].invoke()
+        self.root.update()
+        boxes = [
+            w
+            for w in widgets(self.root)
+            if isinstance(w, ttk.Combobox) and w.get() in PLAYER_COLORS
+        ]
+        self.assertEqual(len(boxes), 6)
+        self.assertEqual(len(set(PLAYER_COLORS.values())), 16)
+        boxes[0].set("Charcoal")
+        boxes[0].event_generate("<<ComboboxSelected>>")
+        self.root.update()
+        for box in boxes:
+            self.assertEqual(len(box["values"]), 11)
+            self.assertEqual(set(box["values"]) & {b.get() for b in boxes}, {box.get()})
+            badge = box.master.grid_slaves(row=box.grid_info()["row"], column=0)[0]
+            self.assertEqual(badge["bg"], PLAYER_COLORS[box.get()])
+            self.assertEqual(badge["fg"], marker_ink(badge["bg"]))
+            for widget in (badge, box):
+                self.assertTrue(widget.winfo_viewable())
+                self.assertGreaterEqual(widget.winfo_rootx(), self.root.winfo_rootx())
+                self.assertLessEqual(
+                    widget.winfo_rootx() + widget.winfo_width(),
+                    self.root.winfo_rootx() + 630,
+                )
+                self.assertLessEqual(
+                    widget.winfo_rooty() + widget.winfo_height(),
+                    self.root.winfo_rooty() + 540,
+                )
+        released = boxes[-1].get()
+        buttons["Remove last"].invoke()
+        self.assertIn(released, boxes[0]["values"])
+
     def test_speed_cycles_and_all_views_fit_the_minimum_window(self):
         from world.screens.preferences import settings
         from world.screens.theme import configure_theme

@@ -7,6 +7,7 @@ from ..maps.combat import territory_penalty
 from ..maps.model import WorldState
 from ..maps.unit_markers import marker_ink
 from ..maps.units import STAT_ACTIONS, MapUnit
+from .preferences import settings
 from .theme import INK, MUTED, PANEL, action_button
 
 
@@ -121,10 +122,11 @@ def build_unit_panel(
             text=unit.spec.name
             + (f" · XP {unit.experience}" if unit.experience else "")
         )
+        color = settings(parent).colors(world.players)[owner.player_id]
         owner_label.configure(
             text=f"{player_number} · {owner.name}",
-            bg=owner.color,
-            fg=marker_ink(owner.color),
+            bg=color,
+            fg=marker_ink(color),
         )
         name.configure(text=unit.name)
         pending = bool(unit.recovery or "conquer" in unit.used_actions)

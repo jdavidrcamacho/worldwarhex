@@ -1,6 +1,7 @@
 """Player identity and immutable world state shared by rules, saves, and screens."""
 
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Optional
 
 from ..capitals.names import validate_city_name
@@ -276,10 +277,15 @@ class WorldState:
         """Every seat can inspect every deployed unit."""
         return self.units
 
+    @cached_property
+    def _occupants(self) -> dict[int, MapUnit]:
+        """Index units lazily for this immutable snapshot only."""
+        return {unit.tile_index: unit for unit in self.units}
+
     def unit_at(self, tile: Tile) -> Optional[MapUnit]:
         """Return the unit occupying this map tile, if any."""
         index = self.graph.indices.get(tile)
-        return next((unit for unit in self.units if unit.tile_index == index), None)
+        return self._occupants.get(index)
 
     def update_unit(self, unit: MapUnit) -> "WorldState":
         """Replace the unit at the supplied position during an active game."""

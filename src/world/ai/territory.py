@@ -1,16 +1,14 @@
 """Rank conquest objectives and route units through connected terrain."""
 
 from collections import deque
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
-from ..maps.units import Supply
+from ..maps.units import MapUnit, Supply
 from ..rules.game_mode import GameMode
 from .tactics import cover
 
 if TYPE_CHECKING:
     from ..maps.model import WorldState
-    from ..rules.game_mode import GameMode
-from ..maps.units import MapUnit
 
 
 def targets(world: "WorldState", player_key: str) -> dict[int, int]:
@@ -39,53 +37,65 @@ def targets(world: "WorldState", player_key: str) -> dict[int, int]:
     }
 
 
-def _objectives(
-    world: "WorldState", unit: "MapUnit", objectives: dict[int, int]
+def _firing_positions(
+    world: "WorldState", unit: MapUnit, objectives: dict[int, int]
 ) -> dict[int, int]:
-    """Translate strategic objectives into unoccupied destinations for this unit."""
+    """Score positions against enemies, who stay fixed during friendly movement."""
     terrain = unit.spec.terrain
-    blocked = {other.tile_index for other in world.units}
-    # Destroyers can approach firing positions but never occupy land objectives.
-    objective_tiles = (
-        objectives.copy() if unit.spec.can_conquer or unit.spec.can_deploy else {}
-    )
-    for index in blocked:
-        objective_tiles.pop(index, None)
     adjacent = world.graph.neighbors
-    if unit.kind == "artillery":
-        # Follow the line when there are no enemy batteries or troops in reach.
-        for ally in world.units:
-            if ally.controller == unit.controller and ally.spec.can_conquer:
-                for index in adjacent[ally.tile_index]:
-                    if index not in blocked and world.tiles[index].terrain == "Land":
-                        objective_tiles[index] = 1
+    scores = {}
+    for enemy in world.units:
+        radius = unit.spec.fire_range_against(enemy.spec.terrain)
+        if enemy.controller == unit.controller or (
+            enemy.spec.terrain != terrain and not radius
+        ):
+            continue
+        neighbors = adjacent[enemy.tile_index]
+        positions = (
+            world.graph.reachable(enemy.tile_index, radius) if radius else neighbors
+        )
+        if unit.kind == "artillery":
+            positions = positions.difference(neighbors)
+        score = 8 + objectives.get(enemy.tile_index, 0)
+        for index in positions:
+            if world.tiles[index].terrain == terrain:
+                scores[index] = max(score, scores.get(index, 0))
+    return scores
+
+
+def _objectives(
+    world: "WorldState", unit: MapUnit, objectives: dict[int, int], cache: dict
+) -> dict[int, int]:
+    """Reuse enemy scores for one movement phase, accounting for moving allies."""
+    adjacent = world.graph.neighbors
+    blocked = {other.tile_index for other in world.units}
     if unit.spec.can_deploy:
         shores = {}
-        for index, score in objective_tiles.items():
+        for index, score in objectives.items():
+            if index in blocked:
+                continue
             for sea in adjacent[index]:
                 if world.tiles[sea].terrain == "Sea":
                     shores[sea] = max(score, shores.get(sea, score))
-        objective_tiles = shores
-    else:
-        for enemy in world.units:
-            radius = unit.spec.fire_range_against(enemy.spec.terrain)
-            if enemy.controller == unit.controller or (
-                enemy.spec.terrain != terrain and not radius
-            ):
-                continue
-            firing_positions = (
-                world.graph.reachable(enemy.tile_index, radius)
-                if radius
-                else adjacent[enemy.tile_index]
-            )
-            for index in firing_positions:
-                if unit.kind == "artillery" and index in adjacent[enemy.tile_index]:
-                    continue
-                if world.tiles[index].terrain == terrain and index not in blocked:
-                    score = 8 + objectives.get(enemy.tile_index, 0)
-                    objective_tiles[index] = max(score, objective_tiles.get(index, 0))
+        return shores
 
-    return objective_tiles
+    # Tanks and infantry have the same attack reach and claim objectives.
+    role = "front" if unit.spec.can_conquer else unit.kind
+    if role not in cache:
+        scores = objectives.copy() if unit.spec.can_conquer else {}
+        for index, score in _firing_positions(world, unit, objectives).items():
+            scores[index] = max(scores.get(index, 0), score)
+        cache[role] = scores
+    scores = cache[role].copy()
+    if unit.kind == "artillery":
+        for ally in world.units:
+            if ally.controller == unit.controller and ally.spec.can_conquer:
+                for index in adjacent[ally.tile_index]:
+                    if world.tiles[index].terrain == "Land":
+                        scores.setdefault(index, 1)
+    for index in blocked:
+        scores.pop(index, None)
+    return scores
 
 
 def approach(
@@ -93,6 +103,8 @@ def approach(
     unit: "MapUnit",
     destinations: set[int],
     objectives: dict[int, int],
+    *,
+    position_cache: Optional[dict] = None,
 ) -> int:
     """Return a legal move toward the best reachable objective, or the current tile.
 
@@ -101,7 +113,9 @@ def approach(
     """
     if not destinations:
         return unit.tile_index
-    objective_tiles = _objectives(world, unit, objectives)
+    objective_tiles = _objectives(
+        world, unit, objectives, {} if position_cache is None else position_cache
+    )
     if not objective_tiles:
         return unit.tile_index
     terrain = unit.spec.terrain

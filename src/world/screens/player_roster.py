@@ -13,6 +13,7 @@ from ..maps.player_setup import (
     PLAYER_COLORS,
     PlayerSetup,
 )
+from ..maps.unit_markers import marker_ink
 from .theme import INK, PANEL, action_button
 
 
@@ -34,8 +35,24 @@ def build_player_roster(
         )
     rows = []
 
+    def refresh_colors(_event=None) -> None:
+        """Show each seat number on its color and reserve the choice for that row."""
+        used = {color.get() for _, _, color, _ in rows}
+        for badge, _, color, _ in rows:
+            selected = color.get()
+            shade = PLAYER_COLORS[selected]
+            badge.configure(bg=shade, fg=marker_ink(shade))
+            color.configure(
+                values=tuple(
+                    name
+                    for name in PLAYER_COLORS
+                    if name == selected or name not in used
+                )
+            )
+
     def update_buttons() -> None:
         """Refresh the buttons for the current roster size."""
+        refresh_colors()
         on_resize(len(rows))
         add_button.configure(
             state=tk.NORMAL if len(rows) < MAX_PLAYERS else tk.DISABLED
@@ -53,6 +70,7 @@ def build_player_roster(
             table, values=tuple(PLAYER_COLORS), state="readonly", width=9
         )
         color.set(defaults.color)
+        color.bind("<<ComboboxSelected>>", refresh_colors)
         controller = ttk.Combobox(
             table,
             values=tuple(choices),
@@ -65,7 +83,7 @@ def build_player_roster(
             else f"Computer · {defaults.personality.title()}"
         )
         fields = (
-            tk.Label(table, text=str(row), bg=PANEL, fg=INK),
+            tk.Label(table, text=str(row), width=3, relief="solid", borderwidth=1),
             name,
             color,
             controller,

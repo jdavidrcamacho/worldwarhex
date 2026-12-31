@@ -143,13 +143,16 @@ def manage_military(
 
     # Give units whose routes were blocked one more chance after allies move.
     objectives = targets(world, player_key) if waiting else {}
+    position_cache = {}
     for _ in range(2):
         blocked = []
         for position in waiting:
             tile = world.tiles[position]
             unit = world.unit_at(tile)
             destinations = world.movement_tiles(tile)
-            destination = approach(world, unit, destinations, objectives)
+            destination = approach(
+                world, unit, destinations, objectives, position_cache=position_cache
+            )
             if destination == position:
                 blocked.append(position)
             else:

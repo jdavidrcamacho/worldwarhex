@@ -17,6 +17,16 @@ def _production_record(queue: Production) -> dict:
     return {"pending": queue.pending, "ready": queue.ready, "deployed": queue.deployed}
 
 
+def _unit_record(unit) -> dict:
+    """Keep a migrated claim separate from the current format's legal orders."""
+    if not unit.legacy_claim:
+        return vars(unit)
+    return {
+        **vars(unit),
+        "used_actions": [action for action in unit.used_actions if action != "conquer"],
+    }
+
+
 def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None:
     """Write the current save format and publish it atomically at the destination.
 
@@ -60,7 +70,7 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
             for province in world.provinces
         ],
         "pending_conquests": world.pending_conquests,
-        "units": [vars(unit) for unit in world.units],
+        "units": [_unit_record(unit) for unit in world.units],
         "tiles": [vars(tile) for tile in tiles],
         "players": [
             {

@@ -54,6 +54,7 @@ class MapUnit:
     controller: str = "human"
     experience: int = 0
     entrenched: bool = False
+    legacy_claim: bool = False  # A pre-v8 artillery claim awaiting round resolution.
 
     def __post_init__(self) -> None:
         """Initialize unspecified statistics to their unit type limits."""
@@ -157,6 +158,7 @@ class MapUnit:
             self,
             recovery=(),
             used_actions=(),
+            legacy_claim=False,
             entrenched="defence" in self.recovery,
             **updated,
         )

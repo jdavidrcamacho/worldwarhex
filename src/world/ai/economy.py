@@ -5,6 +5,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ..capitals.resources import CONSTRUCTION_MANPOWER
+from ..maps.production import unit_capacity
 from ..maps.unit_types import UNIT_TYPES
 from ..rules.military import remove_unit
 
@@ -100,13 +101,14 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
         )
         indices.remove(port)
         indices.insert(0, port)
-    slots = world.unit_limit(player) - world.unit_count(player)
+    slots = unit_capacity(len(indices))
     # Deployment moves units between these groups without changing the total.
     army = Counter(u.kind for u in world.units if u.controller == player_key)
     for index in indices:
         queue = world.production_at(world.tiles[index])
         army.update(queue.pending)
         army.update(queue.ready)
+    slots -= sum(army.values())
     remaining = world.remaining_increases(player_key)
 
     def develop(index: int, resources: tuple[str, ...], keep: int = 0) -> None:
@@ -124,17 +126,20 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
                 world = updated
                 remaining -= 1
 
-    if player.personality == "industrial":
+    opening = world.round_number == 1 and not island and not sum(army.values())
+    if player.personality == "industrial" and not opening:
         # Improve three factory sites first, leaving room for food and manpower.
         for index in indices[:3]:
             develop(index, ("energy", "factories"))
+    min_workers = min(spec.manpower_cost for spec in UNIT_TYPES.values())
+    min_plants = min(spec.factory_cost for spec in UNIT_TYPES.values())
     for index in indices:
         site = world.tiles[index]
         develop(index, ("food", "manpower"))
-        # Preserve the first expansion unit unless the controller prefers industry.
+        # All personalities protect their initial infantry order.
         keep = 0
         if (
-            player.personality != "industrial"
+            (opening or player.personality != "industrial")
             and not island
             and not sum(army.values())
             and world.can_produce(site, "infantry")
@@ -158,6 +163,9 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
             if candidate is not world and candidate.can_produce(site, "transport"):
                 world = candidate.produce(site, "transport")
         if slots <= 0:
+            continue
+        workers, plants = world.available_production(site)
+        if workers < min_workers or plants < min_plants:
             continue
         nearby_land = any(
             (province := world.provinces[neighbor]) is not None
@@ -191,7 +199,12 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
                 or army[kind] >= max(1, (army["infantry"] + army["tank"]) // 3)
             ):
                 continue
-            if UNIT_TYPES[kind].terrain in waiting:
+            spec = UNIT_TYPES[kind]
+            if (
+                spec.terrain in waiting
+                or workers < spec.manpower_cost
+                or plants < spec.factory_cost
+            ):
                 continue
             updated = world.produce(site, kind)
             if updated is not world:

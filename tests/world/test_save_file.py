@@ -521,3 +521,27 @@ class SaveFileTests(unittest.TestCase):
         self.assertEqual(mixed.advance().legacy_pending, 0)
         save_world(self.path, loaded)
         self.assertEqual(load_world(self.path), loaded)
+
+    def test_only_migrated_artillery_claims_can_finish(self):
+        index = next(
+            i for i, p in enumerate(self.world.provinces) if p and not p.owner_id
+        )
+        key = self.world.active_player.player_id
+        gun = MapUnit("artillery", index, controller=key, used_actions=("conquer",))
+        claimed = replace(self.world, units=(gun,), pending_conquests=((index, key),))
+        save_world(self.path, claimed)
+        with self.assertRaisesRegex(ValueError, "invalid unit actions"):
+            load_world(self.path)
+        data = json.loads(self.path.read_text())
+        data["units"][0].pop("legacy_claim", None)
+        data["version"] = 7
+        self.path.write_text(json.dumps(data))
+        migrated = load_world(self.path)
+        self.assertTrue(migrated.units[0].legacy_claim)
+        save_world(self.path, migrated)
+        completed = load_world(self.path).next_round()
+        self.assertEqual(completed.provinces[index].owner_id, key)
+        self.assertFalse(completed.units[0].legacy_claim)
+        self.assertFalse(
+            completed.units[0].can_use_action("conquer", completed.round_number)
+        )

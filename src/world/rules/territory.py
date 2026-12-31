@@ -45,6 +45,7 @@ def surviving_claims(world: "WorldState") -> tuple[tuple[int, str], ...]:
         for index, controller in world.pending_conquests
         if (unit := world.unit_at(world.tiles[index])) is not None
         and unit.controller == controller
+        and (unit.spec.can_conquer or (unit.kind == "artillery" and unit.legacy_claim))
         and "conquer" in unit.used_actions
     )
 

@@ -6,12 +6,12 @@ on:
   push:
     tags: ['v*']
   schedule:
-    - cron: '0 0 31 12 *'
+    - cron: '28 10 31 12 *'
       timezone: Europe/Lisbon
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish verified v1.5.0 from main (unchecked checks the build lookup only)"
+        description: "Publish verified v1.6.0 from main (unchecked checks the build lookup only)"
         type: boolean
         default: false
 
@@ -63,7 +63,7 @@ jobs:
       run_id: ${{ steps.lookup.outputs.run_id }}
       sha: ${{ steps.lookup.outputs.sha }}
     steps:
-      - name: Locate the successful v1.5.0 tag build
+      - name: Locate the successful v1.6.0 tag build
         id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,12 +73,12 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == schedule && "$(date +%F)" != 2026-12-31 ]]; then
             exit 0
           fi
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.5.0" --jq .sha)
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.6.0" --jq .sha)
           run_id=$(gh api --method GET \
             "repos/$GITHUB_REPOSITORY/actions/workflows/publish.yml/runs" \
             -f event=push -f head_sha="$sha" -f status=success \
-            --jq '[.workflow_runs[] | select(.display_title == "World War Hex push v1.5.0")][0].id // empty')
-          [[ -n "$run_id" ]] || { echo "::error::No successful v1.5.0 tag build"; exit 1; }
+            --jq '[.workflow_runs[] | select(.display_title == "World War Hex push v1.6.0")][0].id // empty')
+          [[ -n "$run_id" ]] || { echo "::error::No successful v1.6.0 tag build"; exit 1; }
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -96,7 +96,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: world-war-hex-v1.5.0-distributions
+          name: world-war-hex-v1.6.0-distributions
           path: dist/
           github-token: ${{ github.token }}
           run-id: ${{ needs.scheduled-build.outputs.run_id }}
@@ -104,7 +104,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERIFIED_SHA: ${{ needs.scheduled-build.outputs.sha }}
-        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.5.0" --jq .sha)" = "$VERIFIED_SHA"
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.6.0" --jq .sha)" = "$VERIFIED_SHA"
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github-release:
@@ -116,20 +116,20 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: world-war-hex-v1.5.0-distributions
+          name: world-war-hex-v1.6.0-distributions
           path: dist/
           github-token: ${{ github.token }}
           run-id: ${{ needs.scheduled-build.outputs.run_id }}
-      - name: Create GitHub release v1.5.0
+      - name: Create GitHub release v1.6.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.5.0 \
-            dist/world_war_hex-1.5.0-py3-none-any.whl \
-            dist/world_war_hex-1.5.0.tar.gz \
+          gh release create v1.6.0 \
+            dist/world_war_hex-1.6.0-py3-none-any.whl \
+            dist/world_war_hex-1.6.0.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "World War Hex 1.5.0" \
+            --title "World War Hex 1.6.0" \
             --latest \
-            --notes "Running make now displays help. Use make run-wwh to launch the game from source." \
+            --notes "Choose from 16 player colors, explore the revised economy and artillery rules, and run configurable AI simulations. Save format 8 reads formats 6 and 7. Keep a separate save for older builds." \
             --generate-notes

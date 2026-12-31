@@ -15,7 +15,8 @@ def marker_ink(color: str) -> str:
     luminance = sum(
         value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722))
     )
-    return "#10171a" if luminance > 0.20 else "#ffffff"
+    # Choose the larger relative luminance contrast for rank and unit labels.
+    return "#000000" if (luminance + 0.05) ** 2 > 1.05 * 0.05 else "#ffffff"
 
 
 def draw_unit_marker(

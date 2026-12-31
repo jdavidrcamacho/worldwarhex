@@ -13,6 +13,7 @@ from ..maps.combat_overlay import CombatFlash
 from ..maps.display import MODES
 from ..maps.hexes import Tile
 from ..maps.model import Player, WorldState
+from ..maps.unit_markers import marker_ink
 from ..maps.unit_types import UNIT_TYPES
 from ..maps.units import STAT_ACTIONS, MapUnit, validate_unit_name
 from ..maps.viewport import MapViewport
@@ -674,16 +675,17 @@ def show_game(
     def show_turn(round_number: int, player: Player) -> None:
         """Paint each seat before its orders run, including automatic computer turns."""
         round_label.configure(text=f"Round {round_number}")
-        active_label.configure(
-            text=f"({player.name})", fg=display.colors(world.players)[player.player_id]
-        )
+        color = display.colors(world.players)[player.player_id]
+        active_label.configure(text=f"({player.name})", bg=color, fg=marker_ink(color))
         turn_info.update_idletasks()
 
     def refresh_turn() -> None:
         """Show the active player or the next computer to play in spectator mode."""
         if world.result:
             round_label.configure(text=f"Round {world.round_number}")
-            active_label.configure(text=result_text(), fg=INK)
+            active_label.configure(
+                text=result_text(), bg=round_label["bg"], fg=round_label["fg"]
+            )
             next_button.configure(text="Results", command=show_result)
             return
         player = (
@@ -739,7 +741,9 @@ def show_game(
     def announce_step(step: Step) -> None:
         if step.player is None:
             round_label.configure(text=f"Round {step.world.round_number}")
-            active_label.configure(text="Round resolved", fg=INK)
+            active_label.configure(
+                text="Round resolved", bg=round_label["bg"], fg=round_label["fg"]
+            )
             counts.configure(text="")
             return
         update_resources(step.world, step.player)

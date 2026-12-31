@@ -109,7 +109,9 @@ def decode_world(data: dict) -> WorldState:
     ):
         raise ValueError("The save file has an invalid active player.")
     try:
-        map_units = load_units(records, tiles, round_number, player_keys)
+        map_units = load_units(
+            records, tiles, round_number, player_keys, version=version
+        )
     except TypeError as error:
         raise ValueError("The save file has invalid unit data.") from error
     history = data.get("history", [])

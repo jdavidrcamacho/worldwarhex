@@ -144,10 +144,10 @@ class TacticalTests(unittest.TestCase):
             after = self.play(world)
             self.assertEqual("attack" in after.units[0].used_actions, expected)
 
-    def test_opening_industry_competes_with_infantry_for_workers(self):
+    def test_opening_industry_preserves_first_infantry(self):
         for style, orders, capacity in (
             ("balanced", ("infantry",), (0, 0)),
-            ("industrial", (), (800, 12)),
+            ("industrial", ("infantry",), (0, 0)),
         ):
             world = position([(0, i) for i in range(5)], (), style=style)
             after = manage_economy(world, "ai")
@@ -166,7 +166,7 @@ class TacticalTests(unittest.TestCase):
                         world.provinces[i], resources=CapitalResources(300, 300, 0, 0)
                     ),
                 )
-            after = manage_economy(world, "ai")
+            after = manage_economy(replace(world, round_number=2), "ai")
             self.assertEqual(after.provinces[2].resources.factories, factories)
             self.assertEqual(after.remaining_increases("ai"), 0)
 
@@ -180,3 +180,14 @@ class TacticalTests(unittest.TestCase):
         self.assertEqual(approach(front, gun, {1}, {1: 20}), 1)
         close = position(points, (gun, replace(enemy, tile_index=2)))
         self.assertEqual(approach(close, gun, {1}, {1: 20}), 0)
+
+    def test_movement_cache_tracks_occupied_and_vacated_targets(self):
+        mover = computer(0)
+        ally = computer(2, "tank")
+        world = position([(0, i) for i in range(5)], (mover, ally))
+        cache = {}
+        self.assertEqual(approach(world, mover, {1}, {2: 8}, position_cache=cache), 0)
+        moved = world.move(world.tiles[2], 3)
+        self.assertEqual(approach(moved, mover, {1}, {2: 8}, position_cache=cache), 1)
+        self.assertIs(world.unit_at(world.tiles[2]), ally)
+        self.assertIsNone(moved.unit_at(moved.tiles[2]))

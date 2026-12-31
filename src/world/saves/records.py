@@ -51,7 +51,12 @@ def load_tiles(records: list[dict]) -> list[Tile]:
 
 
 def load_units(
-    records: list[dict], tiles: list[Tile], round_number: int, player_keys: set[str]
+    records: list[dict],
+    tiles: list[Tile],
+    round_number: int,
+    player_keys: set[str],
+    *,
+    version: int = 8,
 ) -> tuple[MapUnit, ...]:
     """Decode unit records and validate stats, actions, ownership, and unique placement."""
     if not isinstance(records, list):
@@ -60,7 +65,12 @@ def load_units(
     occupied = set()
     for record in records:
         if isinstance(record, dict):
-            record = {"experience": 0, "entrenched": False, **record}
+            record = {
+                "legacy_claim": False,
+                "experience": 0,
+                "entrenched": False,
+                **record,
+            }
         if (
             not isinstance(record, dict)
             or record.keys() != MapUnit.__dataclass_fields__.keys()
@@ -95,13 +105,23 @@ def load_units(
             not isinstance(used_actions, list)
             or any(action not in ROUND_ACTIONS for action in used_actions)
             or len(set(used_actions)) != len(used_actions)
-            # Existing artillery claims can finish when loading a pre-v8 round.
-            or (
-                "conquer" in used_actions
-                and not spec.can_conquer
-                and kind != "artillery"
-            )
             or ("deploy" in used_actions and not spec.can_deploy)
+        ):
+            raise ValueError("The save file has invalid unit actions.")
+        # A v6/v7 artillery order can resolve once. Subsequent saves carry
+        # only a migration marker, never a new artillery conquest order.
+        if version < 8:
+            record["legacy_claim"] = kind == "artillery" and "conquer" in used_actions
+        elif "conquer" in used_actions and not spec.can_conquer:
+            raise ValueError("The save file has invalid unit actions.")
+        if type(record["legacy_claim"]) is not bool or (
+            record["legacy_claim"] and kind != "artillery"
+        ):
+            raise ValueError("The save file has invalid legacy orders.")
+        if version >= 8 and record["legacy_claim"]:
+            used_actions = [*used_actions, "conquer"]
+        if "conquer" in used_actions and not (
+            spec.can_conquer or record["legacy_claim"]
         ):
             raise ValueError("The save file has invalid unit actions.")
         record["used_actions"] = tuple(used_actions)

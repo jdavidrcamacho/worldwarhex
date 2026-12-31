@@ -35,7 +35,10 @@ world-war-hex
 
 - Choose **Skirmish** to start a **New Game** or use **Load Game** to resume a save.
   In a new game, name the world, choose a map type and size, and set each
-  player's name, color, and controller.
+  player's name, color, and controller. The numbered badge previews the selected
+  color. Choose from 16 colors. Each player's menu excludes colors taken by
+  other seats. The Colour-blind palette in Settings overrides these colors during
+  play without changing the saved roster.
 
 - Click a hex to inspect the province, or click a unit marker to give it orders.
 
@@ -80,9 +83,22 @@ limit is 300. For a larger comparison, use a fresh output filename each time.
 make run-simulation ARGS='--maps Land Pangaea Archipelago "Three continents" --sizes small medium --seed 0 --seeds 100 --output /tmp/balance.jsonl'
 ```
 
+Choose **Capture the Capital**, **World Domination** or **Total Conquest**.
+Use `--players` for two to six seats or list one personality per seat. With
+no explicit list, larger rosters cycle through the four personalities.
+Each seed runs one rotation per player unless you set `--rotations`.
+
+```sh
+make run-simulation ARGS='--mode "World Domination" --territory-percent 75 --players 6'
+make run-simulation ARGS='--mode "Total Conquest" --personalities industrial aggressive --seeds 5'
+```
+
 Repeat the same seeds, rotations and round limit across builds to compare results.
-The console reports win rates over all games, draws, timeouts and mean rounds
-including capped games. Each JSON line records a match with per-player
+The console reports win rates per seat and personality appearance, draws,
+timeout rates, mean rounds including capped games, and mean runtime. Territory
+averages at rounds 10, 25, 50 and 100 use games reaching that round. Combat
+loss ratios count completed units plus successful landings for infantry.
+Each JSON line records a match with per-player
 production, first completion rounds, combat losses by type, landings, upgrades,
 final territory and factories, and the largest territory gap to the leader
 while still holding land. Total losses also include units removed on elimination

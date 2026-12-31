@@ -3,7 +3,7 @@
 import tkinter as tk
 from typing import Callable, Optional
 
-from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
+from ..capitals.resources import CapitalResources
 from ..rules.economy import ROUND_INCREASE_LIMIT
 from .icons import make_icon
 from .theme import INK, MUTED, action_button
@@ -34,7 +34,9 @@ def build_hex_stats(
         fg=INK,
         font=("TkDefaultFont", 10, "bold"),
     ).grid(row=0, column=0, sticky="w", pady=(1, 2))
-    for row, resource in enumerate(RESOURCE_FIELDS, start=1):
+    # Show and increase capacity before the resources that depend on it.
+    resource_order = ("food", "energy", "manpower", "factories")
+    for row, resource in enumerate(resource_order, start=1):
         gap = (0, 0)
         icon = make_icon(stats, resource)
         name = tk.Label(
@@ -65,16 +67,15 @@ def build_hex_stats(
         button.grid(row=row, column=2, sticky="ew", pady=gap)
         buttons[resource] = button
 
-    # Increase capacity before trying the resources that depend on it.
     increase_all = action_button(
         stats,
         text="Increase all",
         width=0,
         compact=True,
-        command=lambda: on_increase(("food", "energy", "manpower", "factories")),
+        command=lambda: on_increase(resource_order),
     )
     increase_all.grid(
-        row=len(RESOURCE_FIELDS) + 1, column=1, columnspan=2, sticky="e", pady=(2, 2)
+        row=len(resource_order) + 1, column=1, columnspan=2, sticky="e", pady=(2, 2)
     )
     budget = tk.Label(stats, bg=background, fg=MUTED, anchor="e")
     budget.grid(row=0, column=1, columnspan=2, sticky="e")

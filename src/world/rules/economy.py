@@ -3,6 +3,7 @@
 from dataclasses import replace
 from typing import TYPE_CHECKING, Optional
 
+from ..capitals.resources import CONSTRUCTION_MANPOWER
 from ..maps.hexes import Tile
 
 if TYPE_CHECKING:
@@ -38,7 +39,9 @@ def increase_resource(
     province = world.province_at(tile)
     if (
         resource in province.increases
-        or not province.resources.can_increase(resource)
+        or not province.resources.can_increase(
+            resource, world.available_production(tile)[0]
+        )
         or not remaining_increases(world, province.owner_id)
     ):
         return world
@@ -48,5 +51,7 @@ def increase_resource(
             province,
             resources=province.resources.increase(resource),
             increases=province.increases | {resource},
+            construction_manpower=province.construction_manpower
+            + CONSTRUCTION_MANPOWER.get(resource, 0),
         ),
     )

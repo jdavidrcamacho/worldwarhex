@@ -95,7 +95,12 @@ def load_units(
             not isinstance(used_actions, list)
             or any(action not in ROUND_ACTIONS for action in used_actions)
             or len(set(used_actions)) != len(used_actions)
-            or ("conquer" in used_actions and not spec.can_conquer)
+            # Existing artillery claims can finish when loading a pre-v8 round.
+            or (
+                "conquer" in used_actions
+                and not spec.can_conquer
+                and kind != "artillery"
+            )
             or ("deploy" in used_actions and not spec.can_deploy)
         ):
             raise ValueError("The save file has invalid unit actions.")
@@ -143,10 +148,13 @@ def load_units(
     return tuple(units)
 
 
-def load_production(data: dict) -> Production:
+def load_production(data: dict, *, version: int) -> Production:
     """Restore pending, ready, and deployed lists using current unit kinds."""
     stages = ("pending", "ready", "deployed")
-    if not isinstance(data, dict) or data.keys() - {"legacy_tanks"} != set(stages):
+    if not isinstance(data, dict) or data.keys() - {
+        "legacy_tanks",
+        "legacy_pending",
+    } != set(stages):
         raise ValueError("The save file has invalid production data.")
     orders = {}
     for stage in stages:
@@ -156,7 +164,12 @@ def load_production(data: dict) -> Production:
         ):
             raise ValueError("The save file has invalid production data.")
         orders[stage] = tuple(units)
+    prefix = len(orders["pending"]) if version < 8 else data.get("legacy_pending", 0)
+    if type(prefix) is not int or not 0 <= prefix <= len(orders["pending"]):
+        raise ValueError("The save file has an invalid production reservation.")
     legacy = data.get("legacy_tanks", 0)
-    if type(legacy) is not int or not 0 <= legacy <= orders["pending"].count("tank"):
+    if type(legacy) is not int or not 0 <= legacy <= orders["pending"][:prefix].count(
+        "tank"
+    ):
         raise ValueError("The save file has an invalid tank reservation.")
-    return Production(**orders, legacy_tanks=legacy)
+    return Production(**orders, legacy_tanks=legacy, legacy_pending=prefix)

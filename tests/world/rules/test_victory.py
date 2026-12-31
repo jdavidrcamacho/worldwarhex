@@ -18,6 +18,14 @@ from world.save_file import load_world, save_world
 
 
 class VictoryTests(unittest.TestCase):
+    def test_saved_modes_use_current_display_names(self):
+        for key, label in (
+            ("capital_conquest", "Capture the Capital"),
+            ("total_conquest", "Total Conquest"),
+            ("territorial_domination", "World Domination · 75%"),
+        ):
+            self.assertEqual(VictorySettings(GameMode(key), 75).label, label)
+
     def setUp(self):
         self.world = generate_world(Random(42), size=(28, 18), map_type=LAND_ONLY)
         self.a, self.b = self.world.players

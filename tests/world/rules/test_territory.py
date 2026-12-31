@@ -44,12 +44,14 @@ class TerritoryTests(unittest.TestCase):
         self.assertEqual(queued.owner(self.target).player_id, "computer")
         captured = queued.next_round()
         self.assertEqual(captured.owner(self.target).player_id, "human")
-        self.assertEqual(captured.resources_at(self.target), CapitalResources())
+        self.assertEqual(
+            captured.resources_at(self.target), CapitalResources(900, 1000, 900, 8)
+        )
         self.assertEqual(captured.production_at(self.target), Production())
         self.assertEqual(captured.unit_limit(captured.players[0]), 2)
         self.assertEqual(captured.unit_limit(captured.players[1]), 1)
         self.assertIn(guard, captured.units)
-        self.assertTrue(captured.can_produce(self.target, "infantry"))
+        self.assertFalse(captured.can_produce(self.target, "infantry"))
 
     def test_killing_conqueror_cancels_the_order(self):
         world = replace(

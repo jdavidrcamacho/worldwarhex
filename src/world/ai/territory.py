@@ -47,11 +47,18 @@ def _objectives(
     blocked = {other.tile_index for other in world.units}
     # Destroyers can approach firing positions but never occupy land objectives.
     objective_tiles = (
-        objectives.copy() if terrain == "Land" or unit.spec.can_deploy else {}
+        objectives.copy() if unit.spec.can_conquer or unit.spec.can_deploy else {}
     )
     for index in blocked:
         objective_tiles.pop(index, None)
     adjacent = world.graph.neighbors
+    if unit.kind == "artillery":
+        # Follow the line when there are no enemy batteries or troops in reach.
+        for ally in world.units:
+            if ally.controller == unit.controller and ally.spec.can_conquer:
+                for index in adjacent[ally.tile_index]:
+                    if index not in blocked and world.tiles[index].terrain == "Land":
+                        objective_tiles[index] = 1
     if unit.spec.can_deploy:
         shores = {}
         for index, score in objective_tiles.items():
@@ -72,6 +79,8 @@ def _objectives(
                 else adjacent[enemy.tile_index]
             )
             for index in firing_positions:
+                if unit.kind == "artillery" and index in adjacent[enemy.tile_index]:
+                    continue
                 if world.tiles[index].terrain == terrain and index not in blocked:
                     score = 8 + objectives.get(enemy.tile_index, 0)
                     objective_tiles[index] = max(score, objective_tiles.get(index, 0))
@@ -100,6 +109,12 @@ def approach(
     seen = {
         other.tile_index for other in world.units if other.controller != unit.controller
     }
+    if unit.kind == "artillery":
+        destinations = {
+            step for step in destinations if seen.isdisjoint(adjacent[step])
+        }
+        if not destinations:
+            return unit.tile_index
     # Rate the actual first move, even when the objective is several turns away.
     # Ships must be free to cross open water between islands.
     adjustment = {}

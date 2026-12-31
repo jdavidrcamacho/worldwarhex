@@ -306,6 +306,22 @@ class SaveFileTests(unittest.TestCase):
             1200,
         )
 
+    def test_old_industry_orders_remain_free_and_new_reservations_are_checked(self):
+        home = self.world.active_player.start
+        world = self.world.increase_resource("energy").increase_resource("factories")
+        save_world(self.path, world)
+        payload = json.loads(self.path.read_text())
+        province = payload["provinces"][world.graph.index(home)]
+        province["production"]["pending"] = ["infantry"]
+        self.path.write_text(json.dumps(payload))
+        with self.assertRaisesRegex(ValueError, "invalid production"):
+            load_world(self.path)
+        del province["construction_manpower"]
+        self.path.write_text(json.dumps(payload))
+        loaded = load_world(self.path)
+        self.assertEqual(loaded.available_production(), (0, 2))
+        self.assertEqual(loaded.next_round().available_production(), (1000, 12))
+
     def test_unit_orders_survive_loading(self):
         home = self.world.players[0].start
         queued = self.world.produce(home, "infantry")
@@ -443,6 +459,8 @@ class SaveFileTests(unittest.TestCase):
         data = json.loads(self.path.read_text())
         for player in data["players"]:
             del player["personality"]
+        data["version"] = 6
+        data["statistics"]["players"][0]["manpower_used"] = 500
         # Both 1.2.0 and 1.2.2 saved v6 files without personalities.
         for price in (25, 40):
             data["statistics"]["players"][0]["factories_used"] = price
@@ -484,3 +502,22 @@ class SaveFileTests(unittest.TestCase):
         save_world(self.path, replace(world, units=(unit,)))
         with self.assertRaisesRegex(ValueError, "maximum army"):
             load_world(self.path)
+
+    def test_old_orders_keep_prices_alongside_new_orders(self):
+        home = self.world.active_player.start
+        province = replace(
+            self.world.province_at(home),
+            resources=CapitalResources(1100, 1100, 5500, 55),
+        )
+        queued = self.world.with_province(home, province).produce(home, "tank")
+        save_world(self.path, queued)
+        data = json.loads(self.path.read_text())
+        data["version"] = 7
+        self.path.write_text(json.dumps(data))
+        loaded = load_world(self.path)
+        self.assertEqual(loaded.available_production(home), (600, 30))
+        mixed = loaded.production_at(home).queue("tank")
+        self.assertEqual(mixed.available(1100, 55), (0, 0))
+        self.assertEqual(mixed.advance().legacy_pending, 0)
+        save_world(self.path, loaded)
+        self.assertEqual(load_world(self.path), loaded)

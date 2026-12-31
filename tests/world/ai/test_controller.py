@@ -76,14 +76,14 @@ class ComputerTurnTests(unittest.TestCase):
         world = WorldState(tiles, players, units=(MapUnit("infantry", 4),))
         for i in range(4):
             resources = (
-                CapitalResources(500, 500, 2300, 23) if i == 3 else CapitalResources()
+                CapitalResources(800, 800, 2800, 28) if i == 3 else CapitalResources()
             )
             world = world.with_province(
                 tiles[i],
                 replace(world.provinces[i], owner_id="computer", resources=resources),
             )
         updated = play_computer_turn(world, "computer")
-        self.assertEqual(updated.resources_at(tiles[3]).factories, 25)
+        self.assertEqual(updated.resources_at(tiles[3]).factories, 30)
         self.assertEqual(updated.production_at(tiles[3]).pending, ("tank",))
 
     def test_computer_counts_artillery_orders_across_provinces(self):

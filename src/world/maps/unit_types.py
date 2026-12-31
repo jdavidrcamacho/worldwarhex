@@ -47,13 +47,12 @@ UNIT_TYPES = {
         "Artillery Division",
         "Land",
         "●",
-        300,
+        400,
         20,
         60,
         90,
         20,
         1,
-        can_conquer=True,
         can_entrench=True,
         fire_range=2,
     ),
@@ -61,8 +60,8 @@ UNIT_TYPES = {
         "Tank Division",
         "Land",
         "⬭",
-        500,
-        25,
+        600,
+        30,
         120,
         100,
         60,
@@ -71,9 +70,9 @@ UNIT_TYPES = {
         can_entrench=True,
     ),
     "transport": UnitType(
-        "Transport", "Sea", "T", 500, 20, 100, 10, 30, 3, can_deploy=True
+        "Transport", "Sea", "T", 800, 20, 100, 10, 30, 3, can_deploy=True
     ),
     "destroyer": UnitType(
-        "Destroyer", "Sea", "DD", 300, 40, 120, 100, 80, 3, fire_range=2
+        "Destroyer", "Sea", "DD", 300, 35, 120, 100, 80, 3, fire_range=2
     ),
 }

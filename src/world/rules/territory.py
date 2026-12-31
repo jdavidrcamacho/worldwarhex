@@ -66,12 +66,23 @@ def resolve_conquests(world: "WorldState") -> tuple["WorldState", set[str]]:
             province.owner_id or "",
             f"captured hex {index + 1}" + (" (capital)" if province.capital_of else ""),
         )
+        resources = province.resources
+        if province.owner_id is not None and province.owner_id != owner_id:
+            resources = replace(
+                resources,
+                manpower=resources.manpower * 9 // 10,
+                energy=resources.energy * 9 // 10,
+                factories=resources.factories * 4 // 5,
+            )
         provinces[index] = replace(
             province,
             owner_id=owner_id,
             capital_of=None,
             former_city_name=world.city_name(world.tiles[index]),
             production=Production(),
+            resources=resources,
+            construction_manpower=0,
+            increases=frozenset(),
         )
     return replace(
         world, provinces=tuple(provinces), pending_conquests=()

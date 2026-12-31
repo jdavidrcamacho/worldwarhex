@@ -56,7 +56,9 @@ class ConquestTests(unittest.TestCase):
         target = raised.tiles[1]
         self.assertIs(raised.increase_resource("energy", target), raised)
         self.assertEqual(raised.increases_at(self.home), frozenset())
-        producing = raised.produce(target, "infantry")
+        self.assertEqual(raised.available_production(target), (799, 11))
+        self.assertIs(raised.produce(target, "infantry"), raised)
+        producing = raised.next_round().produce(target, "infantry")
         self.assertEqual(producing.production_at(target).pending, ("infantry",))
         self.assertEqual(producing.available_production(target), (99, 1))
         self.assertEqual(producing.available_production(self.home), (1000, 10))
@@ -80,3 +82,12 @@ class ConquestTests(unittest.TestCase):
         captured = computer.conquer(self.target).next_round()
         self.assertIs(captured.owner(self.target), captured.players[1])
         self.assertFalse(captured.can_produce(self.target, "infantry"))
+
+    def test_artillery_cannot_claim_and_neutral_land_keeps_resources(self):
+        world = replace(self.world, units=(MapUnit("artillery", 1),))
+        self.assertIsNone(world.units[0].secondary_action)
+        self.assertIs(world.conquer(self.target), world)
+        captured = self.world.conquer(self.target).next_round()
+        self.assertEqual(
+            captured.resources_at(self.target), self.world.resources_at(self.target)
+        )

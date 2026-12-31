@@ -17,3 +17,4 @@ class Province:
     production: Production = Production()
     increases: frozenset[str] = frozenset()
     former_city_name: Optional[str] = None
+    construction_manpower: int = 0  # Reserved locally until the round ends.

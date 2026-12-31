@@ -7,6 +7,7 @@ from math import sqrt
 from world.ai.economy import manage_economy
 from world.ai.military import manage_military
 from world.ai.territory import approach
+from world.capitals.resources import CapitalResources
 from world.maps.hexes import Tile
 from world.maps.model import Player, WorldState
 from world.maps.units import MapUnit
@@ -143,9 +144,39 @@ class TacticalTests(unittest.TestCase):
             after = self.play(world)
             self.assertEqual("attack" in after.units[0].used_actions, expected)
 
+    def test_opening_industry_competes_with_infantry_for_workers(self):
+        for style, orders, capacity in (
+            ("balanced", ("infantry",), (0, 0)),
+            ("industrial", (), (800, 12)),
+        ):
+            world = position([(0, i) for i in range(5)], (), style=style)
+            after = manage_economy(world, "ai")
+            home = world.tiles[0]
+            self.assertEqual(after.production_at(home).pending, orders)
+            self.assertEqual(after.available_production(home), capacity)
+
     def test_industrial_spreads_factory_investment_under_same_budget(self):
         for style, factories in (("balanced", 0), ("industrial", 2)):
             world = position([(0, i) for i in range(5)], (), (1, 2, 3), style)
+            # Each industrial site has workers but needs energy and factories.
+            for i in (1, 2, 3):
+                world = world.with_province(
+                    world.tiles[i],
+                    replace(
+                        world.provinces[i], resources=CapitalResources(300, 300, 0, 0)
+                    ),
+                )
             after = manage_economy(world, "ai")
             self.assertEqual(after.provinces[2].resources.factories, factories)
             self.assertEqual(after.remaining_increases("ai"), 0)
+
+    def test_artillery_seeks_range_two_and_ignores_empty_claims(self):
+        gun = computer(0, "artillery")
+        points = [(i, 0) for i in range(4)]
+        empty = position(points, (gun,))
+        self.assertEqual(approach(empty, gun, {1}, {1: 20}), 0)
+        enemy = MapUnit("infantry", 3, controller="human")
+        front = position(points, (gun, enemy))
+        self.assertEqual(approach(front, gun, {1}, {1: 20}), 1)
+        close = position(points, (gun, replace(enemy, tile_index=2)))
+        self.assertEqual(approach(close, gun, {1}, {1: 20}), 0)

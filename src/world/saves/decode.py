@@ -13,14 +13,13 @@ from ..maps.player_setup import (
     PERSONALITIES,
     validate_player_name,
 )
-from ..maps.production import LEGACY_TANK_PREMIUM
+from ..maps.production import LEGACY_TANK_PREMIUM, PREVIOUS_COSTS
 from ..maps.statistics import PlayerStatistics
-from ..maps.unit_types import UNIT_TYPES
 from ..rules.game_mode import GameMode, VictorySettings
 from .province_state import decode_provinces
 from .records import load_tiles, load_units
 
-SAVE_VERSION = 7
+SAVE_VERSION = 8
 
 
 def decode_world(data: dict) -> WorldState:
@@ -30,12 +29,12 @@ def decode_world(data: dict) -> WorldState:
     """
     try:
         version = data["version"]
-        if type(version) is not int or version not in (6, SAVE_VERSION):
+        if type(version) is not int or version not in (6, 7, SAVE_VERSION):
             raise ValueError(
                 "This save file uses an unsupported version. Start a new game with this build."
             )
         settings = VictorySettings()
-        if version == 7:
+        if version >= 7:
             raw = data["victory_settings"]
             settings = VictorySettings(GameMode(raw["mode"]), raw["territory_percent"])
         round_number = data["round"]
@@ -172,7 +171,11 @@ def decode_world(data: dict) -> WorldState:
         statistics=tuple(PlayerStatistics(**entry) for entry in entries),
         statistics_start_round=start,
     )
-    if start is None and all("personality" not in p for p in roster):
+    if (
+        data["version"] < 8
+        and start is None
+        and all("personality" not in p for p in roster)
+    ):
         world = _restore_tank_reservations(world)
     return world
 
@@ -192,8 +195,8 @@ def _restore_tank_reservations(world: WorldState) -> WorldState:
         orders = completed + [k for _, q in queues for k in q.pending]
         if (
             len(completed) != stats.units_built
-            or sum(UNIT_TYPES[k].manpower_cost for k in orders) != stats.manpower_used
-            or sum(UNIT_TYPES[k].factory_cost for k in orders)
+            or sum(PREVIOUS_COSTS[k][0] for k in orders) != stats.manpower_used
+            or sum(PREVIOUS_COSTS[k][1] for k in orders)
             + orders.count("tank") * LEGACY_TANK_PREMIUM
             != stats.factories_used
             or any(

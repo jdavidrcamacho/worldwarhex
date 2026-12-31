@@ -117,7 +117,7 @@ class ProductionTests(unittest.TestCase):
             computer_order.production_at(self.enemy).pending, ("transport",)
         )
         self.assertEqual(computer_order.available_production(self.home), (1000, 20))
-        self.assertEqual(computer_order.available_production(self.enemy), (500, 0))
+        self.assertEqual(computer_order.available_production(self.enemy), (200, 0))
         self.assertEqual(computer_order.unit_count(self.computer), 1)
         self.assertEqual(computer_order.player_unit_count, 0)
         self.assertIs(self.world.produce(self.sea, "transport"), self.world)
@@ -178,12 +178,12 @@ class ProductionTests(unittest.TestCase):
         world = self.world
         for number in range(1, 16):
             resources = world.resources_at(self.home)
-            self.assertEqual(resources.development_rounds(500, 40), 16 - number)
+            self.assertEqual(resources.development_rounds(300, 35), max(0, 14 - number))
             for resource in ("food", "energy", "manpower", "factories"):
                 world = world.increase_resource(resource, self.home)
-            self.assertTrue(world.can_produce(self.home, "infantry"))
+            self.assertEqual(world.can_produce(self.home, "infantry"), number >= 3)
             for kind in ("artillery", "transport"):
                 self.assertEqual(world.can_produce(self.home, kind), number >= 5)
-            self.assertEqual(world.can_produce(self.home, "tank"), number >= 8)
-            self.assertEqual(world.can_produce(self.home, "destroyer"), number >= 15)
+            self.assertEqual(world.can_produce(self.home, "tank"), number >= 10)
+            self.assertEqual(world.can_produce(self.home, "destroyer"), number >= 13)
             world = world.next_round()

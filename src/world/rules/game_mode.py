@@ -11,7 +11,12 @@ class GameMode(str, Enum):
 
     @property
     def label(self):
-        return self.value.replace("_", " ").title()
+        """Keep display names independent of the identifiers stored in saves."""
+        return {
+            GameMode.CAPITAL_CONQUEST: "Capture the Capital",
+            GameMode.TOTAL_CONQUEST: "Total Conquest",
+            GameMode.TERRITORIAL_DOMINATION: "World Domination",
+        }[self]
 
 
 @dataclass(frozen=True)

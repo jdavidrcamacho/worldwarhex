@@ -11,8 +11,8 @@ from .saves.decode import SAVE_VERSION, decode_world
 
 
 def _production_record(queue: Production) -> dict:
-    """Keep the original v6 queue shape unless an old reservation is still active."""
-    if queue.legacy_tanks:
+    """Persist historical prices only while those orders are pending."""
+    if queue.legacy_pending:
         return vars(queue)
     return {"pending": queue.pending, "ready": queue.ready, "deployed": queue.deployed}
 
@@ -49,6 +49,11 @@ def save_world(path: Path, world: WorldState, *, overwrite: bool = True) -> None
                 "resources": vars(province.resources),
                 "production": _production_record(province.production),
                 "increases": sorted(province.increases),
+                **(
+                    {"construction_manpower": province.construction_manpower}
+                    if province.construction_manpower
+                    else {}
+                ),
             }
             if province
             else None

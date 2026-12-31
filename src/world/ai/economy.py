@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from ..capitals.resources import CONSTRUCTION_MANPOWER
 from ..maps.unit_types import UNIT_TYPES
 from ..rules.military import remove_unit
 
@@ -108,12 +109,17 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
         army.update(queue.ready)
     remaining = world.remaining_increases(player_key)
 
-    def develop(index: int, resources: tuple[str, ...]) -> None:
+    def develop(index: int, resources: tuple[str, ...], keep: int = 0) -> None:
         nonlocal world, remaining
         for resource in resources:
             if not remaining:
                 break
-            updated = world.increase_resource(resource, world.tiles[index])
+            tile = world.tiles[index]
+            if keep:
+                available, _ = world.available_production(tile)
+                if available - CONSTRUCTION_MANPOWER.get(resource, 0) < keep:
+                    continue
+            updated = world.increase_resource(resource, tile)
             if updated is not world:
                 world = updated
                 remaining -= 1
@@ -123,8 +129,18 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
         for index in indices[:3]:
             develop(index, ("energy", "factories"))
     for index in indices:
-        develop(index, ("food", "energy", "manpower", "factories"))
         site = world.tiles[index]
+        develop(index, ("food", "manpower"))
+        # Preserve the first expansion unit unless the controller prefers industry.
+        keep = 0
+        if (
+            player.personality != "industrial"
+            and not island
+            and not sum(army.values())
+            and world.can_produce(site, "infantry")
+        ):
+            keep = UNIT_TYPES["infantry"].manpower_cost
+        develop(index, ("energy", "factories"), keep)
         for kind in world.production_at(site).ready:
             destinations = world.deployment_tiles(site, kind)
             if destinations:
@@ -170,8 +186,9 @@ def manage_economy(world: "WorldState", player_key: str) -> "WorldState":
         waiting = {UNIT_TYPES[k].terrain for k in world.production_at(site).ready}
         for kind in choices:
             # Allow one early battery, then require three front-line units per battery.
-            if kind == "artillery" and army[kind] >= max(
-                1, (army["infantry"] + army["tank"]) // 3
+            if kind == "artillery" and (
+                not (army["infantry"] + army["tank"])
+                or army[kind] >= max(1, (army["infantry"] + army["tank"]) // 3)
             ):
                 continue
             if UNIT_TYPES[kind].terrain in waiting:

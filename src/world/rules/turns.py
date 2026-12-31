@@ -129,6 +129,7 @@ def resolve_round(world: "WorldState") -> "WorldState":
                 province,
                 production=province.production.advance(),
                 increases=frozenset(),
+                construction_manpower=0,
             )
             if province and (province.production.pending or province.increases)
             else province

@@ -47,13 +47,74 @@ Each controlled tile adds one unit slot, up to 35 per player.
 
 - Open **Statistics** to compare players.
 
+## Unit costs and conquest
+
+| Unit | Manpower | Factories |
+| --- | ---: | ---: |
+| Infantry | 1,000 | 10 |
+| Artillery | 400 | 20 |
+| Tank | 600 | 30 |
+| Transport | 800 | 20 |
+| Destroyer | 300 | 35 |
+
+Only infantry and tanks can claim land. Adjacent land defenders return fire
+against artillery. Fire from two hexes away and bombardment across a coastline
+remain indirect. Computer players position artillery near friendly troops and
+seek firing positions two hexes from enemies.
+
+When an enemy claim succeeds, the province keeps all food, 90% of manpower,
+90% of energy and 80% of factories, rounded down individually. Neutral land
+retains all resources. Captures clear local production.
+
+This build reads save formats 6, 7 and 8. Pending orders keep their original
+prices until completion. New saves use format 8. Save under a different name
+to keep a copy for older builds.
+
+## Automated balance simulations
+
+Run `make run-simulation` for four headless Capture the Capital games on the same small
+Land map. Each AI personality plays each starting seat once. The default round
+limit is 300. For a larger comparison, use a fresh output filename each time.
+
+```sh
+make run-simulation ARGS='--maps Land Pangaea Archipelago "Three continents" --sizes small medium --seed 0 --seeds 100 --output /tmp/balance.jsonl'
+```
+
+Repeat the same seeds, rotations and round limit across builds to compare results.
+The console reports win rates over all games, draws, timeouts and mean rounds
+including capped games. Each JSON line records a match with per-player
+production, first completion rounds, combat losses by type, landings, upgrades,
+final territory and factories, and the largest territory gap to the leader
+while still holding land. Total losses also include units removed on elimination
+or disbanded. Use `make run-simulation ARGS=--help` for options.
+
+## Province development
+
+Each player can make ten improvements per round. Each resource can increase
+once per province per round, in full steps only.
+
+| Improvement | Increase | Spare capacity required | Manpower reserved |
+| --- | ---: | --- | ---: |
+| Food | +100 | None | 0 |
+| Energy | +200 | None | 100 |
+| Manpower | +100 | 100 food | 0 |
+| Factories | +2 | 200 energy | 200 |
+
+Construction and military orders share the province's available manpower
+(MP). Both reserve workers until the next round. The panel shows available
+manpower over total manpower. For example, upgrading energy and factories
+at a starting capital leaves 700/1000 MP, too little to recruit infantry.
+
+**Increase all** tries food and manpower first, then energy and factories.
+It skips unaffordable upgrades without spending an improvement.
+
 ## Victory modes
 
 Choose a mode in New Game. All claims resolve together at the end of the round.
 
-- **Capital Conquest** (default) eliminates a player when their capital falls. Their remaining land becomes neutral. The last survivor wins, or simultaneous defeats can produce a draw.
+- **Capture the Capital** (default) eliminates a player when their capital falls. Their remaining land becomes neutral. The last survivor wins, or simultaneous defeats can produce a draw.
 - **Total Conquest** eliminates a player only after losing their last province. The last survivor wins.
-- **Territorial Domination** requires 51–100% of all land, including neutral land and excluding sea. The default is 70%. Even the last survivor must reach the target.
+- **World Domination** requires 51–100% of all land, including neutral land and excluding sea. The default is 70%. Even the last survivor must reach the target.
 
 ## Saving a match
 

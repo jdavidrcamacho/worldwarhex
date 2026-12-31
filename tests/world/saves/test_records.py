@@ -17,7 +17,9 @@ class SaveRecordTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "invalid unit type"):
                     load_units([unit], tiles, 1, {"human"})
                 with self.assertRaisesRegex(ValueError, "invalid production"):
-                    load_production({"pending": [kind], "ready": [], "deployed": []})
+                    load_production(
+                        {"pending": [kind], "ready": [], "deployed": []}, version=8
+                    )
         unit = asdict(MapUnit("infantry", 0))
         unit.update(recovery=[], used_actions=["deploy"])
         with self.assertRaisesRegex(ValueError, "invalid unit actions"):

@@ -122,7 +122,7 @@ def preview_exchange(
         chance,
         fire_damage,
         not indirect
-        and (not attacker.spec.fire_range or bool(defender.spec.fire_range)),
+        and (attacker.kind != "destroyer" or bool(defender.spec.fire_range)),
         ANTI_TRANSPORT_DAMAGE
         if attacker.kind == "destroyer" and defender.kind == "transport"
         else HEAVY_DAMAGE,

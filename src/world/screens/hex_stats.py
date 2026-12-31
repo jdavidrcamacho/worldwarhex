@@ -3,7 +3,7 @@
 import tkinter as tk
 from typing import Callable, Optional
 
-from ..capitals.resources import CapitalResources
+from ..capitals.resources import CONSTRUCTION_MANPOWER, CapitalResources
 from ..rules.economy import ROUND_INCREASE_LIMIT
 from .icons import make_icon
 from .theme import INK, MUTED, action_button
@@ -34,23 +34,28 @@ def build_hex_stats(
         fg=INK,
         font=("TkDefaultFont", 10, "bold"),
     ).grid(row=0, column=0, sticky="w", pady=(1, 2))
-    # Show and increase capacity before the resources that depend on it.
     resource_order = ("food", "energy", "manpower", "factories")
     for row, resource in enumerate(resource_order, start=1):
         gap = (0, 0)
         icon = make_icon(stats, resource)
+        cost = CONSTRUCTION_MANPOWER.get(resource)
+        caption = f" {resource.title()}" + (f" · {cost} MP" if cost else "")
         name = tk.Label(
             stats,
-            text=f" {resource.title()}",
+            text=caption,
+            font=("TkDefaultFont", 9),
             image=icon,
             compound="left",
             bg=background,
             fg=INK,
         )
         name.image = icon
+        # Cost labels can share the space before their short, right-aligned values.
+        # Keep the manpower row wide enough for a four-digit available/total pair.
         name.grid(
             row=row,
             column=0,
+            columnspan=2 if cost else 1,
             sticky="w",
             pady=gap,
         )
@@ -72,7 +77,8 @@ def build_hex_stats(
         text="Increase all",
         width=0,
         compact=True,
-        command=lambda: on_increase(resource_order),
+        # Grow the workforce before spending it on industry.
+        command=lambda: on_increase(("food", "manpower", "energy", "factories")),
     )
     increase_all.grid(
         row=len(resource_order) + 1, column=1, columnspan=2, sticky="e", pady=(2, 2)
@@ -106,7 +112,7 @@ def build_hex_stats(
                 can_increase = (
                     remaining > 0
                     and resource not in increased
-                    and resources.can_increase(resource)
+                    and resources.can_increase(resource, manpower)
                 )
                 can_increase_any |= can_increase
                 button.configure(

@@ -260,11 +260,21 @@ class CombatTests(unittest.TestCase):
         blocked = self.world(ship, enemy, MapUnit("transport", 1))
         self.assertFalse(blocked.attack_tiles(blocked.tiles[0]))
 
-    def test_ranged_weapons_take_no_return_damage_from_non_ranged_units(self):
+    def test_adjacent_land_units_retaliate_against_artillery(self):
+        for kind in ("infantry", "tank", "artillery"):
+            attacker = MapUnit("artillery", 0)
+            defender = MapUnit(kind, 1, controller="computer")
+            world = self.world(attacker, defender)
+            self.assertNotIn("No retaliation", combat_prompt(world, attacker, defender))
+            for roll in (0, 1):
+                _, exchange = world.attack(world.tiles[0], 1, roll)
+                self.assertGreater(exchange.attacker_damage, 0)
+
+    def test_protected_shots_take_no_return_damage(self):
         for kind, enemy, distance in (
             ("destroyer", "transport", 3),
-            ("artillery", "infantry", 1),
-            ("artillery", "tank", 1),
+            ("artillery", "infantry", 2),
+            ("artillery", "tank", 2),
         ):
             attacker = MapUnit(kind, 0, health=1)
             defender = MapUnit(enemy, distance, controller="computer")

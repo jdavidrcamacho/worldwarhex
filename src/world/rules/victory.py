@@ -47,6 +47,7 @@ def resolve_eliminations(world: "WorldState", defeated: set[str]) -> "WorldState
                 owner_id=None,
                 production=Production(),
                 increases=frozenset(),
+                construction_manpower=0,
             )
             if province is not None and province.owner_id in defeated
             else province

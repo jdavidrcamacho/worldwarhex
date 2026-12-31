@@ -19,10 +19,13 @@ def available_production(
     tile = world.capital_tile(world.active_player) if tile is None else tile
     if tile is None:
         return 0, 0
-    resources = world.resources_at(tile)
-    if resources is None:
+    province = world.province_at(tile)
+    if province is None:
         return 0, 0
-    return world.production_at(tile).available(resources.manpower, resources.factories)
+    return province.production.available(
+        province.resources.manpower - province.construction_manpower,
+        province.resources.factories,
+    )
 
 
 def unit_count(world: "WorldState", player: "Player") -> int:

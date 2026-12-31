@@ -3,7 +3,11 @@
 from dataclasses import replace
 
 from ..capitals.names import validate_city_name
-from ..capitals.resources import RESOURCE_FIELDS, CapitalResources
+from ..capitals.resources import (
+    CONSTRUCTION_MANPOWER,
+    RESOURCE_FIELDS,
+    CapitalResources,
+)
 from ..maps.model import WorldState
 from ..maps.production import MAX_UNITS_PER_PLAYER
 from ..rules.game_mode import GameMode
@@ -32,7 +36,7 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
             owner = record["owner_id"]
             capital = (
                 record["capital_of"]
-                if data["version"] == 7
+                if data["version"] >= 7
                 else (province.capital_of if province.capital_of in survivors else None)
             )
             if capital is not None:
@@ -66,6 +70,15 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
                 raise ValueError(
                     "The save file has invalid province ownership or increases."
                 )
+            # Older mid-round saves may have completed upgrades for free.
+            reserved = record.get("construction_manpower", 0)
+            costs = [
+                CONSTRUCTION_MANPOWER[k]
+                for k in increases
+                if k in CONSTRUCTION_MANPOWER
+            ]
+            if type(reserved) is not int or reserved not in (0, *costs, sum(costs)):
+                raise ValueError("Invalid construction manpower reservation.")
             provinces.append(
                 replace(
                     province,
@@ -73,8 +86,11 @@ def decode_provinces(world: WorldState, data: dict) -> WorldState:
                     capital_of=capital,
                     former_city_name=former,
                     resources=CapitalResources(**resources),
-                    production=load_production(record["production"]),
+                    production=load_production(
+                        record["production"], version=data["version"]
+                    ),
                     increases=frozenset(increases),
+                    construction_manpower=reserved,
                 )
             )
         raw_result = data["result"]
@@ -140,7 +156,7 @@ def validate_queues(world: WorldState) -> None:
             continue
         queue = province.production
         orders = queue.pending + queue.ready + queue.deployed
-        if not orders:
+        if not orders and not province.construction_manpower:
             continue
         if (
             province.owner_id is None
